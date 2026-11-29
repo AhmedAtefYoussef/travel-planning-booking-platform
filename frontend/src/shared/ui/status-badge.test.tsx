@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
   AccountStatusBadge,
+  ActiveBadge,
   StatusBadge,
   accountStatusLabel,
   bookingStatusLabel,
@@ -36,5 +37,18 @@ describe('AccountStatusBadge', () => {
     render(<AccountStatusBadge status={status} />);
     expect(screen.getByText(label)).toBeInTheDocument();
     expect(accountStatusLabel(status)).toBe(label);
+  });
+});
+
+describe('ActiveBadge', () => {
+  it('labels active and inactive providers', () => {
+    render(
+      <>
+        <ActiveBadge active />
+        <ActiveBadge active={false} />
+      </>,
+    );
+    expect(screen.getByText('Active')).toBeInTheDocument();
+    expect(screen.getByText('Inactive')).toBeInTheDocument();
   });
 });

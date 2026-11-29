@@ -72,3 +72,24 @@ export function AccountStatusBadge({
 }) {
   return <Pill {...ACCOUNT_STATUS[status]} className={className} />;
 }
+
+const PROVIDER_ACTIVE: Record<'active' | 'inactive', Tone> = {
+  active: { label: 'Active', tone: 'bg-success/12 text-success' },
+  inactive: { label: 'Inactive', tone: 'bg-muted text-muted-foreground' },
+};
+
+/** Whether an airline or hotel is bookable (ACC-15). */
+export function ActiveBadge({
+  active,
+  className,
+}: {
+  active: boolean;
+  className?: string;
+}) {
+  return (
+    <Pill
+      {...PROVIDER_ACTIVE[active ? 'active' : 'inactive']}
+      className={className}
+    />
+  );
+}

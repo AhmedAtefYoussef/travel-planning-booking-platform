@@ -2,3 +2,4 @@
 export { AdminBookingsSection } from './ui/bookings-section';
 export { AdminAuditSection } from './ui/audit-section';
 export { AdminAccountsSection } from './ui/accounts-section';
+export { AdminProvidersSection } from './ui/providers-section';

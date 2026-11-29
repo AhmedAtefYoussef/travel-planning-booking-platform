@@ -13,7 +13,7 @@ export default function AdminPage() {
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
       <PageHeader
         title="Admin console"
-        description="Review bookings and the audit trail."
+        description="Manage accounts and providers, review bookings and the audit trail."
       />
       <AdminOverview />
     </main>

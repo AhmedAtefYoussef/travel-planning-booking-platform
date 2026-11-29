@@ -6,6 +6,7 @@ import type { ProviderKind } from '../model/providers-filters';
 import type { AdminProvider } from '../model/types';
 
 export type AccountStatusChange = Schemas['AccountStatusDto'];
+export type ProviderStatusChange = Schemas['ProviderStatusDto'];
 
 /** PATCH /api/admin/accounts/{id}/suspend (ACC-16): the optional reason goes to the audit log. */
 export function suspendAccount(
@@ -72,4 +73,22 @@ export async function searchProviders(
     }),
   );
   return data.items ?? [];
+}
+
+/** PATCH /api/admin/providers/{airline|hotel}/{id}/deactivate or /reactivate (ACC-15, GEN-03). */
+export function setProviderActive(
+  kind: ProviderKind,
+  id: string,
+  active: boolean,
+  reason = '',
+): Promise<ProviderStatusChange> {
+  const params = {
+    params: { path: { type: kind, id } },
+    body: reasonBody(reason),
+  };
+  return unwrap(
+    active
+      ? api.PATCH('/api/admin/providers/{type}/{id}/reactivate', params)
+      : api.PATCH('/api/admin/providers/{type}/{id}/deactivate', params),
+  );
 }

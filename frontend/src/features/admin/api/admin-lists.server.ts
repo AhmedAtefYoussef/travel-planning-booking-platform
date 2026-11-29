@@ -5,9 +5,11 @@ import type { Page } from '@/shared/api/types';
 import type { AccountFilters } from '../model/accounts-filters';
 import type { AuditFilters } from '../model/audit-filters';
 import type { BookingFilters } from '../model/bookings-filters';
+import type { ProviderFilters } from '../model/providers-filters';
 import type {
   AdminAccount,
   AdminBooking,
+  AdminProvider,
   AuditLog,
   ListFailure,
   ListResult,
@@ -93,6 +95,24 @@ export async function loadAdminAccounts(
   const api = await serverApi();
   try {
     const { data, error, response } = await api.GET('/api/admin/accounts', {
+      params: { query: { page, ...filters } },
+    });
+    if (!data) return toFailure(response, error);
+    return { ok: true, page: toPage(data) };
+  } catch {
+    return NETWORK_FAILURE;
+  }
+}
+
+/** GET /api/admin/providers (ACC-15), read per request with the visitor's session cookie. */
+export async function loadAdminProviders(
+  filters: ProviderFilters,
+  page: number,
+): Promise<ListResult<AdminProvider>> {
+  // Outside the try: reading cookies must be free to bail out of prerendering.
+  const api = await serverApi();
+  try {
+    const { data, error, response } = await api.GET('/api/admin/providers', {
       params: { query: { page, ...filters } },
     });
     if (!data) return toFailure(response, error);

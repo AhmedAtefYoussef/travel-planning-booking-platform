@@ -1,4 +1,5 @@
 import {
+  Building2,
   CalendarCheck,
   ScrollText,
   Users,
@@ -21,6 +22,13 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     description:
       'Find accounts, create moderators, reset passwords, suspend or reactivate.',
     icon: Users,
+  },
+  {
+    href: ROUTES.adminProviders,
+    title: 'Providers',
+    description:
+      'Airlines and hotels: deactivate one to hide it from search, or bring it back.',
+    icon: Building2,
   },
   {
     href: ROUTES.adminBookings,
