@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { describe, expect, it } from 'vitest';
 import { bookingCreatedDate, bookingTravelDates } from './bookings-format';
 import type { AdminBooking } from './types';
 
