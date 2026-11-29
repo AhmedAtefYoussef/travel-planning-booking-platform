@@ -13,6 +13,8 @@ export type RefundDetails = Schemas['RefundDto'];
 
 /** GET /api/{flight,hotel}-bookings/{id}/refund-quote (FLT-26, HTL-21). */
 export type RefundQuote = Schemas['RefundQuoteDto'];
+/** GET /api/hotel-bookings/{id}/review (HTL-23). */
+export type HotelReview = Schemas['ReviewDto'];
 
 /** The page fields the lists use from the shared paging envelope (GEN-05). */
 export interface BookingPage<T> {

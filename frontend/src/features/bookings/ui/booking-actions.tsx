@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { canCancelFlight, canCancelHotel } from '../model/cancellation';
+import { canReviewStay } from '../model/review';
 import type { FlightBookingDetails, HotelBookingDetails } from '../model/types';
 import { CancelBooking } from './cancel-booking';
+import { HotelReview } from './hotel-review';
 
 /**
  * Controls under a flight booking (FLT-26). A server component: it decides from the booking and the
@@ -20,16 +22,24 @@ export function FlightBookingActions({
   );
 }
 
-/** Controls under a hotel reservation (HTL-21). */
+/** Controls under a hotel reservation: cancel (HTL-21) and the stay review (HTL-23). */
 export function HotelBookingActions({
   booking,
 }: {
   booking: HotelBookingDetails;
 }): ReactNode {
-  if (!canCancelHotel(booking, new Date())) return null;
+  const now = new Date();
+  const cancel = canCancelHotel(booking, now);
+  const review = canReviewStay(booking, now);
+  if (!cancel && !review) return null;
   return (
-    <div className="flex flex-wrap gap-3">
-      <CancelBooking kind="hotels" id={booking.id} />
+    <div className="flex flex-col gap-6">
+      {cancel ? (
+        <div className="flex flex-wrap gap-3">
+          <CancelBooking kind="hotels" id={booking.id} />
+        </div>
+      ) : null}
+      {review ? <HotelReview reservationId={booking.id} /> : null}
     </div>
   );
 }
