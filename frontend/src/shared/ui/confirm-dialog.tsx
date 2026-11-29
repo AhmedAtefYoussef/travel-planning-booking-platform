@@ -21,6 +21,8 @@ type ConfirmDialogProps = {
   confirmLabel: string;
   cancelLabel?: string;
   destructive?: boolean;
+  /** Keeps the confirm button disabled, e.g. while the details it depends on are still loading. */
+  confirmDisabled?: boolean;
   onConfirm: () => void | Promise<void>;
 };
 
@@ -35,6 +37,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Cancel',
   destructive = false,
+  confirmDisabled = false,
   onConfirm,
 }: ConfirmDialogProps) {
   const [open, setOpen] = useState(false);
@@ -84,7 +87,7 @@ export function ConfirmDialog({
           </AlertDialogCancel>
           <AlertDialogAction
             variant={destructive ? 'destructive' : 'default'}
-            disabled={pending}
+            disabled={pending || confirmDisabled}
             onClick={handleConfirm}
           >
             {pending ? <Spinner label="Working" /> : null}

@@ -38,6 +38,7 @@ export async function FlightBookingDetail({
     booking.refund ? loadRefund(booking.refund.id) : null,
   ]);
   const pending = booking.status === 'PENDING_PAYMENT';
+  const actionControls = actions ? actions(booking) : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -134,9 +135,9 @@ export async function FlightBookingDetail({
         />
       ) : null}
 
-      {actions ? (
+      {actionControls ? (
         <section aria-label="Booking actions" data-slot="booking-actions">
-          {actions(booking)}
+          {actionControls}
         </section>
       ) : null}
     </div>

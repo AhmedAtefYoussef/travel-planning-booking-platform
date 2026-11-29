@@ -75,4 +75,21 @@ describe('ConfirmDialog', () => {
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Yes, delete' })).toBeEnabled();
   });
+
+  it('keeps the confirm button disabled when confirmDisabled is set', async () => {
+    const user = userEvent.setup();
+    render(
+      <ConfirmDialog
+        trigger={<Button>Delete</Button>}
+        title="Delete booking?"
+        description="This cannot be undone."
+        confirmLabel="Yes, delete"
+        confirmDisabled
+        onConfirm={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByRole('button', { name: 'Yes, delete' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  });
 });
