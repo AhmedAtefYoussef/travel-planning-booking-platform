@@ -178,8 +178,7 @@ function listRoutes(app: INestApplication): RouteInfo[] {
         if (handlerName === 'constructor' || typeof handler !== 'function')
           continue;
         const sub = Reflect.getMetadata(PATH_METADATA, handler) as
-          | string
-          | undefined;
+          string | undefined;
         if (sub === undefined) continue;
         const method = Reflect.getMetadata(
           METHOD_METADATA,
