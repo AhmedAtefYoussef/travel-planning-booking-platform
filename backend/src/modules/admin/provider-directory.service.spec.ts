@@ -50,8 +50,12 @@ function service(
   return { svc, pipelines };
 }
 
-const q = (query: Partial<ProviderListQueryDto> = {}): ProviderListQueryDto =>
-  ({ page: 1, ...query }) as ProviderListQueryDto;
+const q = (
+  query: Partial<ProviderListQueryDto> = {},
+): ProviderListQueryDto => ({
+  page: 1,
+  ...query,
+});
 
 describe('ProviderDirectoryService (ACC-15, ACC-13)', () => {
   it('reads airlines and hotels in one aggregation, sorted by name then id, 10 per page', async () => {
