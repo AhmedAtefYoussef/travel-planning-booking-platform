@@ -19,15 +19,9 @@ export function bookingStatusLabel(status: BookingStatus): string {
   return STATUS[status].label;
 }
 
-/** Colour-coded booking status pill; the text label always carries the meaning (GEN-11). */
-export function StatusBadge({
-  status,
-  className,
-}: {
-  status: BookingStatus;
-  className?: string;
-}) {
-  const { label, tone } = STATUS[status];
+type Tone = { label: string; tone: string };
+
+function Pill({ label, tone, className }: Tone & { className?: string }) {
   return (
     <span
       className={cn(
@@ -39,4 +33,42 @@ export function StatusBadge({
       {label}
     </span>
   );
+}
+
+/** Colour-coded booking status pill; the text label always carries the meaning (GEN-11). */
+export function StatusBadge({
+  status,
+  className,
+}: {
+  status: BookingStatus;
+  className?: string;
+}) {
+  return <Pill {...STATUS[status]} className={className} />;
+}
+
+export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED';
+
+const ACCOUNT_STATUS: Record<AccountStatus, Tone> = {
+  ACTIVE: { label: 'Active', tone: 'bg-success/12 text-success' },
+  SUSPENDED: { label: 'Suspended', tone: 'bg-warning/12 text-warning' },
+  DEACTIVATED: {
+    label: 'Deactivated',
+    tone: 'bg-muted text-muted-foreground',
+  },
+};
+
+/** Human-readable label for an account status. */
+export function accountStatusLabel(status: AccountStatus): string {
+  return ACCOUNT_STATUS[status].label;
+}
+
+/** Account status pill (ACC-14); the text label always carries the meaning. */
+export function AccountStatusBadge({
+  status,
+  className,
+}: {
+  status: AccountStatus;
+  className?: string;
+}) {
+  return <Pill {...ACCOUNT_STATUS[status]} className={className} />;
 }
