@@ -2855,3 +2855,16 @@ the diff holds only the path-parameter order the current NestJS versions emit an
 description (access_token cookie path / since PR #154). It regenerated the frontend types and ran the
 OpenAPI contract check and the frontend typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-11-29
+Student: Karim Walid
+Tool: Claude (Claude Opus 5.5 coordinating Claude Sonnet and Haiku sub-agents)
+Related Requirement: FE-05 part 1 (TRVL-149): ACC-17, GEN-07
+Prompt:
+Part 1 of FE-05: the admin overview, the read-only bookings table and the audit log, with filters, pagination and
+loading, empty and error states.
+How the output was used:
+A Sonnet sub-agent built features/admin (zod-parsed GET filter forms kept in the URL, fieldErrors next to inputs,
+tables on desktop and cards on mobile, compact audit metadata, tests) and the Dynamic SSR pages; Opus reviewed it.
+================================================
