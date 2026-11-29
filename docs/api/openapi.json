@@ -3488,6 +3488,85 @@
         "tags": [
           "hotel-bookings"
         ]
+      },
+      "get": {
+        "description": "The review the caller wrote for this reservation, so it can be shown, edited (PATCH /api/reviews/{id}) or deleted (DELETE /api/reviews/{id}). Someone else's reservation answers exactly like an unknown id (404 'Booking not found', ACC-11); a reservation without a review is 404 'This reservation has no review yet'. A review hidden by an admin (GEN-10) is still returned to its author. Never cached.",
+        "operationId": "ReservationReviewsController_findMine",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Hotel reservation id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "HTL-23 Read the caller's review of a hotel reservation",
+        "tags": [
+          "hotel-bookings"
+        ]
       }
     },
     "/api/bookings/{type}/{id}/policies": {
