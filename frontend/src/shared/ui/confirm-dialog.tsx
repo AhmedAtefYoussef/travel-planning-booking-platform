@@ -91,7 +91,7 @@ export function ConfirmDialog({
           </p>
         ) : null}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending || confirmDisabled}>
+          <AlertDialogCancel disabled={pending}>
             {cancelLabel}
           </AlertDialogCancel>
           <AlertDialogAction
