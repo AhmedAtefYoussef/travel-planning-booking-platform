@@ -2855,3 +2855,17 @@ the diff holds only the path-parameter order the current NestJS versions emit an
 description (access_token cookie path / since PR #154). It regenerated the frontend types and ran the
 OpenAPI contract check and the frontend typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-11-29
+Student: Karim Walid
+Tool: Claude (Claude Opus 5.5 coordinating Claude Sonnet sub-agents)
+Related Requirement: HTL-23 (TRVL-154 needs it)
+Prompt:
+FE-10 must show, edit and delete the user's existing review of a completed stay, but the API could not tell whether
+a reservation has a review; add GET /api/hotel-bookings/:id/review for the owner.
+How the output was used:
+A Sonnet sub-agent added ReviewsService.findForReservation and the owner-only route (same 404 for strangers and
+unknown ids, 404 when no review yet), with unit specs and a new e2e case; Opus reviewed the diff. I approved adding
+the endpoint instead of a frontend workaround.
+================================================
