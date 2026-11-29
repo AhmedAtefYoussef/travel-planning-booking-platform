@@ -178,7 +178,8 @@ function listRoutes(app: INestApplication): RouteInfo[] {
         if (handlerName === 'constructor' || typeof handler !== 'function')
           continue;
         const sub = Reflect.getMetadata(PATH_METADATA, handler) as
-          string | undefined;
+          | string
+          | undefined;
         if (sub === undefined) continue;
         const method = Reflect.getMetadata(
           METHOD_METADATA,
@@ -567,6 +568,8 @@ describe('Fixed page size of 10 on every list (vv): GEN-05', () => {
       url: '/api/hotels/search?cityId=cairo&checkIn=2028-03-01&checkOut=2028-03-03&guests=1&',
     },
     { url: '/api/admin/audit-logs?', headers: { 'x-dev-user': 'ADMIN' } },
+    // ACC-15, ACC-13: every airline and hotel, for admins.
+    { url: '/api/admin/providers?', headers: { 'x-dev-user': 'ADMIN' } },
     // ACC-17: every flight booking and hotel reservation, for admins.
     { url: '/api/admin/bookings?', headers: { 'x-dev-user': 'ADMIN' } },
     // GEN-10: the admin report queue (OPEN by default).
