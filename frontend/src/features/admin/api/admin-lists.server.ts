@@ -1,0 +1,83 @@
+import 'server-only';
+import { toApiError } from '@/shared/api/errors';
+import { serverApi } from '@/shared/api/server';
+import type { Page } from '@/shared/api/types';
+import type { AuditFilters } from '../model/audit-filters';
+import type { BookingFilters } from '../model/bookings-filters';
+import type {
+  AdminBooking,
+  AuditLog,
+  ListFailure,
+  ListResult,
+} from '../model/types';
+
+const NETWORK_FAILURE: ListFailure = {
+  ok: false,
+  status: 0,
+  message: 'Could not reach the server. Check your connection and try again.',
+  fieldErrors: {},
+};
+
+type RawPage<T> = {
+  items?: T[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+};
+
+function toPage<T>(data: RawPage<T>): Page<T> {
+  return {
+    items: data.items ?? [],
+    page: data.page,
+    limit: data.limit,
+    total: data.total,
+    totalPages: data.totalPages,
+  };
+}
+
+function toFailure(response: Response, body: unknown): ListFailure {
+  const error = toApiError(response, body);
+  return {
+    ok: false,
+    status: error.status,
+    message: error.message,
+    fieldErrors: { ...error.fieldErrors },
+  };
+}
+
+/** GET /api/admin/bookings (ACC-17), read per request with the visitor's session cookie. */
+export async function loadAdminBookings(
+  filters: BookingFilters,
+  page: number,
+): Promise<ListResult<AdminBooking>> {
+  // Outside the try: reading cookies must be free to bail out of prerendering.
+  const api = await serverApi();
+  try {
+    const { data, error, response } = await api.GET('/api/admin/bookings', {
+      params: { query: { page, ...filters } },
+    });
+    if (!data) return toFailure(response, error);
+    return { ok: true, page: toPage(data) };
+  } catch {
+    return NETWORK_FAILURE;
+  }
+}
+
+/** GET /api/admin/audit-logs (GEN-07), read per request with the visitor's session cookie. */
+export async function loadAuditLogs(
+  filters: AuditFilters,
+  page: number,
+): Promise<ListResult<AuditLog>> {
+  // Outside the try: reading cookies must be free to bail out of prerendering.
+  const api = await serverApi();
+  try {
+    const { data, error, response } = await api.GET('/api/admin/audit-logs', {
+      params: { query: { page, ...filters } },
+    });
+    if (!data) return toFailure(response, error);
+    return { ok: true, page: toPage(data) };
+  } catch {
+    return NETWORK_FAILURE;
+  }
+}
