@@ -40,7 +40,7 @@ export async function loadFlightBookings(
     if (!data) {
       return { ok: false, status: response.status, code: errorCode(error) };
     }
-    const items: FlightBookingRow[] = data.items;
+    const items: FlightBookingRow[] = data.items ?? [];
     return {
       ok: true,
       data: {
@@ -70,7 +70,7 @@ export async function loadHotelBookings(
     if (!data) {
       return { ok: false, status: response.status, code: errorCode(error) };
     }
-    const items: HotelBookingRow[] = data.items;
+    const items: HotelBookingRow[] = data.items ?? [];
     return {
       ok: true,
       data: {
