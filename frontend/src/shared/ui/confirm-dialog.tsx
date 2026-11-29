@@ -25,6 +25,8 @@ type ConfirmDialogProps = {
   children?: ReactNode;
   /** Called whenever the dialog opens or closes (reset form state here). */
   onOpenChange?: (open: boolean) => void;
+  /** Keeps the confirm button disabled, e.g. while the details it depends on are still loading. */
+  confirmDisabled?: boolean;
   onConfirm: () => void | Promise<void>;
 };
 
@@ -41,6 +43,7 @@ export function ConfirmDialog({
   destructive = false,
   children,
   onOpenChange,
+  confirmDisabled = false,
   onConfirm,
 }: ConfirmDialogProps) {
   const [open, setOpen] = useState(false);
@@ -88,12 +91,12 @@ export function ConfirmDialog({
           </p>
         ) : null}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>
+          <AlertDialogCancel disabled={pending || confirmDisabled}>
             {cancelLabel}
           </AlertDialogCancel>
           <AlertDialogAction
             variant={destructive ? 'destructive' : 'default'}
-            disabled={pending}
+            disabled={pending || confirmDisabled}
             onClick={handleConfirm}
           >
             {pending ? <Spinner label="Working" /> : null}
