@@ -21,6 +21,10 @@ type ConfirmDialogProps = {
   confirmLabel: string;
   cancelLabel?: string;
   destructive?: boolean;
+  /** Extra content between the description and the buttons, e.g. an optional reason field. */
+  children?: ReactNode;
+  /** Called whenever the dialog opens or closes (reset form state here). */
+  onOpenChange?: (open: boolean) => void;
   /** Keeps the confirm button disabled, e.g. while the details it depends on are still loading. */
   confirmDisabled?: boolean;
   onConfirm: () => void | Promise<void>;
@@ -37,6 +41,8 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Cancel',
   destructive = false,
+  children,
+  onOpenChange,
   confirmDisabled = false,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -47,6 +53,7 @@ export function ConfirmDialog({
   function handleOpenChange(next: boolean) {
     if (pending) return;
     setOpen(next);
+    onOpenChange?.(next);
     if (!next) setError(null);
   }
 
@@ -57,6 +64,7 @@ export function ConfirmDialog({
     try {
       await onConfirm();
       setOpen(false);
+      onOpenChange?.(false);
     } catch (e) {
       setError(
         e instanceof Error
@@ -76,13 +84,14 @@ export function ConfirmDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         {error ? (
           <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
         ) : null}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>
+          <AlertDialogCancel disabled={pending || confirmDisabled}>
             {cancelLabel}
           </AlertDialogCancel>
           <AlertDialogAction
