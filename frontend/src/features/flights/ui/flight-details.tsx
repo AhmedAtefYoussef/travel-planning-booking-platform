@@ -1,24 +1,12 @@
 import { CircleAlert, Clock, Luggage, ReceiptText } from 'lucide-react';
-import type { Route } from 'next';
-import Link from 'next/link';
 import { formatInZone, formatMoney } from '@/shared/lib/format';
-import { cn } from '@/shared/lib/utils';
 import { Badge } from '@/shared/ui/badge';
-import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/shared/ui/table';
 import type { FlightDetails as Flight } from '../api/flight.server';
 import { dayShift, formatDuration } from '../model/duration';
 import { checkoutHref, type LegChoice } from '../model/links';
 import { AirlineLogo } from './airline-logo';
-import { CABIN_LABELS, type CabinClass } from '../model/search-params';
+import { CabinFares } from './cabin-fares';
 
 export type DetailsContext = {
   adults: number;
@@ -153,62 +141,14 @@ export function FlightDetails({
               No cabins are on sale for this flight yet.
             </p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Cabin</TableHead>
-                  <TableHead>Fare</TableHead>
-                  <TableHead>Seats left</TableHead>
-                  <TableHead>Free baggage</TableHead>
-                  <TableHead>
-                    <span className="sr-only">Action</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {flight.cabins.map((cabin) => {
-                  const enough = cabin.seatsAvailable >= seatsNeeded;
-                  const highlighted = cabin.id === context.cabinId;
-                  return (
-                    <TableRow
-                      key={cabin.id}
-                      className={cn(highlighted && 'bg-primary/5')}
-                      aria-current={highlighted ? 'true' : undefined}
-                    >
-                      <TableCell className="font-medium">
-                        {CABIN_LABELS[cabin.class as CabinClass] ?? cabin.class}
-                      </TableCell>
-                      <TableCell>
-                        {formatMoney(cabin.priceMinor, currency)}
-                      </TableCell>
-                      <TableCell>{cabin.seatsAvailable}</TableCell>
-                      <TableCell>
-                        {cabin.freeBags} × {cabin.maxKgPerBag} kg
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {flight.bookable && enough ? (
-                          <Button
-                            asChild
-                            size="sm"
-                            variant={highlighted ? 'default' : 'outline'}
-                          >
-                            <Link href={bookHref(cabin.id) as Route}>
-                              Book{' '}
-                              {CABIN_LABELS[cabin.class as CabinClass] ??
-                                cabin.class}
-                            </Link>
-                          </Button>
-                        ) : flight.bookable ? (
-                          <span className="text-xs text-muted-foreground">
-                            Not enough seats
-                          </span>
-                        ) : null}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+            <CabinFares
+              cabins={flight.cabins}
+              currency={currency}
+              seatsNeeded={seatsNeeded}
+              bookable={flight.bookable}
+              highlightedId={context.cabinId}
+              bookHref={bookHref}
+            />
           )}
         </CardContent>
       </Card>
