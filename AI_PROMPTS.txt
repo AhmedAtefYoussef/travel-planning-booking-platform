@@ -2873,3 +2873,20 @@ empty, error and not-found states. I reviewed the code, ran lint, typecheck, uni
 build, and checked the pages and the endpoints against a local backend on a throwaway in-memory
 database (never the team Atlas cluster) at 375, 768 and 1280 px.
 ================================================
+
+================================================
+Date: 2026-12-01
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-01, ITN-20 (TRVL-155)
+Prompt:
+Build the second itinerary slice on top of the list PR: create, edit and delete an itinerary and
+switch it between Public and Private, with field-level errors and a confirmation before deleting.
+How the output was used:
+Claude added the form model (zod rules mirroring the API, a change-only PATCH body), the browser API
+calls, a shared create/edit form, the owner action bar and the /itineraries/mine/new page. A
+subagent wrote the model tests; Claude fixed their types and added form component tests. Browser
+testing found two bugs that were fixed: checkbox ids clashed when a hidden page stayed mounted, and
+API errors on a single country were not shown. I reviewed the code and ran lint, typecheck, tests,
+the build and the flows against a local backend on a throwaway in-memory database.
+================================================

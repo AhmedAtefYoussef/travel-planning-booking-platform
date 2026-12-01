@@ -1,6 +1,6 @@
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
-import { Map as MapIcon } from 'lucide-react';
+import { Map as MapIcon, Plus } from 'lucide-react';
 import {
   ItineraryList,
   parsePageParam,
@@ -42,6 +42,14 @@ export default async function MyItinerariesPage({
       <PageHeader
         title="My itineraries"
         description="Plan trips day by day, then share them or keep them private."
+        actions={
+          <Button asChild>
+            <Link href={ROUTES.newItinerary as Route}>
+              <Plus aria-hidden="true" />
+              New itinerary
+            </Link>
+          </Button>
+        }
       />
       {!result.ok ? (
         <ErrorState
@@ -66,7 +74,13 @@ export default async function MyItinerariesPage({
                   Go to the first page
                 </Link>
               </Button>
-            ) : undefined
+            ) : (
+              <Button asChild>
+                <Link href={ROUTES.newItinerary as Route}>
+                  Create your first itinerary
+                </Link>
+              </Button>
+            )
           }
         />
       ) : (
