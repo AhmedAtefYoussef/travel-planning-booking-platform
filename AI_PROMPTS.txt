@@ -3342,3 +3342,20 @@ Fix the frontend defects found in the live check: unknown or foreign detail page
 How the output was used:
 Claude made proxy.ts ask the API about a flight, hotel or booking detail page before rendering, so an unknown id or another traveller's booking gets a real 404 with the not-found page and no data, while the rest of the page still streams. It also answers 413 in the API error shape for multipart bodies above the proxy limit, shows each passenger with type and extra bags and the baggage cost line in the checkout review, reads the clock lazily in the passenger form and moves serverApi() to request time with connection() to remove the prerender warnings, shares one in-flight POST /api/payments per booking, and retries once after a second on 409 PAYMENT_IN_PROGRESS. I reproduced the Date.now warning in next dev with and without the change and ran the new Vitest tests, lint, typecheck, coverage, build and the Playwright spec on spare ports.
 ================================================
+
+================================================
+Date: 2026-12-01
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-01, ITN-20 (TRVL-155)
+Prompt:
+Build the second itinerary slice on top of the list PR: create, edit and delete an itinerary and
+switch it between Public and Private, with field-level errors and a confirmation before deleting.
+How the output was used:
+Claude added the form model (zod rules mirroring the API, a change-only PATCH body), the browser API
+calls, a shared create/edit form, the owner action bar and the /itineraries/mine/new page. A
+subagent wrote the model tests; Claude fixed their types and added form component tests. Browser
+testing found two bugs that were fixed: checkbox ids clashed when a hidden page stayed mounted, and
+API errors on a single country were not shown. I reviewed the code and ran lint, typecheck, tests,
+the build and the flows against a local backend on a throwaway in-memory database.
+================================================
