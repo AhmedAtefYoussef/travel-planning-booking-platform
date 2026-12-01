@@ -149,3 +149,10 @@ export function deleteActivityImage(
     }),
   );
 }
+
+/** ITN-21: copies a public itinerary into the caller's own as a Private copy crediting the author. */
+export function cloneItinerary(id: string): Promise<Itinerary> {
+  return unwrap(
+    api.POST('/api/itineraries/{id}/clone', { params: { path: { id } } }),
+  );
+}

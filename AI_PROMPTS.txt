@@ -2927,3 +2927,23 @@ request bodies only up to 10 MB; Claude raised experimental.proxyClientMaxBodySi
 next.config.ts (it helps every GEN-08 upload) and re-ran the test. I reviewed the code and ran
 lint, typecheck, tests, the build and the flows against a local throwaway database.
 ================================================
+
+================================================
+Date: 2026-12-01
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-21, ITN-20, GEN-04 (TRVL-156, TRVL-99)
+Prompt:
+Build the public itinerary pages on top of the activities PR: search public itineraries by keyword,
+country, city and length (dynamic SSR), show one read-only with author, days, activities and budget
+(ISR), and let a signed-in traveller clone it as a private copy crediting the author.
+How the output was used:
+Claude added the public search model (URL parsing with per-field messages), a cookie-free API
+client, a cached public itinerary loader tagged per itinerary ('use cache', cacheTag, cacheLife) and
+a Server Action that calls updateTag after every owner change, so a Private itinerary leaves public
+view at once (ITN-20). It added the search form, result cards, the clone button and both pages with
+metadata for SEO. A subagent wrote the search model tests. Browser testing with a guest, the owner
+and a second traveller checked search, empty states, validation, cloning, and that making the
+itinerary private or editing it shows up on the public page immediately. I reviewed the code and
+ran lint, typecheck, tests and the build.
+================================================
