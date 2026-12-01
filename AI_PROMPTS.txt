@@ -2855,3 +2855,18 @@ the diff holds only the path-parameter order the current NestJS versions emit an
 description (access_token cookie path / since PR #154). It regenerated the frontend types and ran the
 OpenAPI contract check and the frontend typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-12-01
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-08
+Prompt:
+Send the upload body-size fix found while testing activity photos as its own PR, so blog and hotel
+photo uploads get it without waiting for the itinerary PRs.
+How the output was used:
+Claude raised experimental.proxyClientMaxBodySize to 26mb in frontend/next.config.ts. Testing had
+shown that Next.js buffers proxied /api request bodies only up to 10 MB, so a GEN-08 batch of five
+5 MB images was cut off and failed with a 500, while the same batch sent straight to the API
+succeeded. I reran the frontend checks and the build.
+================================================
