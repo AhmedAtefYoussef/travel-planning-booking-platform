@@ -1,6 +1,10 @@
 import { api, unwrap } from '@/shared/api/client';
 import type { AddDayBody, MoveDayBody, UpdateDayBody } from '../model/day-plan';
-import type { Itinerary } from '../model/days';
+import type {
+  CreateActivityBody,
+  UpdateActivityBody,
+} from '../model/activity-form';
+import type { Activity, Itinerary } from '../model/days';
 import type {
   CreateItineraryBody,
   UpdateItineraryBody,
@@ -69,6 +73,79 @@ export function moveDay(id: string, body: MoveDayBody): Promise<Itinerary> {
     api.PATCH('/api/itineraries/{id}/days/reorder', {
       params: { path: { id } },
       body,
+    }),
+  );
+}
+
+/** ITN-03: the owner's itinerary as it is now (activity changes return only the activity). */
+export function getItinerary(id: string): Promise<Itinerary> {
+  return unwrap(api.GET('/api/itineraries/{id}', { params: { path: { id } } }));
+}
+
+/** ITN-10: adds an activity to a day. */
+export function createActivity(
+  id: string,
+  dayId: string,
+  body: CreateActivityBody,
+): Promise<Activity> {
+  return unwrap(
+    api.POST('/api/itineraries/{id}/days/{dayId}/activities', {
+      params: { path: { id, dayId } },
+      body,
+    }),
+  );
+}
+
+/** ITN-10: changes an activity (removeTime / removeCost clear the optional fields). */
+export function updateActivity(
+  activityId: string,
+  body: UpdateActivityBody,
+): Promise<Activity> {
+  return unwrap(
+    api.PATCH('/api/activities/{id}', {
+      params: { path: { id: activityId } },
+      body,
+    }),
+  );
+}
+
+/** ITN-10: deletes an activity with its photos. */
+export async function deleteActivity(activityId: string): Promise<void> {
+  await unwrap(
+    api.DELETE('/api/activities/{id}', {
+      params: { path: { id: activityId } },
+    }),
+  );
+}
+
+/**
+ * ITN-12 / GEN-08: uploads 1-5 JPG or PNG photos (multipart field "images"). The API refuses the
+ * whole batch on any problem, with fieldErrors on "images".
+ */
+export function uploadActivityImages(
+  activityId: string,
+  files: readonly File[],
+): Promise<Activity> {
+  const form = new FormData();
+  for (const file of files) form.append('images', file);
+  return unwrap(
+    api.POST('/api/activities/{id}/images', {
+      params: { path: { id: activityId } },
+      body: { images: [] },
+      // The browser sets the multipart Content-Type with its boundary for FormData.
+      bodySerializer: () => form,
+    }),
+  );
+}
+
+/** ITN-12: removes one photo; `imageId` is the file name of its URL without the extension. */
+export function deleteActivityImage(
+  activityId: string,
+  imageId: string,
+): Promise<Activity> {
+  return unwrap(
+    api.DELETE('/api/activities/{id}/images/{imageId}', {
+      params: { path: { id: activityId, imageId } },
     }),
   );
 }

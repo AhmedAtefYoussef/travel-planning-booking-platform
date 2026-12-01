@@ -12,6 +12,7 @@ import {
 import {
   loadCitiesFor,
   loadCountries,
+  loadCurrencies,
   loadMyItinerary,
 } from '@/features/itineraries/server';
 import { formatCalendarDate } from '@/shared/lib/format';
@@ -43,9 +44,10 @@ export default async function MyItineraryPage({
   params,
 }: PageProps<'/itineraries/mine/[id]'>) {
   const { id } = await params;
-  const [result, countries] = await Promise.all([
+  const [result, countries, currencies] = await Promise.all([
     loadMyItinerary(id),
     loadCountries(),
+    loadCurrencies(),
   ]);
   if (!result.ok && result.notFound) notFound();
   const countryNames = new Map(countries.map((c) => [c.code, c.name]));
@@ -123,6 +125,10 @@ export default async function MyItineraryPage({
             itinerary={result.data}
             cities={cities}
             countryNames={Object.fromEntries(countryNames)}
+            countryCurrency={Object.fromEntries(
+              countries.map((c) => [c.code, c.currency]),
+            )}
+            currencies={currencies}
           />
         </>
       )}

@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { serverApi } from '@/shared/api/server';
 import type { Page, Schemas } from '@/shared/api/types';
+import type { Currency } from '../model/activity-form';
 import type { City } from '../model/day-plan';
 import type { Itinerary } from '../model/days';
 import { fetchAllPages, toPage } from '../model/reference-data';
@@ -113,3 +114,17 @@ export const loadCitiesFor = cache(
     }
   },
 );
+
+/** ITN-10: the supported currencies (code, name, decimals) for activity costs. */
+export const loadCurrencies = cache(async (): Promise<Currency[]> => {
+  try {
+    const api = await serverApi();
+    return await fetchAllPages(
+      async (page) =>
+        (await api.GET('/api/currencies', { params: { query: { page } } }))
+          .data,
+    );
+  } catch {
+    return [];
+  }
+});
