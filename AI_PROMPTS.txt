@@ -2890,3 +2890,21 @@ testing found two bugs that were fixed: checkbox ids clashed when a hidden page 
 API errors on a single country were not shown. I reviewed the code and ran lint, typecheck, tests,
 the build and the flows against a local backend on a throwaway in-memory database.
 ================================================
+
+================================================
+Date: 2026-12-01
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-05, ITN-07, ITN-08, ITN-09 (TRVL-155)
+Prompt:
+Build the day planner on top of the itinerary CRUD PR: add days with a city from the predefined
+list and notes, edit and delete days with confirmation, move days by drag and drop and by buttons,
+and show consecutive same-city days as groups with their subtotals, respecting the 60-day limit.
+How the output was used:
+Claude added the day model (form rules, change-only bodies, drag-and-drop move maths and an
+optimistic regroup shown while a move saves), the day API calls, a city loader, the day form and the
+DayPlanner with @dnd-kit (pinned, installed with npm 11 so the lockfile only gained entries). A
+subagent wrote most model tests. Browser testing found and fixed a hydration mismatch in dnd-kit's
+ids, and confirmed the drag, keyboard, button, rollback-on-error and 60-day paths. I reviewed the
+code and ran lint, typecheck, tests, the build and the flows against a local throwaway database.
+================================================

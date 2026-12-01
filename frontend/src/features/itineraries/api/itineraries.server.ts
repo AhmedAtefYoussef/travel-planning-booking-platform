@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { serverApi } from '@/shared/api/server';
 import type { Page, Schemas } from '@/shared/api/types';
+import type { City } from '../model/day-plan';
 import type { Itinerary } from '../model/days';
 import { fetchAllPages, toPage } from '../model/reference-data';
 
@@ -85,3 +86,30 @@ export const loadCountries = cache(async (): Promise<Country[]> => {
     return [];
   }
 });
+
+/**
+ * ITN-05: the predefined cities (Cities.csv, shared with hotels and airports) of the given countries,
+ * for the day city picker. A country whose list fails to load contributes no cities.
+ */
+export const loadCitiesFor = cache(
+  async (countryCodes: readonly string[]): Promise<City[]> => {
+    try {
+      const api = await serverApi();
+      const lists = await Promise.all(
+        countryCodes.map((countryCode) =>
+          fetchAllPages(
+            async (page) =>
+              (
+                await api.GET('/api/cities', {
+                  params: { query: { countryCode, page } },
+                })
+              ).data,
+          ),
+        ),
+      );
+      return lists.flat();
+    } catch {
+      return [];
+    }
+  },
+);
