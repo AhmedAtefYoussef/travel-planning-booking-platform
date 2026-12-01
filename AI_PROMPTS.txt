@@ -2855,3 +2855,21 @@ the diff holds only the path-parameter order the current NestJS versions emit an
 description (access_token cookie path / since PR #154). It regenerated the frontend types and ran the
 OpenAPI contract check and the frontend typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-12-01
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-03, GEN-04 (TRVL-155, TRVL-99)
+Prompt:
+Review the project description, the requirements workbook, the Jira board and the develop branch, plan
+my Milestone 2 itinerary tasks (FE-11, FE-12, GEN-04) as small PRs, and build the first one: the
+My itineraries list and the read-only itinerary detail, verified against the running backend.
+How the output was used:
+Claude mapped the itinerary API contract and the frontend conventions, then added the itineraries
+feature (server loaders, page-param and reference-data helpers, list cards, a read-only day view
+grouped by city with subtotals) and the /itineraries/mine and /itineraries/mine/[id] pages with
+empty, error and not-found states. I reviewed the code, ran lint, typecheck, unit tests and the
+build, and checked the pages and the endpoints against a local backend on a throwaway in-memory
+database (never the team Atlas cluster) at 375, 768 and 1280 px.
+================================================
