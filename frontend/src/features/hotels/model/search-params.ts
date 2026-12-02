@@ -227,7 +227,8 @@ export function parseHotelSearch(
   return { status: 'ok', values, search, refinementErrors: refinements };
 }
 
-function splitErrors(errors: FieldErrors): {
+/** Separates errors that block a search (`required`) from those on optional refinements. */
+export function splitErrors(errors: FieldErrors): {
   required: FieldErrors;
   refinements: FieldErrors;
 } {
