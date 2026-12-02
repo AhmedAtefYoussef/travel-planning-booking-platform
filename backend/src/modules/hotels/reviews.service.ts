@@ -144,6 +144,20 @@ export class ReviewsService {
   }
 
   /**
+   * HTL-23: the review of one reservation (at most one exists), hidden or not (GEN-10: its author
+   * still sees it), or null. The caller has already checked that the reservation is theirs.
+   */
+  async findForReservation(reservationId: string): Promise<ReviewDto | null> {
+    const review = Types.ObjectId.isValid(reservationId)
+      ? await this.reviews
+          .findOne({ reservationId: new Types.ObjectId(reservationId) })
+          .lean<ReviewRow>()
+          .exec()
+      : null;
+    return review ? this.toDto(review) : null;
+  }
+
+  /**
    * HTL-24 (public): the hotel's average rating, number of ratings and its visible reviews, newest
    * first, 10 per page (GEN-05). A deactivated hotel is hidden like an unknown one (404, ACC-15).
    */

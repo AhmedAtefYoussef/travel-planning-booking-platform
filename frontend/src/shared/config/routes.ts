@@ -33,4 +33,7 @@ export const ROUTES = {
   adminAuditLogs: '/admin/audit-logs',
   adminAccounts: '/admin/accounts',
   adminProviders: '/admin/providers',
+  // FE-10
+  bookingFlights: '/bookings/flights',
+  bookingHotels: '/bookings/hotels',
 } as const;
