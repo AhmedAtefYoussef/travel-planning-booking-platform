@@ -96,6 +96,22 @@ describe('SearchForm (HTL-11, HTL-12)', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it('still searches when only a filter it does not show is bad (HTL-12)', async () => {
+    render(
+      <SearchForm
+        destinations={destinations}
+        values={{ ...start, destination: 'city:cairo', minPrice: 'abc' }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /search hotels/i }));
+    // The toolbar shows the price error after the search; the form doesn't stall on it.
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith(
+        expect.stringContaining('minPrice=abc'),
+      ),
+    );
+  });
+
   it('shows errors handed over from the URL or the API on the field', () => {
     render(
       <SearchForm

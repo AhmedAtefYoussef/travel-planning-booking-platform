@@ -1,4 +1,7 @@
 import { SearchX } from 'lucide-react';
+import type { Route } from 'next';
+import Link from 'next/link';
+import { buttonVariants } from '@/shared/ui/button';
 import type { Page } from '@/shared/api/types';
 import { ROUTES } from '@/shared/config/routes';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -31,7 +34,24 @@ export function SearchResults({
       >
         {results.total} hotel{results.total === 1 ? '' : 's'} found
       </h2>
-      {results.items.length === 0 ? (
+      {results.items.length === 0 && results.total > 0 ? (
+        // A page number past the end (an old or edited link): the hotels exist, just not here.
+        <EmptyState
+          icon={SearchX}
+          title="This page is past the end of the results"
+          description={`There ${results.totalPages === 1 ? 'is 1 page' : `are ${results.totalPages} pages`} of hotels for this search.`}
+          action={
+            <Link
+              href={
+                `${ROUTES.hotels}?${toQueryString(search, results.totalPages)}` as Route
+              }
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              Go to the last page
+            </Link>
+          }
+        />
+      ) : results.items.length === 0 ? (
         <EmptyState
           icon={SearchX}
           title="No hotels match"
@@ -45,7 +65,7 @@ export function SearchResults({
         <ul className="grid gap-4">
           {results.items.map((hotel) => (
             <li key={hotel.hotelId}>
-              <HotelCard hotel={hotel} currency={currency} stay={search} />
+              <HotelCard hotel={hotel} currency={currency} />
             </li>
           ))}
         </ul>

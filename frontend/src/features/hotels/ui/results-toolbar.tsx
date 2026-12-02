@@ -119,7 +119,11 @@ export function ResultsToolbar({
             value={minRating}
             onChange={(e) => setMinRating(e.target.value)}
           >
-            {RATING_OPTIONS.map((r) => (
+            {/* A shared link may hold a rating the list doesn't offer (e.g. 2.5); keep it visible. */}
+            {(RATING_OPTIONS.includes(minRating as never)
+              ? RATING_OPTIONS
+              : [...RATING_OPTIONS, minRating]
+            ).map((r) => (
               <option key={r} value={r}>
                 {r === '' ? 'Any rating' : `${r}+`}
               </option>

@@ -6,7 +6,9 @@ import {
   ResultsToolbar,
   SearchForm,
   toQueryString,
+  type FieldErrors,
   type HotelSearch,
+  type SearchFormValues,
 } from '@/features/hotels';
 import {
   listDestinations,
@@ -82,7 +84,11 @@ async function SearchSection({
           key={`results:${toQueryString(parsed.search, parsed.search.page)}`}
           fallback={<ResultsSkeleton />}
         >
-          <Results search={parsed.search} />
+          <Results
+            search={parsed.search}
+            values={parsed.values}
+            refinementErrors={parsed.refinementErrors}
+          />
         </Suspense>
       ) : parsed.status === 'idle' ? (
         <p className="text-sm text-muted-foreground">
@@ -93,15 +99,25 @@ async function SearchSection({
   );
 }
 
-async function Results({ search }: { search: HotelSearch }) {
+async function Results({
+  search,
+  values,
+  refinementErrors,
+}: {
+  /** What runs: a bad refinement from the URL is already left out. */
+  search: HotelSearch;
+  /** What the URL held, so the toolbar shows the bad refinement next to its error (GEN-16). */
+  values: SearchFormValues;
+  refinementErrors: FieldErrors;
+}) {
   const currency = publicEnv.NEXT_PUBLIC_PLATFORM_CURRENCY;
   const outcome = await searchHotels(search, currency);
   const toolbar = (
     <ResultsToolbar
-      key={`toolbar:${toQueryString(search)}`}
-      values={search}
+      key={`toolbar:${toQueryString(values)}`}
+      values={values}
       currency={currency}
-      errors={outcome.ok ? undefined : outcome.errors}
+      errors={{ ...refinementErrors, ...(outcome.ok ? {} : outcome.errors) }}
     />
   );
   if (!outcome.ok) {

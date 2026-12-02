@@ -21,6 +21,7 @@ import {
   MAX_GUESTS,
   MAX_ROOMS,
   MAX_STAY_NIGHTS,
+  splitErrors,
   toQueryString,
   validate,
   type FieldErrors,
@@ -56,8 +57,8 @@ export function SearchForm({
   const formRef = useRef<HTMLFormElement>(null);
   const [destination, setDestination] = useState(values.destination);
   const [stay, setStay] = useState({
-    start: values.checkIn,
-    end: values.checkOut,
+    checkIn: values.checkIn,
+    checkOut: values.checkOut,
   });
   const [guests, setGuests] = useState(String(values.guests));
   const [rooms, setRooms] = useState(String(values.rooms));
@@ -77,12 +78,12 @@ export function SearchForm({
     const next: SearchFormValues = {
       ...values,
       destination,
-      checkIn: stay.start,
-      checkOut: stay.end,
+      ...stay,
       guests: guests.trim() === '' ? Number.NaN : Number(guests),
       rooms: rooms.trim() === '' ? Number.NaN : Number(rooms),
     };
-    const problems = validate(next);
+    // The form shows only the fields it has; refinements are checked and shown by the toolbar.
+    const problems = splitErrors(validate(next)).required;
     setShown(problems);
     if (Object.keys(problems).length) {
       setFailedSubmits((n) => n + 1);
@@ -130,7 +131,7 @@ export function SearchForm({
       <DateRangeFields
         value={stay}
         onChange={setStay}
-        errors={{ start: shown.checkIn, end: shown.checkOut }}
+        errors={shown}
         minStart={earliestCheckIn()}
         maxNights={MAX_STAY_NIGHTS}
       />

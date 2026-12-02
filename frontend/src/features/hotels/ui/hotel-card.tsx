@@ -1,29 +1,17 @@
 import { Bed, Hotel, Star } from 'lucide-react';
-import type { Route } from 'next';
-import Link from 'next/link';
 import { formatMoney } from '@/shared/lib/format';
-import { buttonVariants } from '@/shared/ui/button';
 import type { HotelResult } from '../api/search.server';
-import type { SearchFormValues } from '../model/search-params';
 
 type HotelCardProps = {
   hotel: HotelResult;
   currency: string;
-  /** The searched stay, carried to the hotel page so it shows the same dates and guests. */
-  stay: Pick<SearchFormValues, 'checkIn' | 'checkOut' | 'guests' | 'rooms'>;
 };
 
 /**
  * One search result (HTL-11): photo, name, star class, average rating, price per night and for the
  * whole stay, and how many rooms are free. Server-safe: no hooks.
  */
-export function HotelCard({ hotel, currency, stay }: HotelCardProps) {
-  const query = new URLSearchParams({
-    checkIn: stay.checkIn,
-    checkOut: stay.checkOut,
-    guests: String(stay.guests),
-    rooms: String(stay.rooms),
-  });
+export function HotelCard({ hotel, currency }: HotelCardProps) {
   return (
     <article
       aria-label={hotel.name}
@@ -49,7 +37,7 @@ export function HotelCard({ hotel, currency, stay }: HotelCardProps) {
         <h3 className="text-lg font-semibold">{hotel.name}</h3>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           {hotel.starClass ? (
-            <span aria-label={`${hotel.starClass} star hotel`}>
+            <span role="img" aria-label={`${hotel.starClass}-star hotel`}>
               {'★'.repeat(hotel.starClass)}
             </span>
           ) : null}
@@ -81,13 +69,11 @@ export function HotelCard({ hotel, currency, stay }: HotelCardProps) {
             {formatMoney(hotel.fromPriceMinor, currency)} for the stay
           </p>
         </div>
-        <Link
-          href={`/hotels/${hotel.hotelId}?${query.toString()}` as Route}
-          aria-label={`View rooms at ${hotel.name}`}
-          className={buttonVariants()}
-        >
-          View rooms
-        </Link>
+        {/* The hotel page (rooms, reviews, booking) is the next FE-08 PR; until its route exists
+            there is no link, so typed routes can check the real path when it is added. */}
+        <p className="text-sm text-muted-foreground md:text-right">
+          Rooms and booking coming soon
+        </p>
       </div>
     </article>
   );
