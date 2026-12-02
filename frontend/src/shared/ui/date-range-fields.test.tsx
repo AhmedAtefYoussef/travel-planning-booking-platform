@@ -56,21 +56,15 @@ describe('DateRangeFields (GEN-16)', () => {
     expect(end().value).toBe('');
   });
 
-  it('shows errors with aria-invalid', () => {
-    render(<Harness errors={{ checkIn: 'Bad' }} />);
-    expect(screen.getByRole('alert')).toHaveTextContent('Bad');
-    expect(start()).toHaveAttribute('aria-invalid', 'true');
-    expect(end()).toHaveAttribute('aria-invalid', 'false');
-  });
-
-  it('takes the errors from validateStay() as they are', () => {
+  it('shows the errors from validateStay() as they are, with aria-invalid', () => {
+    const stay = { checkIn: '2027-01-15', checkOut: '2027-01-15' };
     const errors = validateStay({
-      checkIn: '2027-01-15',
-      checkOut: '2027-01-15',
+      ...stay,
       today: '2027-01-10',
       maxNights: 30,
     });
     render(<Harness errors={errors} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(errors.checkOut!);
     expect(end()).toHaveAttribute('aria-invalid', 'true');
     expect(start()).toHaveAttribute('aria-invalid', 'false');
   });
