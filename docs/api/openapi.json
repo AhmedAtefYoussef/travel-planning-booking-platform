@@ -11144,6 +11144,134 @@
         ]
       }
     },
+    "/api/admin/providers": {
+      "get": {
+        "description": "Admins only, read-only. Every airline and hotel, active or not, sorted by name (then id), 10 per page (GEN-05): id, type (AIRLINE or HOTEL), name, code (the airline IATA code; null for a hotel), cityId (the hotel city; null for an airline) and isActive. Use the id as providerId when creating a moderator (ACC-13), and the type with the id for PATCH /api/admin/providers/{type}/{id}/deactivate or /reactivate. Filters: type (airline or hotel, case-insensitive), q (case-insensitive part of the name or of the airline code, up to 100 characters, taken literally) and status (ACTIVE or INACTIVE).",
+        "operationId": "ProviderActivationController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (page size is fixed at 10, GEN-05)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "description": "Airlines or hotels only, spelled as in /api/admin/providers/{type}/{id}/deactivate (case-insensitive); both when left out",
+            "schema": {
+              "example": "airline",
+              "type": "string",
+              "enum": [
+                "airline",
+                "hotel"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Case-insensitive part of the name, or of the airline code (1-100 characters, trimmed; taken literally, no wildcards)",
+            "schema": {
+              "example": "egypt",
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "ACTIVE: bookable providers. INACTIVE: deactivated ones (ACC-15). Both when left out",
+            "schema": {
+              "example": "INACTIVE",
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "INACTIVE"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of ProviderListItemDto (page size 10, GEN-05)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/PaginatedResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ProviderListItemDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "ACC-15 Admin lists airlines and hotels (providers page; provider picker of ACC-13)",
+        "tags": [
+          "Admin: providers"
+        ]
+      }
+    },
     "/api/admin/providers/{type}/{id}/deactivate": {
       "patch": {
         "description": "Admins only. Sets isActive to false: the provider is hidden from search and new holds on it get 409 PROVIDER_INACTIVE; existing Confirmed bookings stay valid. In one transaction every moderator of the provider receives a PROVIDER_DEACTIVATED notification (GEN-01) and the action is recorded in the audit log as DEACTIVATE_PROVIDER on AIRLINE or HOTEL (GEN-07). An unknown id, or a hotel id under `airline`, is 404; an already deactivated provider is 409.",
@@ -20393,6 +20521,53 @@
           "name",
           "role",
           "status"
+        ]
+      },
+      "ProviderListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6730c5f1e4b0a1b2c3d4e5aa",
+            "description": "Pass it as providerId when creating a moderator (ACC-13)"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "AIRLINE",
+              "HOTEL"
+            ],
+            "example": "AIRLINE"
+          },
+          "name": {
+            "type": "string",
+            "example": "EgyptAir"
+          },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "example": "MS",
+            "description": "Airline IATA code; null for a hotel"
+          },
+          "cityId": {
+            "type": "string",
+            "nullable": true,
+            "example": null,
+            "description": "City of the hotel; null for an airline"
+          },
+          "isActive": {
+            "type": "boolean",
+            "example": true,
+            "description": "false: deactivated (hidden from search, refuses new bookings, ACC-15)"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "name",
+          "code",
+          "cityId",
+          "isActive"
         ]
       },
       "ProviderStatusDto": {

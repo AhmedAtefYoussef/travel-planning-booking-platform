@@ -2857,6 +2857,18 @@ OpenAPI contract check and the frontend typecheck, tests and build.
 ================================================
 
 ================================================
+Date: 2026-11-29
+Student: Karim Walid
+Tool: Claude (Claude Opus 5.5 coordinating Claude Sonnet and Haiku sub-agents)
+Related Requirement: ACC-15, ACC-13 (TRVL-149 needs it)
+Prompt:
+Plan and implement my Milestone 2 Jira tasks. FE-05 needs to list and pick airlines and hotels, which no endpoint
+offered; add an admin-only, read-only GET /api/admin/providers following the repository's architecture.
+How the output was used:
+A Sonnet sub-agent wrote ProviderDirectoryService (one $unionWith aggregation over the Airline and Hotel read models
+exported by the flights and hotels index.ts, case-insensitive name sort, escaped q), the query DTO, the controller
+route, unit specs and an e2e suite; Opus reviewed the module boundaries and the diff. I approved adding the endpoint
+instead of a frontend workaround.
 Date: 2026-11-24
 Student: Joudy
 Tool: Claude Code (Claude Opus 5.5)
