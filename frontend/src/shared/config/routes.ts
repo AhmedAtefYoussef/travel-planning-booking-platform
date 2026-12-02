@@ -28,6 +28,9 @@ export const ROUTES = {
 
   designSystem: '/design-system',
 
+  // FE-05
+  adminBookings: '/admin/bookings',
+  adminAuditLogs: '/admin/audit-logs',
   // FE-10
   bookingFlights: '/bookings/flights',
   bookingHotels: '/bookings/hotels',

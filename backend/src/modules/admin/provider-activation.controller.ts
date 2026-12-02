@@ -1,4 +1,12 @@
-import { Body, Controller, Param, Patch } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  Param,
+  Patch,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBody,
   ApiOkResponse,
@@ -9,10 +17,19 @@ import {
 import { CurrentUser, Roles } from '../../common/auth/auth.decorators';
 import { Role } from '../../common/auth/auth.types';
 import type { AuthUser } from '../../common/auth/auth.types';
+import type { Page } from '../../common/pagination/pagination';
 import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe';
-import { ApiErrorResponses } from '../../common/swagger/api-responses.decorator';
+import {
+  ApiErrorResponses,
+  ApiPaginatedResponse,
+} from '../../common/swagger/api-responses.decorator';
 import { AdminActionDto, ProviderStatusDto } from './dto/admin-actions.dto';
+import {
+  ProviderListItemDto,
+  ProviderListQueryDto,
+} from './dto/provider-directory.dto';
 import { ProviderActivationService } from './provider-activation.service';
+import { ProviderDirectoryService } from './provider-directory.service';
 import {
   ParseProviderKindPipe,
   PROVIDER_KINDS,
@@ -43,12 +60,33 @@ const REASON_EXAMPLES = {
   },
 };
 
-/** ACC-15: deactivate and reactivate an airline or hotel. */
+/** ACC-15: list, deactivate and reactivate an airline or hotel. */
 @ApiTags('Admin: providers')
 @Controller('admin/providers')
 @Roles(Role.Admin)
 export class ProviderActivationController {
-  constructor(private readonly providers: ProviderActivationService) {}
+  constructor(
+    private readonly providers: ProviderActivationService,
+    private readonly directory: ProviderDirectoryService,
+  ) {}
+
+  @Get()
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    summary:
+      'ACC-15 Admin lists airlines and hotels (providers page; provider picker of ACC-13)',
+    description:
+      'Admins only, read-only. Every airline and hotel, active or not, sorted by name (then id), 10 per page (GEN-05): id, type (AIRLINE or HOTEL), name, code (the airline IATA code; null for a hotel), cityId (the hotel city; null for an airline) and isActive. ' +
+      'Use the id as providerId when creating a moderator (ACC-13), and the type with the id for PATCH /api/admin/providers/{type}/{id}/deactivate or /reactivate. ' +
+      'Filters: type (airline or hotel, case-insensitive), q (case-insensitive part of the name or of the airline code, up to 100 characters, taken literally) and status (ACTIVE or INACTIVE).',
+  })
+  @ApiPaginatedResponse(ProviderListItemDto)
+  @ApiErrorResponses(400)
+  list(
+    @Query() query: ProviderListQueryDto,
+  ): Promise<Page<ProviderListItemDto>> {
+    return this.directory.list(query);
+  }
 
   @Patch(':type/:id/deactivate')
   @ApiOperation({
