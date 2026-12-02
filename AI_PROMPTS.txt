@@ -2867,4 +2867,47 @@ every destructive action uses one confirmation component and the branches merge 
 How the output was used:
 Opus merged the two extensions into one GEN-03 change (children, onOpenChange, confirmDisabled) with tests, and
 synced both feature branches to the same file.
+Date: 2026-11-26
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-16 (TRVL-115)
+Prompt:
+Plan my Milestone 2 tasks (FE-08 hotel search, FE-09 hotel dashboard, GEN-16) from the brief, the workbook and Jira,
+then build the shared GEN-16 pieces first so every page gives clear feedback and prevents common input errors.
+How the output was used:
+Claude added describeApiError (error -> title, message and recovery hint, keyed on the API code and status),
+FormAlert and useSave (promoted from FE-07 with the same API), date helpers (todayIn, addDays, nightsBetween,
+validateStay), DateRangeFields, a RouteError for app/error.tsx (Next 16 retry()) and an EmptyState not-found page.
+A Sonnet subagent wrote the tests. I reviewed the diff and ran lint, typecheck, tests and build.
+================================================
+
+================================================
+Date: 2026-11-26
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5 with a Sonnet subagent)
+Related Requirement: FE-08 / HTL-11, HTL-12 (TRVL-152)
+Prompt:
+Build the FE-08 hotel search page: destination (city or country), stay dates, guests and rooms, results
+with price per night and minimum rating filters and sort by price or rating, following the FE-06 flight
+search pattern (criteria in the URL, dynamic SSR, field errors from the API).
+How the output was used:
+Claude wrote the search-params model (the HTL-11 rules mirrored before sending, URL <-> API query, API
+field -> form field mapping) and a Sonnet subagent built the cached destination loader, the search
+loader, the form, the filter toolbar, the result cards, the page and the tests. I reviewed the diff,
+ran lint, typecheck, tests and build, and checked the page in a browser at 375 px and desktop against a
+local in-memory backend seeded with the demo data.
+================================================
+
+================================================
+Date: 2026-11-26
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FE-08 / HTL-11, HTL-12 (TRVL-152)
+Prompt:
+The hotel search PR is very large; split it so the team leader can review it properly (brief 10.5).
+How the output was used:
+Claude split FE-08 search along the feature's layers: the model and data loaders stay in the first PR,
+and this PR adds the presentation layer on top of it (search form, filter and sort toolbar, result
+cards, the results list and the /hotels page). No code changed in the split. I re-ran lint, typecheck,
+tests and build on both branches.
 ================================================
