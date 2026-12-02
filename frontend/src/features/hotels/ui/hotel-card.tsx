@@ -1,17 +1,21 @@
 import { Bed, Hotel, Star } from 'lucide-react';
+import Link from 'next/link';
 import { formatMoney } from '@/shared/lib/format';
+import { buttonVariants } from '@/shared/ui/button';
 import type { HotelResult } from '../api/search.server';
 
 type HotelCardProps = {
   hotel: HotelResult;
   currency: string;
+  /** The search this card came from, carried to the hotel page for "Back to results" and its stay. */
+  searchQuery: string;
 };
 
 /**
  * One search result (HTL-11): photo, name, star class, average rating, price per night and for the
  * whole stay, and how many rooms are free. Server-safe: no hooks.
  */
-export function HotelCard({ hotel, currency }: HotelCardProps) {
+export function HotelCard({ hotel, currency, searchQuery }: HotelCardProps) {
   return (
     <article
       aria-label={hotel.name}
@@ -69,11 +73,14 @@ export function HotelCard({ hotel, currency }: HotelCardProps) {
             {formatMoney(hotel.fromPriceMinor, currency)} for the stay
           </p>
         </div>
-        {/* The hotel page (rooms, reviews, booking) is the next FE-08 PR; until its route exists
-            there is no link, so typed routes can check the real path when it is added. */}
-        <p className="text-sm text-muted-foreground md:text-right">
-          Rooms and booking coming soon
-        </p>
+        {/* No cast: typed routes check this path against app/hotels/[id]. */}
+        <Link
+          href={`/hotels/${hotel.hotelId}?${searchQuery}`}
+          aria-label={`View ${hotel.name}`}
+          className={buttonVariants()}
+        >
+          View hotel
+        </Link>
       </div>
     </article>
   );

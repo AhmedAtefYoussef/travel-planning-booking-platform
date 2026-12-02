@@ -9,3 +9,9 @@ export {
 } from './model/search-params';
 export { SearchForm, type DestinationOption } from './ui/search-form';
 export { ResultsToolbar } from './ui/results-toolbar';
+export {
+  isHotelId,
+  reviewsHref,
+  reviewsPage,
+  searchQuery,
+} from './model/details';
