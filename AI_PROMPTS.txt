@@ -2860,6 +2860,13 @@ OpenAPI contract check and the frontend typecheck, tests and build.
 Date: 2026-11-29
 Student: Karim Walid
 Tool: Claude (Claude Opus 5.5 coordinating Claude Sonnet and Haiku sub-agents)
+Related Requirement: FE-05 part 1 (TRVL-149): ACC-17, GEN-07
+Prompt:
+Part 1 of FE-05: the admin overview, the read-only bookings table and the audit log, with filters, pagination and
+loading, empty and error states.
+How the output was used:
+A Sonnet sub-agent built features/admin (zod-parsed GET filter forms kept in the URL, fieldErrors next to inputs,
+tables on desktop and cards on mobile, compact audit metadata, tests) and the Dynamic SSR pages; Opus reviewed it.
 Related Requirement: FE-10 part 1 (TRVL-154): FLT-25, HTL-20, PAY-03, GEN-06
 Prompt:
 Plan and implement my Milestone 2 Jira tasks following the frontend conventions; part 1 of FE-10: the my-bookings

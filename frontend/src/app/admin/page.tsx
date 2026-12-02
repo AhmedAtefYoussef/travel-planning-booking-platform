@@ -1,17 +1,21 @@
 import type { Metadata } from 'next';
-import { SectionPlaceholder } from '../_components/section-placeholder';
+import { AdminOverview } from '@/features/admin';
+import { PageHeader } from '@/shared/ui/page-header';
 
 export const metadata: Metadata = {
   title: 'Admin console',
   robots: { index: false },
 };
 
-export default function Page() {
+/** Static cards behind the /admin guard (ADMIN only); the layout renders it per request. */
+export default function AdminPage() {
   return (
-    <SectionPlaceholder
-      title="Admin console"
-      description="Accounts, moderators, providers, bookings and audit log."
-      story="FE-05 (admin console)"
-    />
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
+      <PageHeader
+        title="Admin console"
+        description="Review bookings and the audit trail."
+      />
+      <AdminOverview />
+    </main>
   );
 }
