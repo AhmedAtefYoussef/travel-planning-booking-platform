@@ -3017,3 +3017,17 @@ Claude added the details helpers (cancellation tiers in words, reviews paging, s
 the profile and reviews loaders, the profile, policies and reviews sections and the /hotels/[id] page with
 its error boundary. I checked the page against the local demo API and ran lint, typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5, Sonnet 5.5 subagent)
+Related Requirement: FLT-06 (TRVL-188)
+Prompt:
+Fix FLT-06: when the airline has cancelled a flight but the sweep has not reached a booking, the owner's own
+cancel and refund quote must use the 100% provider cancellation refund instead of the policy tier.
+How the output was used:
+Claude added FlightInventory.hasCancelledFlight and made the refund quote and the cancel plan (inside the
+transaction) switch to RefundReason.ProviderCancellation, with no departure window, when a segment's flight is
+Cancelled. test/flight-cancelled-user-refund.e2e-spec.ts proves it. I reviewed the diff and ran npm run verify.
+================================================

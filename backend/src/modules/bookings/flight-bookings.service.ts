@@ -544,8 +544,28 @@ export class FlightBookingsService implements PayableBooking {
     now: Date = new Date(),
   ): Promise<RefundQuote> {
     const booking = await this.ownBooking(user, id);
+    const reason = await this.userCancellationReason(booking, now);
+    return this.cancellationQuote(booking, reason, now);
+  }
+
+  /**
+   * What an owner's cancel is treated as: a ProviderCancellation (100%, no departure window, as the
+   * FLT-06 sweep does) when any flight of the booking is already Cancelled by its airline, else a
+   * UserCancellation (409 CANCELLATION_WINDOW_CLOSED once the outbound has departed).
+   */
+  private async userCancellationReason(
+    booking: Pick<FlightBooking, 'status' | 'startsAt' | 'segments'>,
+    now: Date,
+    session?: ClientSession,
+  ): Promise<CancellationReason> {
+    assertCancellable(booking, now, false);
+    const airlineCancelled = await this.inventory.hasCancelledFlight(
+      booking.segments.map((s) => s.flightId.toHexString()),
+      session,
+    );
+    if (airlineCancelled) return RefundReason.ProviderCancellation;
     assertCancellable(booking, now, true);
-    return this.cancellationQuote(booking, RefundReason.UserCancellation, now);
+    return RefundReason.UserCancellation;
   }
 
   /** FLT-26: the owner cancels; answers the booking details with the refund block (PAY-03). */
@@ -555,7 +575,7 @@ export class FlightBookingsService implements PayableBooking {
     now: Date = new Date(),
   ): Promise<FlightBookingDto> {
     // Strangers and wrong states fail here; cancelConfirmed checks again inside its transaction.
-    assertCancellable(await this.ownBooking(user, id), now, true);
+    await this.userCancellationReason(await this.ownBooking(user, id), now);
     await this.cancelConfirmed(
       id,
       { reason: RefundReason.UserCancellation },
@@ -578,7 +598,6 @@ export class FlightBookingsService implements PayableBooking {
     options: { reason: CancellationReason },
     now: Date = new Date(),
   ): Promise<RefundRecord | null> {
-    const byUser = options.reason === RefundReason.UserCancellation;
     return cancelConfirmedBooking(
       {
         connection: this.connection,
@@ -594,8 +613,15 @@ export class FlightBookingsService implements PayableBooking {
               .exec()
           : null;
         if (!booking) throw notFound();
-        assertCancellable(booking, now, byUser);
-        const quote = this.cancellationQuote(booking, options.reason, now);
+        // An owner's cancel becomes the provider cancellation when the airline cancelled a flight (FLT-06).
+        let reason: CancellationReason = options.reason;
+        if (reason === RefundReason.UserCancellation) {
+          reason = await this.userCancellationReason(booking, now, session);
+        } else {
+          assertCancellable(booking, now, false);
+        }
+        const byUser = reason === RefundReason.UserCancellation;
+        const quote = this.cancellationQuote(booking, reason, now);
         if (!booking.paymentId) {
           throw new Error(
             `Confirmed flight booking ${bookingId} has no payment to refund`,
@@ -607,7 +633,7 @@ export class FlightBookingsService implements PayableBooking {
           userId: booking.userId.toHexString(),
           paymentId: booking.paymentId.toHexString(),
           quote,
-          reason: options.reason,
+          reason,
           release: (s) => this.releaseAll(bookingId, s),
           notice: byUser
             ? {

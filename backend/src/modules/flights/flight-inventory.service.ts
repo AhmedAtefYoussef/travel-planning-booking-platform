@@ -112,6 +112,19 @@ export class FlightInventoryService implements FlightInventory {
     };
   }
 
+  async hasCancelledFlight(
+    flightIds: string[],
+    session?: ClientSession,
+  ): Promise<boolean> {
+    const ids = flightIds.filter((id) => Types.ObjectId.isValid(id));
+    if (ids.length === 0) return false;
+    const found = await this.flights
+      .exists({ _id: { $in: ids }, status: FlightStatus.Cancelled })
+      .session(session ?? null)
+      .exec();
+    return found !== null;
+  }
+
   async reserveSeats(
     flightId: string,
     cabinId: string,

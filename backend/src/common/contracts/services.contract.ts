@@ -341,6 +341,15 @@ export interface FlightInventory {
     cabinId: string,
   ): Promise<AirlinePolicySnapshot | null>;
   /**
+   * FLT-06: true when any of these flights has been cancelled by its airline. Bookings use it to refund
+   * a user's own cancel in full (provider cancellation) before the FLT-06 sweep has reached the booking.
+   * Reads inside the caller's transaction when a session is given.
+   */
+  hasCancelledFlight(
+    flightIds: string[],
+    session?: ClientSession,
+  ): Promise<boolean>;
+  /**
    * Gives seats back after an expired hold or a cancellation. Returns false when the flight or cabin no
    * longer exists, so the caller can report it instead of silently losing the seats.
    */
