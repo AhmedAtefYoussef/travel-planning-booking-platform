@@ -36,30 +36,7 @@ export class ReservationReviewsService {
     dto: CreateReviewDto,
     now: Date = new Date(),
   ): Promise<ReviewDto> {
-    const reservation = Types.ObjectId.isValid(reservationId)
-      ? await this.reservations
-          .findById(reservationId, {
-            userId: 1,
-            hotelId: 1,
-            status: 1,
-            endsAt: 1,
-            checkOut: 1,
-          })
-          .lean()
-          .exec()
-      : null;
-    if (!reservation) {
-      throw new AppException(
-        HttpStatus.NOT_FOUND,
-        ErrorCode.NOT_FOUND,
-        NOT_FOUND,
-      );
-    }
-    // ACC-11: someone else's reservation answers exactly like an unknown one.
-    assertOwner(user, reservation.userId, {
-      notFound: true,
-      notFoundMessage: NOT_FOUND,
-    });
+    const reservation = await this.ownReservation(user, reservationId);
     if (
       reservation.status === BookingStatus.Confirmed &&
       reservation.endsAt <= now
@@ -88,5 +65,52 @@ export class ReservationReviewsService {
       },
       dto,
     );
+  }
+
+  /**
+   * HTL-23: the caller's review of one of their reservations, so it can be shown, edited or deleted.
+   * The reservation is loaded like in `submit` (someone else's answers exactly like an unknown id,
+   * ACC-11); a reservation without a review is a 404 of its own. A hidden review (GEN-10) still
+   * reaches its author.
+   */
+  async findMine(user: AuthUser, reservationId: string): Promise<ReviewDto> {
+    await this.ownReservation(user, reservationId);
+    const review = await this.reviews.findForReservation(reservationId);
+    if (!review) {
+      throw new AppException(
+        HttpStatus.NOT_FOUND,
+        ErrorCode.NOT_FOUND,
+        'This reservation has no review yet',
+      );
+    }
+    return review;
+  }
+
+  /** The reservation when it exists and is the caller's; otherwise the same 404 for both (ACC-11). */
+  private async ownReservation(user: AuthUser, reservationId: string) {
+    const reservation = Types.ObjectId.isValid(reservationId)
+      ? await this.reservations
+          .findById(reservationId, {
+            userId: 1,
+            hotelId: 1,
+            status: 1,
+            endsAt: 1,
+            checkOut: 1,
+          })
+          .lean()
+          .exec()
+      : null;
+    if (!reservation) {
+      throw new AppException(
+        HttpStatus.NOT_FOUND,
+        ErrorCode.NOT_FOUND,
+        NOT_FOUND,
+      );
+    }
+    assertOwner(user, reservation.userId, {
+      notFound: true,
+      notFoundMessage: NOT_FOUND,
+    });
+    return reservation;
   }
 }
