@@ -1,0 +1,107 @@
+import type { Metadata, Route } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ArrowLeft, CalendarDays, MapPin } from 'lucide-react';
+import {
+  ItineraryDaysView,
+  namesFor,
+  pluralDays,
+  VisibilityBadge,
+} from '@/features/itineraries';
+import { loadCountries, loadMyItinerary } from '@/features/itineraries/server';
+import { formatCalendarDate } from '@/shared/lib/format';
+import { ROUTES } from '@/shared/config/routes';
+import { Button } from '@/shared/ui/button';
+import { ErrorState } from '@/shared/ui/error-state';
+import { PageHeader } from '@/shared/ui/page-header';
+
+export async function generateMetadata({
+  params,
+}: PageProps<'/itineraries/mine/[id]'>): Promise<Metadata> {
+  const { id } = await params;
+  const result = await loadMyItinerary(id);
+  return {
+    title: result.ok ? result.data.title : 'Itinerary',
+    robots: { index: false },
+  };
+}
+
+/**
+ * ITN-03: one of the traveller's own itineraries with all its details: days with derived dates,
+ * cities grouped with subtotals (ITN-09), notes and activities. Rendering (brief section 9): dynamic
+ * SSR per request behind the /itineraries/mine guard. Someone else's itinerary looks exactly like an
+ * unknown one (ACC-11): the not-found page. As with every guarded section, it streams inside the
+ * layout's Suspense boundary, so the HTTP status is already 200; the page is noindex either way.
+ */
+export default async function MyItineraryPage({
+  params,
+}: PageProps<'/itineraries/mine/[id]'>) {
+  const { id } = await params;
+  const [result, countries] = await Promise.all([
+    loadMyItinerary(id),
+    loadCountries(),
+  ]);
+  if (!result.ok && result.notFound) notFound();
+  const countryNames = new Map(countries.map((c) => [c.code, c.name]));
+
+  return (
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
+      <Button asChild variant="ghost" size="sm" className="w-fit">
+        <Link href={ROUTES.myItineraries as Route}>
+          <ArrowLeft aria-hidden="true" />
+          My itineraries
+        </Link>
+      </Button>
+      {!result.ok ? (
+        <ErrorState
+          title="This itinerary could not be loaded"
+          message={result.reason}
+        />
+      ) : (
+        <>
+          <PageHeader
+            title={result.data.title}
+            description={
+              result.data.clonedFrom
+                ? `Cloned from an itinerary by ${result.data.clonedFrom.authorName}`
+                : undefined
+            }
+            actions={<VisibilityBadge visibility={result.data.visibility} />}
+          />
+          <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <div className="flex items-center gap-2">
+              <dt>
+                <MapPin
+                  aria-hidden="true"
+                  className="size-4 text-muted-foreground"
+                />
+                <span className="sr-only">Countries</span>
+              </dt>
+              <dd>
+                {namesFor(result.data.countries, countryNames).join(', ')}
+              </dd>
+            </div>
+            <div className="flex items-center gap-2">
+              <dt>
+                <CalendarDays
+                  aria-hidden="true"
+                  className="size-4 text-muted-foreground"
+                />
+                <span className="sr-only">Dates</span>
+              </dt>
+              <dd>
+                {formatCalendarDate(result.data.startDate)}
+                {result.data.endDate &&
+                result.data.endDate !== result.data.startDate
+                  ? ` – ${formatCalendarDate(result.data.endDate)}`
+                  : ''}{' '}
+                · {pluralDays(result.data.dayCount)}
+              </dd>
+            </div>
+          </dl>
+          <ItineraryDaysView itinerary={result.data} />
+        </>
+      )}
+    </main>
+  );
+}

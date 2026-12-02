@@ -49,6 +49,9 @@ function setup(opts: {
     findById: jest.fn(() => ({
       lean: () => exec(opts.stored === undefined ? reviewRow() : opts.stored),
     })),
+    findOne: jest.fn(() => ({
+      lean: () => exec(opts.stored === undefined ? reviewRow() : opts.stored),
+    })),
     findOneAndUpdate: jest.fn((_f: unknown, update: { $set: object }) => ({
       lean: () => exec({ ...reviewRow(), ...update.$set }),
     })),
@@ -198,6 +201,34 @@ describe('ReviewsService (HTL-23, HTL-24)', () => {
       stranger.service.remove(user(new Types.ObjectId()), REVIEW.toHexString()),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(stranger.reviews.deleteOne).not.toHaveBeenCalled();
+  });
+
+  it('HTL-23 finds the review of a reservation, hidden or not, with the "Deleted user" author rule; null when none', async () => {
+    const reservationId = new Types.ObjectId();
+    const found = setup({
+      stored: reviewRow({ reservationId, isHidden: true }),
+      profiles: {
+        [AUTHOR.toHexString()]: {
+          name: 'Mona Adel',
+          status: AccountStatus.Deactivated,
+        },
+      },
+    });
+    const dto = await found.service.findForReservation(
+      reservationId.toHexString(),
+    );
+    expect(found.reviews.findOne).toHaveBeenCalledWith({ reservationId });
+    expect(dto).toMatchObject({
+      id: REVIEW.toHexString(),
+      reservationId: reservationId.toHexString(),
+      rating: 4,
+      author: { id: AUTHOR.toHexString(), name: 'Deleted user' },
+    });
+    const none = setup({ stored: null });
+    await expect(
+      none.service.findForReservation(reservationId.toHexString()),
+    ).resolves.toBeNull();
+    await expect(none.service.findForReservation('nope')).resolves.toBeNull();
   });
 
   it('HTL-24 lists visible reviews newest first with the rating summary; a deactivated author is "Deleted user"', async () => {
