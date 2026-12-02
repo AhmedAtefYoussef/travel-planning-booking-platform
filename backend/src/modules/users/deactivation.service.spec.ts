@@ -2,9 +2,11 @@ import { Types, type Model } from 'mongoose';
 import { Role } from '../../common/auth/auth.types';
 import { AppException } from '../../common/errors/app.exception';
 import type { PasswordService } from '../../common/security/password.service';
+import { PasswordConfirmationService } from './password-confirmation.service';
 import { DeactivationService } from './deactivation.service';
 import { AccountStatus, type User } from './schemas/user.schema';
 import type { SessionsService } from './sessions.service';
+import type { UsersService } from './users.service';
 
 const id = new Types.ObjectId();
 const caller = { id: id.toHexString(), role: Role.User };
@@ -16,6 +18,7 @@ function setup(
     passwordOk?: boolean;
     upcoming?: number | null;
     matched?: number;
+    attempt?: number | null;
   } = {},
 ) {
   const {
@@ -32,6 +35,12 @@ function setup(
   };
   const sessions = { revokeAllForUser: jest.fn().mockResolvedValue(undefined) };
   const passwords = { verify: jest.fn().mockResolvedValue(passwordOk) };
+  const accounts = {
+    claimLoginAttempt: jest.fn().mockResolvedValue(options.attempt ?? 1),
+    lockAfterLimit: jest.fn().mockResolvedValue(new Date(NOW.getTime() + 9e5)),
+    activeLockOf: jest.fn().mockResolvedValue(null),
+    releaseLoginAttempts: jest.fn().mockResolvedValue(true),
+  };
   const bookings = {
     countUpcomingConfirmed:
       upcoming === null
@@ -41,10 +50,14 @@ function setup(
   const service = new DeactivationService(
     users as unknown as Model<User>,
     sessions as unknown as SessionsService,
-    passwords as unknown as PasswordService,
+    new PasswordConfirmationService(
+      accounts as unknown as UsersService,
+      sessions as unknown as SessionsService,
+      passwords as unknown as PasswordService,
+    ),
     bookings,
   );
-  return { service, users, sessions, passwords, bookings };
+  return { service, users, sessions, passwords, bookings, accounts };
 }
 
 async function failure(promise: Promise<unknown>): Promise<AppException> {
@@ -94,6 +107,28 @@ describe('DeactivationService (ACC-12)', () => {
     ]);
     expect(bookings.countUpcomingConfirmed).not.toHaveBeenCalled();
     expect(users.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('locks the account on the 5th wrong password (ACC-05), ends every session and does not deactivate', async () => {
+    const { service, users, sessions, accounts } = setup({
+      passwordOk: false,
+      attempt: 5,
+    });
+    const e = await failure(service.deactivate(caller, 'WrongPass1', NOW));
+    expect(e.getStatus()).toBe(403);
+    expect(e.code).toBe('ACCOUNT_LOCKED');
+    expect(accounts.lockAfterLimit).toHaveBeenCalled();
+    expect(sessions.revokeAllForUser).toHaveBeenCalledWith(caller.id, {}, NOW);
+    expect(users.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('refuses a locked account without checking the password', async () => {
+    const { service, passwords, accounts } = setup();
+    accounts.claimLoginAttempt.mockResolvedValue(null);
+    accounts.activeLockOf.mockResolvedValue(new Date(NOW.getTime() + 6e5));
+    const e = await failure(service.deactivate(caller, 'Travel2026', NOW));
+    expect(e.code).toBe('ACCOUNT_LOCKED');
+    expect(passwords.verify).not.toHaveBeenCalled();
   });
 
   it('fails closed: if the bookings check fails, the account is not deactivated', async () => {

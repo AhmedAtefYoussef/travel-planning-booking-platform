@@ -231,6 +231,7 @@ export class AuthController {
   }
 
   @Patch('change-password')
+  @CredentialsRateLimit()
   @Roles()
   @AllowPendingPasswordChange()
   @HttpCode(204)
@@ -238,7 +239,7 @@ export class AuthController {
     summary: 'ACC-08 Change my password',
     description:
       'Any logged-in account. Needs the current password and a new one that meets the ACC-01 rules (8+ characters with a letter and a digit). ' +
-      'A wrong current password returns 400 with a `currentPassword` field error; a weak new password, or one equal to the current password, returns 400 with a `newPassword` field error. ' +
+      'A wrong current password returns 400 with a `currentPassword` field error and counts toward the ACC-05 lockout: the 5th consecutive wrong answer (login attempts included) locks the account for 15 minutes, ends its sessions and returns 403 ACCOUNT_LOCKED, as does any later attempt during the lock; a right answer resets the counter; 429 when the per-IP credentials limit is exceeded. A weak new password, or one equal to the current password, returns 400 with a `newPassword` field error. ' +
       'On success every other session of the account is logged out, this one stays logged in, and `mustChangePassword` is cleared (ACC-07a, ACC-13).',
   })
   @ApiBody({
@@ -255,7 +256,7 @@ export class AuthController {
     },
   })
   @ApiNoContentResponse({ description: 'Password changed' })
-  @ApiErrorResponses(400)
+  @ApiErrorResponses(400, 429)
   changePassword(
     @CurrentUser() user: AuthUser,
     @Req() req: Request,

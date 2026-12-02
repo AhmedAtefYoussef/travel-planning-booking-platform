@@ -35,3 +35,11 @@ export {
   SessionSchema,
 } from './schemas/session.schema';
 export type { SessionDocument } from './schemas/session.schema';
+export {
+  accountLocked,
+  LOCKOUT_MINUTES,
+  LOCKOUT_MS,
+  MAX_FAILED_LOGINS,
+  tooManyAttempts,
+} from './lockout';
+export { PasswordConfirmationService } from './password-confirmation.service';

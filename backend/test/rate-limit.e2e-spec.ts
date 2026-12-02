@@ -5,6 +5,8 @@ import {
   CREDENTIALS_RATE_LIMIT,
   DEFAULT_RATE_LIMIT,
 } from '../src/common/security/rate-limit';
+import { Role } from '../src/common/auth/auth.types';
+import { asUser } from './support/auth';
 import { createTestApp } from './support/create-test-app';
 
 /**
@@ -42,6 +44,26 @@ describe('Rate limiting (e2e): per-IP limits on credentials, payments and the AP
     });
     expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
     expect(Number(res.headers['retry-after'])).toBeLessThanOrEqual(60);
+  });
+
+  it('applies the credentials limit to change-password and account deactivation too (ACC-05)', async () => {
+    const stub = asUser(Role.User);
+    // An invalid body is rejected before any password check, so it counts toward the limit only.
+    const change = () =>
+      request(app.getHttpServer())
+        .patch('/api/auth/change-password')
+        .set(stub)
+        .send({});
+    const deactivate = () =>
+      request(app.getHttpServer()).delete('/api/users/me').set(stub).send({});
+    for (let i = 0; i < CREDENTIALS_RATE_LIMIT; i += 1) {
+      await change().expect(400);
+      await deactivate().expect(400);
+    }
+    expect((await change().expect(429)).body.code).toBe('TOO_MANY_REQUESTS');
+    expect((await deactivate().expect(429)).body.code).toBe(
+      'TOO_MANY_REQUESTS',
+    );
   });
 
   it('ignores X-Forwarded-For unless TRUST_PROXY is set, so a client cannot pick a fresh address', async () => {

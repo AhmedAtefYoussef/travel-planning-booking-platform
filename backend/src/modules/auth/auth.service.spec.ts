@@ -6,6 +6,7 @@ import type { PasswordService } from '../../common/security/password.service';
 import {
   AccountStatus,
   type LoginCandidate,
+  PasswordConfirmationService,
   type SessionsService,
   type UserProfileDto,
   type UsersService,
@@ -85,6 +86,11 @@ function setup(found: LoginCandidate | null = candidate(), passwordOk = true) {
     users as unknown as UsersService,
     sessions as unknown as SessionsService,
     passwords as unknown as PasswordService,
+    new PasswordConfirmationService(
+      users as unknown as UsersService,
+      sessions as unknown as SessionsService,
+      passwords as unknown as PasswordService,
+    ),
     jwt as unknown as JwtService,
     config as unknown as ConfigService<never, true>,
   );
@@ -462,6 +468,61 @@ describe('AuthService.login lockout (ACC-05)', () => {
     const { service, users } = setup(null);
     await failure(service.login(login));
     expect(users.claimLoginAttempt).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService.changePassword lockout (ACC-05)', () => {
+  const inMinutes = (m: number) => new Date(Date.now() + m * 60_000);
+  const caller = { id: USER_ID, role: Role.User };
+  const dto = { currentPassword: 'WrongPass1', newPassword: 'Journey2027' };
+
+  it('counts a wrong answer and answers 400 below the limit', async () => {
+    const { service, users, sessions } = setup(candidate(), false);
+    users.claimLoginAttempt.mockResolvedValue(4);
+    const e = await failure(service.changePassword(caller, SESSION_ID, dto));
+    expect(e.getStatus()).toBe(400);
+    expect(users.lockAfterLimit).not.toHaveBeenCalled();
+    expect(sessions.revokeAllForUser).not.toHaveBeenCalled();
+  });
+
+  it('locks on the 5th wrong answer, ends every session and answers ACCOUNT_LOCKED', async () => {
+    const { service, users, sessions } = setup(candidate(), false);
+    users.claimLoginAttempt.mockResolvedValue(5);
+    users.lockAfterLimit.mockResolvedValue(inMinutes(15));
+    const e = await failure(service.changePassword(caller, SESSION_ID, dto));
+    expect(e.getStatus()).toBe(403);
+    expect(e.code).toBe('ACCOUNT_LOCKED');
+    expect(sessions.revokeAllForUser).toHaveBeenCalledWith(
+      USER_ID,
+      {},
+      expect.any(Date),
+    );
+  });
+
+  it('refuses without checking the password while the account is locked', async () => {
+    const { service, users, passwords } = setup();
+    users.claimLoginAttempt.mockResolvedValue(null);
+    users.activeLockOf.mockResolvedValue(inMinutes(10));
+    const e = await failure(
+      service.changePassword(caller, SESSION_ID, {
+        ...dto,
+        currentPassword: 'Travel2026',
+      }),
+    );
+    expect(e.code).toBe('ACCOUNT_LOCKED');
+    expect(passwords.verify).not.toHaveBeenCalled();
+  });
+
+  it('a right answer resets the counter', async () => {
+    const { service, users } = setup();
+    await service.changePassword(caller, SESSION_ID, {
+      ...dto,
+      currentPassword: 'Travel2026',
+    });
+    expect(users.releaseLoginAttempts).toHaveBeenCalledWith(
+      USER_ID,
+      expect.any(Date),
+    );
   });
 });
 

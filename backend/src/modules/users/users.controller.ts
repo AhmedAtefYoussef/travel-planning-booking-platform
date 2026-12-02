@@ -21,6 +21,7 @@ import { CurrentUser, Roles } from '../../common/auth/auth.decorators';
 import { Role } from '../../common/auth/auth.types';
 import type { AuthUser } from '../../common/auth/auth.types';
 import { ApiErrorResponses } from '../../common/swagger/api-responses.decorator';
+import { CredentialsRateLimit } from '../../common/security/rate-limit';
 import type { EnvironmentVariables } from '../../config/env.validation';
 import { DeactivationService } from './deactivation.service';
 import { DeactivateAccountDto } from './dto/deactivate-account.dto';
@@ -43,12 +44,13 @@ export class UsersController {
   }
 
   @Delete('me')
+  @CredentialsRateLimit()
   @Roles(Role.User)
   @HttpCode(204)
   @ApiOperation({
     summary: 'ACC-12 Deactivate my account',
     description:
-      'Registered users only (admins and moderators get 403). The current `password` is the confirmation (400 field error when wrong). ' +
+      'Registered users only (admins and moderators get 403). The current `password` is the confirmation (400 field error when wrong; a wrong password counts toward the ACC-05 lockout: the 5th consecutive wrong answer locks the account for 15 minutes, ends its sessions and returns 403 ACCOUNT_LOCKED, as does any later attempt during the lock; 429 when the per-IP credentials limit is exceeded). ' +
       'Refused with 409 UPCOMING_BOOKINGS_EXIST while the user has a Confirmed booking whose trip has not finished, or a booking still Pending Payment within its hold (the payment may be confirmed at any moment). ' +
       'On success the account becomes DEACTIVATED, every session is revoked and the auth cookies are cleared; ' +
       'a deactivated account can no longer log in (generic 401 "Invalid email or password").',
@@ -65,7 +67,7 @@ export class UsersController {
   @ApiNoContentResponse({
     description: 'Deactivated; cookies cleared via Set-Cookie',
   })
-  @ApiErrorResponses(400, 409)
+  @ApiErrorResponses(400, 409, 429)
   async deactivate(
     @CurrentUser() user: AuthUser,
     @Body() dto: DeactivateAccountDto,

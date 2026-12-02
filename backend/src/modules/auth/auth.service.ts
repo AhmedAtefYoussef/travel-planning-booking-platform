@@ -9,8 +9,13 @@ import { ErrorCode } from '../../common/errors/error-codes';
 import { PasswordService } from '../../common/security/password.service';
 import type { EnvironmentVariables } from '../../config/env.validation';
 import {
+  accountLocked,
   AccountStatus,
+  LOCKOUT_MS,
+  MAX_FAILED_LOGINS,
+  PasswordConfirmationService,
   SessionsService,
+  tooManyAttempts,
   UserProfileDto,
   UsersService,
 } from '../users';
@@ -18,7 +23,6 @@ import type { ChangePasswordDto } from './dto/change-password.dto';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
 import { CHANGE_PASSWORD_PATH, HOME_PATHS } from './home-paths';
-import { LOCKOUT_MINUTES, LOCKOUT_MS, MAX_FAILED_LOGINS } from './lockout';
 
 export interface LoginResult {
   user: UserProfileDto;
@@ -36,26 +40,6 @@ const invalidCredentials = () =>
     HttpStatus.UNAUTHORIZED,
     ErrorCode.INVALID_CREDENTIALS,
     'Invalid email or password',
-  );
-/** ACC-05 lockout message, with the minutes left so the user knows when to retry. */
-const accountLocked = (until: Date, now: Date) => {
-  const minutes = Math.max(
-    1,
-    Math.ceil((until.getTime() - now.getTime()) / 60_000),
-  );
-  return new AppException(
-    HttpStatus.FORBIDDEN,
-    ErrorCode.ACCOUNT_LOCKED,
-    `Too many failed login attempts. Your account is locked for ${LOCKOUT_MINUTES} minutes; ` +
-      `try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`,
-  );
-};
-/** ACC-05: more logins of one account are being checked at this instant than the lockout allows. */
-const tooManyAttempts = () =>
-  new AppException(
-    HttpStatus.TOO_MANY_REQUESTS,
-    ErrorCode.TOO_MANY_REQUESTS,
-    'Too many login attempts are in progress for this account; please try again in a few seconds',
   );
 const accountSuspended = () =>
   new AppException(
@@ -83,6 +67,7 @@ export class AuthService {
     private readonly users: UsersService,
     private readonly sessions: SessionsService,
     private readonly passwords: PasswordService,
+    private readonly confirmation: PasswordConfirmationService,
     private readonly jwt: JwtService,
     config: ConfigService<EnvironmentVariables, true>,
   ) {
@@ -278,14 +263,24 @@ export class AuthService {
   ): Promise<void> {
     const stored = await this.users.findPasswordHash(caller.id);
     if (!stored) throw sessionEnded();
-    if (!(await this.passwords.verify(dto.currentPassword, stored))) {
-      throw new AppException(
-        HttpStatus.BAD_REQUEST,
-        ErrorCode.VALIDATION_FAILED,
-        'Validation failed',
-        [{ field: 'currentPassword', message: 'currentPassword is incorrect' }],
-      );
-    }
+    // ACC-05: a wrong answer counts toward the login lockout, and the 5th locks the account.
+    await this.confirmation.confirm(
+      caller.id,
+      dto.currentPassword,
+      stored,
+      () =>
+        new AppException(
+          HttpStatus.BAD_REQUEST,
+          ErrorCode.VALIDATION_FAILED,
+          'Validation failed',
+          [
+            {
+              field: 'currentPassword',
+              message: 'currentPassword is incorrect',
+            },
+          ],
+        ),
+    );
     // ACC-07a, ACC-13: "changing" a temporary password to itself would skip the forced change.
     if (dto.newPassword === dto.currentPassword) {
       throw new AppException(

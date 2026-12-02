@@ -37,7 +37,7 @@
     },
     "/api/users/me": {
       "delete": {
-        "description": "Registered users only (admins and moderators get 403). The current `password` is the confirmation (400 field error when wrong). Refused with 409 UPCOMING_BOOKINGS_EXIST while the user has a Confirmed booking whose trip has not finished, or a booking still Pending Payment within its hold (the payment may be confirmed at any moment). On success the account becomes DEACTIVATED, every session is revoked and the auth cookies are cleared; a deactivated account can no longer log in (generic 401 \"Invalid email or password\").",
+        "description": "Registered users only (admins and moderators get 403). The current `password` is the confirmation (400 field error when wrong; a wrong password counts toward the ACC-05 lockout: the 5th consecutive wrong answer locks the account for 15 minutes, ends its sessions and returns 403 ACCOUNT_LOCKED, as does any later attempt during the lock; 429 when the per-IP credentials limit is exceeded). Refused with 409 UPCOMING_BOOKINGS_EXIST while the user has a Confirmed booking whose trip has not finished, or a booking still Pending Payment within its hold (the payment may be confirmed at any moment). On success the account becomes DEACTIVATED, every session is revoked and the auth cookies are cleared; a deactivated account can no longer log in (generic 401 \"Invalid email or password\").",
         "operationId": "UsersController_deactivate",
         "parameters": [],
         "requestBody": {
@@ -94,6 +94,16 @@
           },
           "409": {
             "description": "Conflict with current state (duplicate, inventory or lifecycle rule)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (the per-IP rate limit, or simultaneous requests for one resource); retry after the Retry-After seconds",
             "content": {
               "application/json": {
                 "schema": {
@@ -873,7 +883,7 @@
     },
     "/api/auth/change-password": {
       "patch": {
-        "description": "Any logged-in account. Needs the current password and a new one that meets the ACC-01 rules (8+ characters with a letter and a digit). A wrong current password returns 400 with a `currentPassword` field error; a weak new password, or one equal to the current password, returns 400 with a `newPassword` field error. On success every other session of the account is logged out, this one stays logged in, and `mustChangePassword` is cleared (ACC-07a, ACC-13).",
+        "description": "Any logged-in account. Needs the current password and a new one that meets the ACC-01 rules (8+ characters with a letter and a digit). A wrong current password returns 400 with a `currentPassword` field error and counts toward the ACC-05 lockout: the 5th consecutive wrong answer (login attempts included) locks the account for 15 minutes, ends its sessions and returns 403 ACCOUNT_LOCKED, as does any later attempt during the lock; a right answer resets the counter; 429 when the per-IP credentials limit is exceeded. A weak new password, or one equal to the current password, returns 400 with a `newPassword` field error. On success every other session of the account is logged out, this one stays logged in, and `mustChangePassword` is cleared (ACC-07a, ACC-13).",
         "operationId": "AuthController_changePassword",
         "parameters": [],
         "requestBody": {
@@ -928,6 +938,16 @@
           },
           "403": {
             "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (the per-IP rate limit, or simultaneous requests for one resource); retry after the Retry-After seconds",
             "content": {
               "application/json": {
                 "schema": {
@@ -11261,8 +11281,8 @@
             "in": "query",
             "description": "Case-insensitive part of the name, or of the airline code (1-100 characters, trimmed; taken literally, no wildcards)",
             "schema": {
-              "example": "egypt",
               "maxLength": 100,
+              "example": "egypt",
               "type": "string"
             }
           },
@@ -17631,6 +17651,155 @@
           "tiers"
         ]
       },
+      "FlightEndpointDto": {
+        "type": "object",
+        "properties": {
+          "airport": {
+            "type": "string",
+            "example": "CAI"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Africa/Cairo"
+          },
+          "utc": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2027-12-01T12:30:00.000Z",
+            "description": "UTC instant"
+          },
+          "local": {
+            "type": "string",
+            "example": "2027-12-01T14:30:00.000+02:00",
+            "description": "The same instant in the airport's local time, with its offset"
+          }
+        },
+        "required": [
+          "airport",
+          "timeZone",
+          "utc",
+          "local"
+        ]
+      },
+      "CabinDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6730d1c5e4b0a1b2c3d4e5f7"
+          },
+          "class": {
+            "type": "string",
+            "enum": [
+              "ECONOMY",
+              "PREMIUM_ECONOMY",
+              "BUSINESS",
+              "FIRST"
+            ],
+            "example": "ECONOMY"
+          },
+          "totalSeats": {
+            "type": "number",
+            "example": 150
+          },
+          "seatsAvailable": {
+            "type": "number",
+            "example": 150,
+            "description": "Seats neither booked nor held"
+          },
+          "priceMinor": {
+            "type": "number",
+            "example": 25000,
+            "description": "Fare per seat, minor units (PAY-04)"
+          },
+          "freeBags": {
+            "type": "number",
+            "example": 1
+          },
+          "maxKgPerBag": {
+            "type": "number",
+            "example": 23
+          }
+        },
+        "required": [
+          "id",
+          "class",
+          "totalSeats",
+          "seatsAvailable",
+          "priceMinor",
+          "freeBags",
+          "maxKgPerBag"
+        ]
+      },
+      "FlightDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6730d1c5e4b0a1b2c3d4e5f8"
+          },
+          "airlineId": {
+            "type": "string",
+            "example": "6730d1c5e4b0a1b2c3d4e5f6"
+          },
+          "flightNumber": {
+            "type": "string",
+            "example": "MS777"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "CANCELLED",
+              "DEPARTED"
+            ],
+            "example": "SCHEDULED"
+          },
+          "departure": {
+            "$ref": "#/components/schemas/FlightEndpointDto"
+          },
+          "arrival": {
+            "$ref": "#/components/schemas/FlightEndpointDto"
+          },
+          "departureLocalDate": {
+            "type": "string",
+            "example": "2027-12-01",
+            "description": "Calendar date of departure at the departure airport"
+          },
+          "durationMinutes": {
+            "type": "number",
+            "example": 135
+          },
+          "cabins": {
+            "description": "Added with POST /api/flights/:id/cabins (FLT-04)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CabinDto"
+            }
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "airlineId",
+          "flightNumber",
+          "status",
+          "departure",
+          "arrival",
+          "departureLocalDate",
+          "durationMinutes",
+          "cabins",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
       "RefundPreviewDto": {
         "type": "object",
         "properties": {
@@ -17662,36 +17831,6 @@
           "daysRemaining",
           "tierApplied",
           "refundPercent"
-        ]
-      },
-      "FlightEndpointDto": {
-        "type": "object",
-        "properties": {
-          "airport": {
-            "type": "string",
-            "example": "CAI"
-          },
-          "timeZone": {
-            "type": "string",
-            "example": "Africa/Cairo"
-          },
-          "utc": {
-            "format": "date-time",
-            "type": "string",
-            "example": "2027-12-01T12:30:00.000Z",
-            "description": "UTC instant"
-          },
-          "local": {
-            "type": "string",
-            "example": "2027-12-01T14:30:00.000+02:00",
-            "description": "The same instant in the airport's local time, with its offset"
-          }
-        },
-        "required": [
-          "airport",
-          "timeZone",
-          "utc",
-          "local"
         ]
       },
       "FlightSearchResultDto": {
@@ -17871,56 +18010,6 @@
           "return"
         ]
       },
-      "CabinDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "example": "6730d1c5e4b0a1b2c3d4e5f7"
-          },
-          "class": {
-            "type": "string",
-            "enum": [
-              "ECONOMY",
-              "PREMIUM_ECONOMY",
-              "BUSINESS",
-              "FIRST"
-            ],
-            "example": "ECONOMY"
-          },
-          "totalSeats": {
-            "type": "number",
-            "example": 150
-          },
-          "seatsAvailable": {
-            "type": "number",
-            "example": 150,
-            "description": "Seats neither booked nor held"
-          },
-          "priceMinor": {
-            "type": "number",
-            "example": 25000,
-            "description": "Fare per seat, minor units (PAY-04)"
-          },
-          "freeBags": {
-            "type": "number",
-            "example": 1
-          },
-          "maxKgPerBag": {
-            "type": "number",
-            "example": 23
-          }
-        },
-        "required": [
-          "id",
-          "class",
-          "totalSeats",
-          "seatsAvailable",
-          "priceMinor",
-          "freeBags",
-          "maxKgPerBag"
-        ]
-      },
       "FlightAirlineDto": {
         "type": "object",
         "properties": {
@@ -18088,75 +18177,6 @@
           "to",
           "departureLocal",
           "arrivalLocal"
-        ]
-      },
-      "FlightDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "example": "6730d1c5e4b0a1b2c3d4e5f8"
-          },
-          "airlineId": {
-            "type": "string",
-            "example": "6730d1c5e4b0a1b2c3d4e5f6"
-          },
-          "flightNumber": {
-            "type": "string",
-            "example": "MS777"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "SCHEDULED",
-              "CANCELLED",
-              "DEPARTED"
-            ],
-            "example": "SCHEDULED"
-          },
-          "departure": {
-            "$ref": "#/components/schemas/FlightEndpointDto"
-          },
-          "arrival": {
-            "$ref": "#/components/schemas/FlightEndpointDto"
-          },
-          "departureLocalDate": {
-            "type": "string",
-            "example": "2027-12-01",
-            "description": "Calendar date of departure at the departure airport"
-          },
-          "durationMinutes": {
-            "type": "number",
-            "example": 135
-          },
-          "cabins": {
-            "description": "Added with POST /api/flights/:id/cabins (FLT-04)",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CabinDto"
-            }
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "airlineId",
-          "flightNumber",
-          "status",
-          "departure",
-          "arrival",
-          "departureLocalDate",
-          "durationMinutes",
-          "cabins",
-          "createdAt",
-          "updatedAt"
         ]
       },
       "UpdateFlightDto": {

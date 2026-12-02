@@ -7,6 +7,7 @@ import { AdminAccountsService } from './admin-accounts.service';
 import { AdminSeedService } from './admin-seed.service';
 import { DeactivationService } from './deactivation.service';
 import { ModeratorsService } from './moderators.service';
+import { PasswordConfirmationService } from './password-confirmation.service';
 import { ProfileService } from './profile.service';
 import { ProviderDirectoryService } from './provider-directory.service';
 import { Session, SessionSchema } from './schemas/session.schema';
@@ -38,6 +39,7 @@ import { UsersService } from './users.service';
     ModeratorsService,
     ProviderDirectoryService,
     DeactivationService,
+    PasswordConfirmationService,
     UsersService,
     SessionsService,
     SessionValidatorService,
@@ -50,6 +52,7 @@ import { UsersService } from './users.service';
     AdminSeedService,
     UsersService,
     SessionsService,
+    PasswordConfirmationService,
     SESSION_VALIDATOR,
     ACCOUNT_ADMIN,
   ],

@@ -8,7 +8,7 @@ import {
 } from '../../common/contracts';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
-import { PasswordService } from '../../common/security/password.service';
+import { PasswordConfirmationService } from './password-confirmation.service';
 import { AccountStatus, User } from './schemas/user.schema';
 import { SessionsService } from './sessions.service';
 
@@ -23,7 +23,7 @@ export class DeactivationService {
   constructor(
     @InjectModel(User.name) private readonly users: Model<User>,
     private readonly sessions: SessionsService,
-    private readonly passwords: PasswordService,
+    private readonly confirmation: PasswordConfirmationService,
     // Required, not optional: without it deactivation would silently ignore bookings (fail open).
     @Inject(UPCOMING_BOOKINGS)
     private readonly bookings: UpcomingBookings,
@@ -44,14 +44,20 @@ export class DeactivationService {
         'This account no longer exists; please log in again',
       );
     }
-    if (!(await this.passwords.verify(password, user.passwordHash))) {
-      throw new AppException(
-        HttpStatus.BAD_REQUEST,
-        ErrorCode.VALIDATION_FAILED,
-        'Validation failed',
-        [{ field: 'password', message: 'password is incorrect' }],
-      );
-    }
+    // ACC-05: a wrong answer counts toward the login lockout, and the 5th locks the account.
+    await this.confirmation.confirm(
+      caller.id,
+      password,
+      user.passwordHash,
+      () =>
+        new AppException(
+          HttpStatus.BAD_REQUEST,
+          ErrorCode.VALIDATION_FAILED,
+          'Validation failed',
+          [{ field: 'password', message: 'password is incorrect' }],
+        ),
+      now,
+    );
 
     const upcoming = await this.bookings.countUpcomingConfirmed(caller.id, now);
     if (upcoming > 0) {

@@ -3017,3 +3017,17 @@ Claude added the details helpers (cancellation tiers in words, reviews paging, s
 the profile and reviews loaders, the profile, policies and reviews sections and the /hotels/[id] page with
 its error boundary. I checked the page against the local demo API and ran lint, typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5, Sonnet 5.5 subagent)
+Related Requirement: ACC-05 (TRVL-192)
+Prompt:
+Make wrong current passwords on change-password and DELETE /users/me count toward the ACC-05 lockout,
+and apply the credentials rate limit to both endpoints.
+How the output was used:
+Claude added a PasswordConfirmationService that reuses the login attempt counting and lock logic, wired it into
+change password and account deactivation, added @CredentialsRateLimit and the 403/429 Swagger docs. The
+password-confirmation-lockout and rate-limit e2e suites prove it. I reviewed the diff and ran npm run verify.
+================================================
