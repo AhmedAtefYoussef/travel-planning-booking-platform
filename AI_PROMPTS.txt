@@ -2857,6 +2857,42 @@ OpenAPI contract check and the frontend typecheck, tests and build.
 ================================================
 
 ================================================
+Date: 2026-12-01
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-08
+Prompt:
+Send the upload body-size fix found while testing activity photos as its own PR, so blog and hotel
+photo uploads get it without waiting for the itinerary PRs.
+How the output was used:
+Claude raised experimental.proxyClientMaxBodySize to 26mb in frontend/next.config.ts. Testing had
+shown that Next.js buffers proxied /api request bodies only up to 10 MB, so a GEN-08 batch of five
+5 MB images was cut off and failed with a 500, while the same batch sent straight to the API
+succeeded. I reran the frontend checks and the build.
+Related Requirement: ITN-03, GEN-04 (TRVL-155, TRVL-99)
+Prompt:
+Review the project description, the requirements workbook, the Jira board and the develop branch, plan
+my Milestone 2 itinerary tasks (FE-11, FE-12, GEN-04) as small PRs, and build the first one: the
+My itineraries list and the read-only itinerary detail, verified against the running backend.
+How the output was used:
+Claude mapped the itinerary API contract and the frontend conventions, then added the itineraries
+feature (server loaders, page-param and reference-data helpers, list cards, a read-only day view
+grouped by city with subtotals) and the /itineraries/mine and /itineraries/mine/[id] pages with
+empty, error and not-found states. I reviewed the code, ran lint, typecheck, unit tests and the
+build, and checked the pages and the endpoints against a local backend on a throwaway in-memory
+database (never the team Atlas cluster) at 375, 768 and 1280 px.
+Date: 2026-11-24
+Student: Joudy
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FE-06 (TRVL-150): FLT-11, FLT-12, FLT-15, FLT-17
+Prompt:
+Build the flight search, results and flight details pages on the M2 frontend setup, following the
+features/ layering, with the search kept in the URL, local airport times and a direct path to checkout.
+How the output was used:
+Claude wrote features/flights (pure URL parsing and validation, checkout and details links, server
+adapters for search, details and the cached airport list, the form, toolbar, result cards and details
+view) and the /flights and /flights/[id] routes. Unit and component tests found a render loop in the
+first form draft, which was fixed. I reviewed the code and ran lint, typecheck, the tests and the build.
 Date: 2026-11-29
 Student: Karim Walid
 Tool: Claude (Claude Opus 5.5 coordinating Claude Sonnet sub-agents)
@@ -2966,4 +3002,18 @@ Claude split FE-08 search along the feature's layers: the model and data loaders
 and this PR adds the presentation layer on top of it (search form, filter and sort toolbar, result
 cards, the results list and the /hotels page). No code changed in the split. I re-ran lint, typecheck,
 tests and build on both branches.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-02, HTL-24 (TRVL-152)
+Prompt:
+Build the FE-08 hotel details page: profile, photos, amenities, check-in/out times, the cancellation
+policy and paginated reviews, linked from the search results, keeping the search for "Back to results".
+How the output was used:
+Claude added the details helpers (cancellation tiers in words, reviews paging, search kept in the URL),
+the profile and reviews loaders, the profile, policies and reviews sections and the /hotels/[id] page with
+its error boundary. I checked the page against the local demo API and ran lint, typecheck, tests and build.
 ================================================
