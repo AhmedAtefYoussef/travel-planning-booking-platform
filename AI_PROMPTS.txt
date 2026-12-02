@@ -3342,3 +3342,17 @@ Fix the frontend defects found in the live check: unknown or foreign detail page
 How the output was used:
 Claude made proxy.ts ask the API about a flight, hotel or booking detail page before rendering, so an unknown id or another traveller's booking gets a real 404 with the not-found page and no data, while the rest of the page still streams. It also answers 413 in the API error shape for multipart bodies above the proxy limit, shows each passenger with type and extra bags and the baggage cost line in the checkout review, reads the clock lazily in the passenger form and moves serverApi() to request time with connection() to remove the prerender warnings, shares one in-flight POST /api/payments per booking, and retries once after a second on 409 PAYMENT_IN_PROGRESS. I reproduced the Date.now warning in next dev with and without the change and ran the new Vitest tests, lint, typecheck, coverage, build and the Playwright spec on spare ports.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-15 (TRVL-152)
+Prompt:
+Add the free rooms for the chosen dates to the hotel page and a room picker that leads to hotel checkout.
+How the output was used:
+Claude added the stay and room-selection model (stay checks, a starting split of guests per room and the
+checkout link, tested against checkout's own parser), the free-rooms loader, the stay form, the paged room
+list and the picker with its selection bar. I checked search -> hotel -> two rooms -> checkout against the
+local demo API and ran lint, typecheck, tests and build.
+================================================
