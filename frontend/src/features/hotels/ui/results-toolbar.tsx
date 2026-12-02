@@ -17,7 +17,7 @@ import {
   type HotelSort,
   type SearchFormValues,
 } from '../model/search-params';
-import { NativeSelect } from './native-select';
+import { NativeSelect } from '@/shared/ui/native-select';
 
 type ResultsToolbarProps = {
   values: SearchFormValues;

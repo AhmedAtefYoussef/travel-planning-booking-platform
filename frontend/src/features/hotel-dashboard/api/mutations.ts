@@ -1,0 +1,32 @@
+/**
+ * Browser calls for the hotel moderator's changes (FE-09). Each returns the API's answer or throws an
+ * ApiError whose fieldErrors the forms place next to their inputs (GEN-02). The API enforces every
+ * rule and the hotel scope (ACC-11, GEN-13).
+ */
+import { api, unwrap } from '@/shared/api/client';
+import type { Schemas } from '@/shared/api/types';
+
+/** HTL-01: any subset of the profile; photos and amenities replace the current lists. */
+export const updateHotel = (id: string, body: Schemas['UpdateHotelDto']) =>
+  unwrap(api.PATCH('/api/hotels/{id}', { params: { path: { id } }, body }));
+
+/** GEN-08: 1 to 5 JPG/PNG files in the multipart field "images"; the API appends their URLs. */
+export const uploadHotelImages = (id: string, files: readonly File[]) => {
+  const form = new FormData();
+  for (const file of files) form.append('images', file);
+  return unwrap(
+    api.POST('/api/hotels/{id}/images', {
+      params: { path: { id } },
+      body: { images: [] },
+      bodySerializer: () => form,
+    }),
+  );
+};
+
+/** GEN-08: removes an uploaded photo from the hotel and deletes its file. */
+export const deleteHotelImage = (id: string, imageId: string) =>
+  unwrap(
+    api.DELETE('/api/hotels/{id}/images/{imageId}', {
+      params: { path: { id, imageId } },
+    }),
+  );

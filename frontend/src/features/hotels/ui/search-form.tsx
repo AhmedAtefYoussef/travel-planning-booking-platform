@@ -27,7 +27,7 @@ import {
   type FieldErrors,
   type SearchFormValues,
 } from '../model/search-params';
-import { NativeSelect } from './native-select';
+import { NativeSelect } from '@/shared/ui/native-select';
 
 export type DestinationOption = {
   code: string;
