@@ -1,4 +1,10 @@
-import { CalendarCheck, ScrollText, type LucideIcon } from 'lucide-react';
+import {
+  Building2,
+  CalendarCheck,
+  ScrollText,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import { ROUTES } from '@/shared/config/routes';
 
 export type AdminSection = {
@@ -10,6 +16,20 @@ export type AdminSection = {
 
 /** The cards of the admin overview. Adding an admin section is one more entry here. */
 export const ADMIN_SECTIONS: readonly AdminSection[] = [
+  {
+    href: ROUTES.adminAccounts,
+    title: 'Accounts',
+    description:
+      'Find accounts, create moderators, reset passwords, suspend or reactivate.',
+    icon: Users,
+  },
+  {
+    href: ROUTES.adminProviders,
+    title: 'Providers',
+    description:
+      'Airlines and hotels: deactivate one to hide it from search, or bring it back.',
+    icon: Building2,
+  },
   {
     href: ROUTES.adminBookings,
     title: 'Bookings',

@@ -2,6 +2,8 @@ import type { Page, Schemas } from '@/shared/api/types';
 
 export type AdminBooking = Schemas['AdminBookingDto'];
 export type AuditLog = Schemas['AuditLogDto'];
+export type AdminAccount = Schemas['AccountSummaryDto'];
+export type AdminProvider = Schemas['ProviderListItemDto'];
 
 export type ListFailure = {
   ok: false;
