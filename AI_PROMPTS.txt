@@ -2915,3 +2915,17 @@ Claude added the details helpers (cancellation tiers in words, reviews paging, s
 the profile and reviews loaders, the profile, policies and reviews sections and the /hotels/[id] page with
 its error boundary. I checked the page against the local demo API and ran lint, typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-15 (TRVL-152)
+Prompt:
+Add the free rooms for the chosen dates to the hotel page and a room picker that leads to hotel checkout.
+How the output was used:
+Claude added the stay and room-selection model (stay checks, a starting split of guests per room and the
+checkout link, tested against checkout's own parser), the free-rooms loader, the stay form, the paged room
+list and the picker with its selection bar. I checked search -> hotel -> two rooms -> checkout against the
+local demo API and ran lint, typecheck, tests and build.
+================================================

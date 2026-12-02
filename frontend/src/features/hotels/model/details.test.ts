@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   describeCancellation,
   isHotelId,
+  listHref,
   reviewsHref,
   reviewsPage,
+  roomsPage,
   searchQuery,
   stayTime,
 } from './details';
@@ -46,6 +48,17 @@ describe('hotel details helpers (HTL-02, HTL-24)', () => {
       `/hotels/${ID}?city=cairo&guests=2`,
     );
     expect(reviewsHref(ID, {}, 1)).toBe(`/hotels/${ID}`);
+  });
+
+  it('keeps the other list page when paging one (HTL-15, HTL-24)', () => {
+    const params = { city: 'cairo', roomsPage: '2', reviews: '3' };
+    expect(roomsPage(params)).toBe(2);
+    expect(listHref(ID, params, 'roomsPage', 1)).toBe(
+      `/hotels/${ID}?city=cairo&reviews=3`,
+    );
+    expect(listHref(ID, params, 'reviews', 4)).toBe(
+      `/hotels/${ID}?city=cairo&roomsPage=2&reviews=4`,
+    );
   });
 });
 
