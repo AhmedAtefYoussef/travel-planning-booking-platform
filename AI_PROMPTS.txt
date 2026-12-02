@@ -3017,3 +3017,72 @@ Claude added the details helpers (cancellation tiers in words, reviews paging, s
 the profile and reviews loaders, the profile, policies and reviews sections and the /hotels/[id] page with
 its error boundary. I checked the page against the local demo API and ran lint, typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-12-01
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-01, ITN-20 (TRVL-155)
+Prompt:
+Build the second itinerary slice on top of the list PR: create, edit and delete an itinerary and
+switch it between Public and Private, with field-level errors and a confirmation before deleting.
+How the output was used:
+Claude added the form model (zod rules mirroring the API, a change-only PATCH body), the browser API
+calls, a shared create/edit form, the owner action bar and the /itineraries/mine/new page. A
+subagent wrote the model tests; Claude fixed their types and added form component tests. Browser
+testing found two bugs that were fixed: checkbox ids clashed when a hidden page stayed mounted, and
+API errors on a single country were not shown. I reviewed the code and ran lint, typecheck, tests,
+the build and the flows against a local backend on a throwaway in-memory database.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-05, ITN-07, ITN-08, ITN-09 (TRVL-155)
+Prompt:
+Build the day planner on top of the itinerary CRUD PR: add days with a city from the predefined
+list and notes, edit and delete days with confirmation, move days by drag and drop and by buttons,
+and show consecutive same-city days as groups with their subtotals, respecting the 60-day limit.
+How the output was used:
+Claude added the day model (form rules, change-only bodies, drag-and-drop move maths and an
+optimistic regroup shown while a move saves), the day API calls, a city loader, the day form and the
+DayPlanner with @dnd-kit (pinned, installed with npm 11 so the lockfile only gained entries). A
+subagent wrote most model tests. Browser testing found and fixed a hydration mismatch in dnd-kit's
+ids, and confirmed the drag, keyboard, button, rollback-on-error and 60-day paths. I reviewed the
+code and ran lint, typecheck, tests, the build and the flows against a local throwaway database.
+Date: 2026-12-02
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-03, GEN-04, GEN-16, ACC-11 (TRVL-155)
+Prompt:
+Address Ahmed's review of the my-itineraries PR (#204) in the next PR: keep another user's
+itinerary private on every error status and test it, use a generic message when the API answered,
+give the error states a way to recover, wrap long words on small screens, and correct the GEN-04 note.
+How the output was used:
+Claude moved the status mapping into a pure model helper (400, 403 and 404 are all "not found";
+other failures show the API's message or a generic one through toApiError; "unreachable" only when
+the request threw) with unit and loader tests, added an optional action slot to the shared
+ErrorState for "Try again" links, added break-words to titles, notes and activities, and updated the
+traceability note. While writing the loader tests it found that beforeEach(() => mock.mockReset())
+returns the mock, which Vitest then runs as a cleanup hook; the hook now has a block body.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-10, ITN-12, GEN-08 (TRVL-155)
+Prompt:
+Build activities on top of the day planner: add, edit and delete an activity with name,
+description, optional time and optional cost in a supported currency, and attach or remove JPG/PNG
+photos under the shared upload rules (5 MB each, 5 per activity), with confirmation before deleting.
+How the output was used:
+Claude added the activity model (major/minor money conversion per currency decimals, change-only
+PATCH bodies with removeTime/removeCost), the image checks, the activity and image API calls, the
+activity form, the photo manager and the dialogs in the planner. A subagent wrote most model tests.
+Browser testing showed a full 5 x 5 MB batch failing with a 500 because Next.js buffers proxied
+request bodies only up to 10 MB; Claude raised experimental.proxyClientMaxBodySize to 26mb in
+next.config.ts (it helps every GEN-08 upload) and re-ran the test. I reviewed the code and ran
+lint, typecheck, tests, the build and the flows against a local throwaway database.
+================================================

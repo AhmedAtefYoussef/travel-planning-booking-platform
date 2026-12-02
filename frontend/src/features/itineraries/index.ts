@@ -12,7 +12,11 @@ export {
 export { parsePageParam } from './model/page-param';
 export { myItineraryPath, publicItineraryPath, withPage } from './model/paths';
 export { namesFor } from './model/reference-data';
+export { ItineraryActions } from './ui/itinerary-actions';
+export { DayPlanner } from './ui/day-planner';
 export { ItineraryDaysView } from './ui/itinerary-days-view';
+export type { CountryOption } from './ui/itinerary-form';
 export { ItineraryList } from './ui/itinerary-list';
 export { MoneyList } from './ui/money-list';
+export { NewItinerary } from './ui/new-itinerary';
 export { VisibilityBadge } from './ui/visibility-badge';
