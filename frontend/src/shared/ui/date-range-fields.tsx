@@ -1,17 +1,18 @@
 'use client';
 
-import { addDays, isIsoDate } from '@/shared/lib/dates';
+import { addDays, isIsoDate, type StayErrors } from '@/shared/lib/dates';
 import { cn } from '@/shared/lib/utils';
 import { FormField } from '@/shared/ui/form-field';
 import { Input } from '@/shared/ui/input';
 
-export type DateRangeValue = { start: string; end: string };
+/** Same keys as validateStay() and the API, so their errors pass straight through. */
+export type DateRangeValue = { checkIn: string; checkOut: string };
 
 type DateRangeFieldsProps = {
   value: DateRangeValue;
   onChange: (value: DateRangeValue) => void;
-  /** Field errors, from validateStay() or from the API's fieldErrors. */
-  errors?: Partial<Record<'start' | 'end', string>>;
+  /** Field errors, from validateStay() or from the API's fieldErrors, as they are. */
+  errors?: StayErrors;
   /** Earliest allowed start (today at the provider); omit to allow past dates. */
   minStart?: string;
   /** Longest range in nights; caps the end picker. */
@@ -43,35 +44,35 @@ export function DateRangeFields({
   required = true,
   className,
 }: DateRangeFieldsProps) {
-  const startOk = isIsoDate(value.start);
-  const endMin = startOk ? addDays(value.start, 1) : minStart;
-  const endMax =
-    startOk && maxNights ? addDays(value.start, maxNights) : undefined;
+  const { checkIn, checkOut } = value;
+  const startOk = isIsoDate(checkIn);
+  const endMin = startOk ? addDays(checkIn, 1) : minStart;
+  const endMax = startOk && maxNights ? addDays(checkIn, maxNights) : undefined;
 
   function changeStart(start: string) {
     const keepEnd =
-      !value.end ||
+      !checkOut ||
       !isIsoDate(start) ||
-      (value.end > start &&
-        (!maxNights || value.end <= addDays(start, maxNights)));
-    onChange({ start, end: keepEnd ? value.end : '' });
+      (checkOut > start &&
+        (!maxNights || checkOut <= addDays(start, maxNights)));
+    onChange({ checkIn: start, checkOut: keepEnd ? checkOut : '' });
   }
 
   return (
     <div className={cn('grid gap-4 sm:grid-cols-2', className)}>
-      <FormField label={startLabel} error={errors.start} required={required}>
+      <FormField label={startLabel} error={errors.checkIn} required={required}>
         {(control) => (
           <Input
             {...control}
             type="date"
             name={startName}
             min={minStart}
-            value={value.start}
+            value={checkIn}
             onChange={(event) => changeStart(event.target.value)}
           />
         )}
       </FormField>
-      <FormField label={endLabel} error={errors.end} required={required}>
+      <FormField label={endLabel} error={errors.checkOut} required={required}>
         {(control) => (
           <Input
             {...control}
@@ -79,9 +80,9 @@ export function DateRangeFields({
             name={endName}
             min={endMin}
             max={endMax}
-            value={value.end}
+            value={checkOut}
             onChange={(event) =>
-              onChange({ start: value.start, end: event.target.value })
+              onChange({ checkIn, checkOut: event.target.value })
             }
           />
         )}
