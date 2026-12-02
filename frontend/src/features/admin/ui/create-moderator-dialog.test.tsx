@@ -175,15 +175,13 @@ describe('CreateModeratorDialog submit', () => {
     'maps %s onto the provider picker',
     async (code) => {
       const user = userEvent.setup();
-      const submit = vi
-        .fn()
-        .mockRejectedValue(
-          new ApiError({
-            status: 409,
-            code,
-            message: 'This provider cannot be used.',
-          }),
-        );
+      const submit = vi.fn().mockRejectedValue(
+        new ApiError({
+          status: 409,
+          code,
+          message: 'This provider cannot be used.',
+        }),
+      );
       setup(submit);
       const dialog = await openDialog(user);
       await fillValid(user, dialog);
