@@ -3265,3 +3265,18 @@ Explain how the stale-branch issue helps the project, then open a PR to make it 
 How the output was used:
 Claude noted the report had said "none" every week: merged branches are auto-deleted, and a 14-day idle threshold cannot trigger before the 11/12 deadline, so it missed the eight branches holding unmerged work with no open PR. It moved the report into a tested script, runs it daily with a 3-day threshold, and lists every unmerged branch without a PR, longest idle first, with idle ones flagged. I checked the output against the live branches and a temporary merged ref.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-08
+Prompt:
+#205 merged before Ahmed's review could be applied: note that bodies above 26 MB still fail, fix the
+test step, and make client-side pre-checks a requirement for the upload UIs.
+How the output was used:
+Claude extended the next.config.ts comment with the 26 MB ceiling and the pre-check rule (JPG/PNG,
+5 MB each, 5 files), pointing to the itinerary feature's tested checkImages, and wrote the PR test
+steps with a 5.5 MB file. It also carried the Prettier-only fix for three files on develop so the
+frontend check passes. I reviewed the change and ran the frontend checks.
+================================================
