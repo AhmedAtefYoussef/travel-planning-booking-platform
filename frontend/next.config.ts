@@ -10,6 +10,12 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   typedRoutes: true,
   poweredByHeader: false,
+  experimental: {
+    // Requests to /api are proxied through Next.js, which buffers bodies up to 10 MB by default.
+    // GEN-08 allows a batch of 5 images of up to 5 MB each (posts, activities, hotels), so allow
+    // 25 MB plus multipart overhead; the API still enforces the per-file and per-batch limits.
+    proxyClientMaxBodySize: '26mb',
+  },
   // The repo root has its own package-lock.json (git hooks); pin the app root so Next.js does not
   // mistake the repository for a monorepo workspace.
   outputFileTracingRoot: __dirname,
