@@ -17,6 +17,7 @@ import {
   type UploadFolder,
 } from '../../common/validation';
 import { sniffImageType } from './image-signature';
+import { stripImageMetadata } from './strip-metadata';
 
 /** Where each kind of entity keeps its images, and how many it may have in total. */
 const TARGETS: Record<
@@ -60,6 +61,8 @@ const MAX_MB = UPLOAD_LIMITS.maxBytes / (1024 * 1024);
  * Every rule is checked on the whole batch before anything is written, and the batch is all or nothing:
  * the type comes from the bytes (not the name or Content-Type), the size from the buffer, and file names
  * are fresh UUIDs (the client's `originalname` is never used), so a path can never leave UPLOAD_DIR.
+ * Metadata (EXIF including GPS, XMP, IPTC, comments, PNG text chunks) is removed before writing,
+ * because stored images are served publicly (strip-metadata.ts).
  */
 @Injectable()
 export class LocalDiskUploadsService implements UploadsService {
@@ -156,10 +159,14 @@ export class LocalDiskUploadsService implements UploadsService {
           `${label} was sent as ${String(file.mimetype)} but its content is ${sniffed}`,
         );
       }
-      return { buffer, ext: sniffed ? EXTENSIONS[sniffed] : 'png' } as const;
+      return { buffer, sniffed };
     });
     if (errors.length) throw new ValidationFailedException(errors);
-    return planned;
+    // Every file passed (so each has a sniffed type): store it without its metadata.
+    return planned.map(({ buffer, sniffed }) => ({
+      buffer: stripImageMetadata(buffer, sniffed!),
+      ext: EXTENSIONS[sniffed!],
+    }));
   }
 
   /** Resolves a path under UPLOAD_DIR and refuses anything that would land outside it. */

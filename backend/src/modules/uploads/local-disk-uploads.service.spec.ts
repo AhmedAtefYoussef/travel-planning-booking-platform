@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -92,6 +93,28 @@ describe('LocalDiskUploadsService (GEN-08)', () => {
         `hotels/${result[1].imageId}.jpg`,
       ].sort(),
     );
+  });
+
+  it('stores a JPEG without its EXIF segment, so a photo cannot leak its GPS position', async () => {
+    const exif = Buffer.from('Exif\0\0GPS 30.0444N 31.2357E', 'latin1');
+    const app1 = Buffer.concat([
+      Buffer.from([0xff, 0xe1, 0, exif.length + 2]),
+      exif,
+    ]);
+    const sos = Buffer.from([0xff, 0xda, 0, 8, 1, 1, 0, 0, 0x3f, 0]);
+    const scan = Buffer.from([0x12, 0x34, 0xff, 0xd9]);
+    const photo = Buffer.concat([Buffer.from([0xff, 0xd8]), app1, sos, scan]);
+
+    const [img] = await service.saveImages([file(photo, 'image/jpeg')], {
+      ...hotel,
+      existingCount: 0,
+    });
+
+    const saved = readFileSync(join(root, 'hotels', `${img.imageId}.jpg`));
+    expect(saved).toEqual(
+      Buffer.concat([Buffer.from([0xff, 0xd8]), sos, scan]),
+    );
+    expect(saved.includes(Buffer.from('GPS'))).toBe(false);
   });
 
   it.each([

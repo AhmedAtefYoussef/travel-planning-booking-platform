@@ -2855,3 +2855,18 @@ the diff holds only the path-parameter order the current NestJS versions emit an
 description (access_token cookie path / since PR #154). It regenerated the frontend types and ran the
 OpenAPI contract check and the frontend typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Ahmed Atef Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-08 (TRVL-103)
+Prompt:
+Resolve the backend risks from the Milestone 2 audit: uploaded images are stored and served publicly
+without removing EXIF metadata, so a photo can leak where it was taken.
+How the output was used:
+Claude wrote failing tests first, then added strip-metadata.ts, which cuts JPEG APP1/APP13/COM
+segments and PNG tEXt/zTXt/iTXt/eXIf/tIME chunks without re-encoding or a new dependency, and
+returns malformed files unchanged. LocalDiskUploadsService applies it after validation. I reviewed the
+segment walking against the JPEG and PNG specs and ran the backend verify script.
+================================================
