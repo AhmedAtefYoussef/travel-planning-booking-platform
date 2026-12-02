@@ -9,7 +9,7 @@ const HOTEL = new Types.ObjectId();
 const RESERVATION = new Types.ObjectId();
 const owner: AuthUser = { id: OWNER.toHexString(), role: Role.User };
 
-function setup(reservation: object | null) {
+function setup(reservation: object | null, found: object | null = null) {
   const reservations = {
     findById: jest.fn(() => ({
       lean: () => ({ exec: () => Promise.resolve(reservation) }),
@@ -20,6 +20,7 @@ function setup(reservation: object | null) {
   };
   const reviews = {
     create: jest.fn(() => Promise.resolve({ id: 'r1', rating: 5 })),
+    findForReservation: jest.fn(() => Promise.resolve(found)),
   };
   const service = new ReservationReviewsService(
     reservations as never,
@@ -109,6 +110,59 @@ describe('ReservationReviewsService (HTL-23, GEN-11)', () => {
     expect(b).toMatchObject({
       code: 'NOT_FOUND',
       message: 'Booking not found',
+    });
+  });
+
+  describe('findMine', () => {
+    const stranger: AuthUser = {
+      id: new Types.ObjectId().toHexString(),
+      role: Role.User,
+    };
+    const completed = stay(
+      BookingStatus.Completed,
+      new Date(NOW.getTime() - 1),
+    );
+
+    it("answers someone else's reservation like an unknown one, without reading the review (404, ACC-11)", async () => {
+      const theirs = setup(completed, { id: 'r1' });
+      const unknown = setup(null, { id: 'r1' });
+      const a = await theirs.service
+        .findMine(stranger, RESERVATION.toHexString())
+        .catch((e: unknown) => e);
+      const b = await unknown.service
+        .findMine(stranger, RESERVATION.toHexString())
+        .catch((e: unknown) => e);
+      expect(a).toMatchObject({
+        code: 'NOT_FOUND',
+        message: 'Booking not found',
+      });
+      expect(b).toMatchObject({
+        code: 'NOT_FOUND',
+        message: 'Booking not found',
+      });
+      expect(theirs.reviews.findForReservation).not.toHaveBeenCalled();
+      expect(unknown.reviews.findForReservation).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 when the reservation has no review yet', async () => {
+      const { service } = setup(completed, null);
+      await expect(
+        service.findMine(owner, RESERVATION.toHexString()),
+      ).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+        message: 'This reservation has no review yet',
+      });
+    });
+
+    it('returns the review of the reservation to its owner', async () => {
+      const dto = { id: 'r1', rating: 5 };
+      const { service, reviews } = setup(completed, dto);
+      await expect(
+        service.findMine(owner, RESERVATION.toHexString()),
+      ).resolves.toBe(dto);
+      expect(reviews.findForReservation).toHaveBeenCalledWith(
+        RESERVATION.toHexString(),
+      );
     });
   });
 });

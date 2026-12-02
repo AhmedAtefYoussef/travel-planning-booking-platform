@@ -5,6 +5,7 @@ import { ArrowLeft, CalendarDays, MapPin } from 'lucide-react';
 import {
   DayPlanner,
   ItineraryActions,
+  myItineraryPath,
   namesFor,
   pluralDays,
   VisibilityBadge,
@@ -63,6 +64,11 @@ export default async function MyItineraryPage({
         <ErrorState
           title="This itinerary could not be loaded"
           message={result.reason}
+          action={
+            <Button asChild variant="outline">
+              <Link href={myItineraryPath(id) as Route}>Try again</Link>
+            </Button>
+          }
         />
       ) : (
         <>
