@@ -10,7 +10,8 @@ import {
   type PublicSearch,
 } from '../model/public-search';
 import { fetchAllPages, toPage } from '../model/reference-data';
-import { reasonOf, UNREACHABLE } from './itineraries.server';
+import { toApiError } from '@/shared/api/errors';
+import { UNREACHABLE } from '../model/load-result';
 
 export type PublicItinerary = Schemas['PublicItineraryDto'];
 export type PublicItinerarySummary = Schemas['PublicItinerarySummaryDto'];
@@ -64,19 +65,18 @@ export async function searchPublicItineraries(
   search: PublicSearch,
 ): Promise<SearchResult> {
   try {
-    const { data, error } = await publicApi().GET(
+    const { data, error, response } = await publicApi().GET(
       '/api/itineraries/public/search',
       { params: { query: toSearchQuery(search) } },
     );
-    if (data) return { ok: true, data: toPage(data) };
-    const fieldErrors: Record<string, string> = {};
-    if (error && typeof error === 'object' && 'fieldErrors' in error)
-      for (const fe of (error.fieldErrors ?? []) as {
-        field: string;
-        message: string;
-      }[])
-        fieldErrors[fe.field] ??= fe.message;
-    return { ok: false, reason: reasonOf(error, UNREACHABLE), fieldErrors };
+    if (response.ok && data) return { ok: true, data: toPage(data) };
+    // The API answered: show its message (or a generic one) and its per-field messages.
+    const failure = toApiError(response, error);
+    return {
+      ok: false,
+      reason: failure.message,
+      fieldErrors: { ...failure.fieldErrors },
+    };
   } catch {
     return { ok: false, reason: UNREACHABLE, fieldErrors: {} };
   }

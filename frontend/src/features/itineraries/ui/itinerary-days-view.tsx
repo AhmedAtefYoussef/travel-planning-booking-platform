@@ -86,7 +86,7 @@ export function CityGroupHeader({
 }) {
   return (
     <header className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-      <div className="grid gap-0.5">
+      <div className="grid min-w-0 gap-0.5">
         <h2 className="flex items-center gap-2 text-lg font-semibold">
           <MapPin aria-hidden="true" className="size-4 text-muted-foreground" />
           {cityLabel(group)}
@@ -142,9 +142,9 @@ export function DayCard({
       )}
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-2">
+        <div className="flex min-w-0 items-start gap-2">
           {handle}
-          <div className="grid gap-0.5">
+          <div className="grid min-w-0 gap-0.5">
             <h3 className="font-medium">
               Day {day.dayNumber}
               <span className="font-normal text-muted-foreground">
@@ -153,7 +153,7 @@ export function DayCard({
               </span>
             </h3>
             {day.notes ? (
-              <p className="text-sm whitespace-pre-line text-muted-foreground">
+              <p className="text-sm wrap-anywhere whitespace-pre-line text-muted-foreground">
                 {day.notes}
               </p>
             ) : null}
@@ -192,8 +192,8 @@ export function ActivityItem({
   return (
     <li className="grid gap-2 rounded-md border-l-2 border-primary/40 pl-3">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
-        <div className="grid gap-0.5">
-          <p className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
+        <div className="grid min-w-0 gap-0.5">
+          <p className="flex flex-wrap items-center gap-x-2 text-sm font-medium wrap-anywhere">
             {activity.time ? (
               <span className="inline-flex items-center gap-1 text-muted-foreground">
                 <Clock aria-hidden="true" className="size-3.5" />
@@ -202,7 +202,7 @@ export function ActivityItem({
             ) : null}
             {activity.name}
           </p>
-          <p className="text-sm whitespace-pre-line text-muted-foreground">
+          <p className="text-sm wrap-anywhere whitespace-pre-line text-muted-foreground">
             {activity.description}
           </p>
           {activity.costMinor !== null && activity.currency ? (
