@@ -2855,3 +2855,19 @@ the diff holds only the path-parameter order the current NestJS versions emit an
 description (access_token cookie path / since PR #154). It regenerated the frontend types and ran the
 OpenAPI contract check and the frontend typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Ahmed Atef Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: TRVL-160 (FE-16 integration testing); GEN-12, ACC-05, ACC-19 (defects found)
+Prompt:
+Audit the project against the brief and requirements workbook, then run structured V&V and API testing
+of every mandatory endpoint across happy path, invalid input, auth/authz and boundary cases.
+How the output was used:
+Claude wrote a black-box harness that runs the built backend on an in-memory MongoDB replica set with
+real cookie auth, seeds reference and demo data, and drives 94 cases with one cookie jar and forwarded
+IP per actor. I kept the resulting report (docs/vv/m2-api-verification.md): 91 of 94 pass, and the
+3 failures are the known gaps (attractions list, foreign-Origin writes, refresh rate limit) with the
+fixes planned. The harness itself stays outside the repository.
+================================================
