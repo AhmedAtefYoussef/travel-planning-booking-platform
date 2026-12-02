@@ -8,3 +8,13 @@ export {
   type SearchOutcome,
 } from './api/search.server';
 export { SearchResults } from './ui/search-results';
+export {
+  getHotelDetails,
+  getHotelReviews,
+  type HotelDetails,
+  type HotelReview,
+  type HotelReviews as HotelReviewsPage,
+} from './api/details.server';
+export { HotelProfile } from './ui/hotel-profile';
+export { HotelPolicies } from './ui/hotel-policies';
+export { HotelReviews } from './ui/hotel-reviews';
