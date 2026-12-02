@@ -3017,3 +3017,17 @@ Claude added the details helpers (cancellation tiers in words, reviews paging, s
 the profile and reviews loaders, the profile, policies and reviews sections and the /hotels/[id] page with
 its error boundary. I checked the page against the local demo API and ran lint, typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5, Sonnet 5.5 subagent)
+Related Requirement: ITN-21 (TRVL-194)
+Prompt:
+Fix the budget summary of a public itinerary still being readable by other users after its owner
+deactivated their account, while the public itinerary page already returns 404.
+How the output was used:
+Claude made BudgetsService.loadViewable apply the same deactivated-owner rule (ACC-12) as the public
+itinerary pages for non-owners. The new e2e test in budgets-entries.e2e-spec.ts proves it (404 after
+DELETE /api/users/me, hidden stays 404, owner unchanged). I reviewed the diff and ran npm run verify.
+================================================

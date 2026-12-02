@@ -14,7 +14,7 @@ import {
   loadReferenceDataset,
   ReferenceSeedService,
 } from '../src/modules/reference';
-import { loginAs, type LoggedIn } from './support/auth';
+import { loginAs, TEST_PASSWORD, type LoggedIn } from './support/auth';
 import { createTestApp } from './support/create-test-app';
 
 const DATA_DIR = join(__dirname, '..', 'seed', 'data');
@@ -289,6 +289,36 @@ describe('Budget entries and totals (e2e): ITN-14', () => {
       const pub = await itinerary(owner, 'PUBLIC');
       await summary(stranger, pub);
       await http().get(`/api/itineraries/${pub.id}/budget-summary`).expect(401);
+    });
+
+    it('a public itinerary’s summary is 404 for others once the owner is deactivated (ACC-12)', async () => {
+      const leaving = await loginAs(app, Role.User);
+      const pub = await itinerary(leaving, 'PUBLIC');
+      await summary(stranger, pub);
+      await http()
+        .delete('/api/users/me')
+        .set('Cookie', leaving.cookie)
+        .send({ password: TEST_PASSWORD })
+        .expect(204);
+      await http()
+        .get(`/api/itineraries/${pub.id}/budget-summary`)
+        .set('Cookie', stranger.cookie)
+        .expect(404);
+    });
+
+    it('a hidden public itinerary’s summary is 404 for others, 200 for the owner', async () => {
+      const it = await itinerary(owner, 'PUBLIC');
+      await connection
+        .collection('itineraries')
+        .updateOne(
+          { _id: new Types.ObjectId(it.id) },
+          { $set: { isHidden: true } },
+        );
+      await http()
+        .get(`/api/itineraries/${it.id}/budget-summary`)
+        .set('Cookie', stranger.cookie)
+        .expect(404);
+      await summary(owner, it);
     });
 
     it('a currency with no cached rate is 503, never a made-up total', async () => {

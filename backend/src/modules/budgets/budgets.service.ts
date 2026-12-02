@@ -344,7 +344,10 @@ export class BudgetsService {
     return itinerary;
   }
 
-  /** The owner, or anyone when the itinerary is public and not hidden (GEN-10). */
+  /**
+   * The owner, or anyone when the itinerary is public, not hidden (GEN-10) and not owned by a
+   * deactivated account (ACC-12), the same rule as the public itinerary pages.
+   */
   private async loadViewable(
     user: AuthUser,
     itineraryId: string,
@@ -357,7 +360,10 @@ export class BudgetsService {
     if (isOwner(user, itinerary.ownerId)) return itinerary;
     const visible =
       itinerary.visibility === ItineraryVisibility.Public &&
-      itinerary.isHidden !== true;
+      itinerary.isHidden !== true &&
+      !(await this.users.deactivatedIds()).includes(
+        itinerary.ownerId.toHexString(),
+      );
     if (!visible) throw notFound(ITINERARY_NOT_FOUND);
     return itinerary;
   }
