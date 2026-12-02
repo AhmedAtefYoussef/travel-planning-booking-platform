@@ -2869,6 +2869,27 @@ A Sonnet sub-agent wrote ProviderDirectoryService (one $unionWith aggregation ov
 exported by the flights and hotels index.ts, case-insensitive name sort, escaped q), the query DTO, the controller
 route, unit specs and an e2e suite; Opus reviewed the module boundaries and the diff. I approved adding the endpoint
 instead of a frontend workaround.
+Date: 2026-11-24
+Student: Joudy
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-09, ACC-12 (backend startup against the shared database)
+Prompt:
+The backend fails at startup with MongoServerError 85 (index already exists with a different name:
+reporterId_1_targetType_1_targetId_1) and warns about a duplicate index on {"status":1}. Find why and
+propose the smallest code-only fix, without dropping, renaming or changing anything in the database.
+How the output was used:
+Claude found that report.schema.ts names the unique index one_report_per_user_and_item while the shared
+database already has the same index under MongoDB's default name, and that users.status was indexed
+twice. It removed the custom name and the duplicate declaration, and added a read-only npm run db:indexes
+check. I reviewed the change and ran the backend unit tests, lint and the architecture check.
+Related Requirement: FLT-03 (FE-07 moderator dashboard)
+Prompt:
+Add a small endpoint that lists an airline moderator's own flights for the FE-07 dashboard: own airline
+only, 10 per page, optional status filter, sorted by departure, with tests and Swagger.
+How the output was used:
+Claude added GET /api/airlines/:id/flights (AirlineFlightsQueryDto, FlightsService.listForAirline) with
+an airlineId + departureUtc index, unit tests for paging, sort, filter, scope and 404, and an e2e spec for
+200/400/401/403/404. I reviewed the code and ran lint, typecheck, unit tests and the architecture check.
 Date: 2026-11-26
 Student: Sandra George
 Tool: Claude Code (Claude Opus 5.5)
