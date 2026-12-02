@@ -55,6 +55,13 @@ export default async function MyItinerariesPage({
         <ErrorState
           title="Your itineraries could not be loaded"
           message={result.reason}
+          action={
+            <Button asChild variant="outline">
+              <Link href={withPage(ROUTES.myItineraries, page) as Route}>
+                Try again
+              </Link>
+            </Button>
+          }
         />
       ) : result.data.items.length === 0 ? (
         <EmptyState
