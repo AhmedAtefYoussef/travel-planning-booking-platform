@@ -1,6 +1,15 @@
-import { Types, type Model } from 'mongoose';
+import {
+  Types,
+  type ClientSession,
+  type Connection,
+  type Model,
+} from 'mongoose';
 import { AuthUser, ProviderType, Role } from '../../common/auth/auth.types';
-import type { Airport, ReferenceService } from '../../common/contracts';
+import type {
+  Airport,
+  FlightBookingSchedule,
+  ReferenceService,
+} from '../../common/contracts';
 import { ValidationFailedException } from '../../common/errors/app.exception';
 import type { AirlinesService } from './airlines.service';
 import type { CreateFlightDto } from './dto/flight.dto';
@@ -50,6 +59,20 @@ const moderator: AuthUser = {
 };
 const NOW = new Date('2026-11-08T12:00:00Z');
 
+/** A connection whose transaction just runs the work (the real one is covered by the e2e suites). */
+const fakeConnection = () =>
+  ({
+    startSession: () =>
+      Promise.resolve({
+        withTransaction: (fn: () => Promise<void>) => fn(),
+        endSession: () => Promise.resolve(),
+      } as unknown as ClientSession),
+  }) as unknown as Connection;
+
+const noSchedule = (): FlightBookingSchedule => ({
+  syncFlightTimes: jest.fn(() => Promise.resolve(0)),
+});
+
 const silentNotifier = () =>
   ({
     timesChanged: jest.fn(() => Promise.resolve(null)),
@@ -83,6 +106,8 @@ function setup() {
     reference,
     airlines,
     silentNotifier(),
+    fakeConnection(),
+    noSchedule(),
   );
   return { service, model, created, airlines };
 }
@@ -338,6 +363,8 @@ describe('FlightsService cabins (FLT-04)', () => {
       reference,
       activeAirline(),
       silentNotifier(),
+      fakeConnection(),
+      noSchedule(),
     );
     return { service, model };
   }
@@ -496,6 +523,8 @@ describe('FlightsService cabins (FLT-04)', () => {
       {} as ReferenceService,
       inactive,
       silentNotifier(),
+      fakeConnection(),
+      noSchedule(),
     );
     await expect(
       blocked.updateCabin(
@@ -625,6 +654,8 @@ describe('FlightsService.details (FLT-17)', () => {
       reference,
       airlines,
       silentNotifier(),
+      fakeConnection(),
+      noSchedule(),
     );
   }
 
@@ -737,17 +768,28 @@ describe('FlightsService.update (FLT-05)', () => {
       ),
     } as unknown as ReferenceService;
     const timesChanged = jest.fn(() => Promise.resolve(1));
+    const syncFlightTimes = jest.fn(() => Promise.resolve(2));
     const service = new FlightsService(
       model as unknown as Model<Flight>,
       reference,
       activeAirline(),
       { timesChanged } as unknown as FlightScheduleNotifier,
+      fakeConnection(),
+      { syncFlightTimes },
     );
-    return { service, findOneAndUpdate, timesChanged, model, flight };
+    return {
+      service,
+      findOneAndUpdate,
+      timesChanged,
+      syncFlightTimes,
+      model,
+      flight,
+    };
   }
 
   it('changes the times in local time, saves UTC and the new local date, and notifies', async () => {
-    const { service, findOneAndUpdate, timesChanged } = updateSetup();
+    const { service, findOneAndUpdate, timesChanged, syncFlightTimes } =
+      updateSetup();
     const dto = await service.update(
       moderator,
       flightId.toHexString(),
@@ -772,6 +814,15 @@ describe('FlightsService.update (FLT-05)', () => {
       departureLocalDate: '2030-12-02',
     });
     expect(dto.departure.local).toBe('2030-12-02T01:00:00.000+02:00');
+    // FLT-05: the bookings' copies of the times follow, inside the same transaction.
+    expect(syncFlightTimes).toHaveBeenCalledWith(
+      flightId.toHexString(),
+      {
+        departureUtc: new Date('2030-12-01T23:00:00Z'),
+        arrivalUtc: new Date('2030-12-02T01:15:00Z'),
+      },
+      expect.anything(),
+    );
     expect(timesChanged).toHaveBeenCalledWith({
       flightId: flightId.toHexString(),
       flightNumber: 'MS777',
@@ -904,7 +955,8 @@ describe('FlightsService.update (FLT-05)', () => {
   });
 
   it('rejects an empty edit; an unchanged edit saves and notifies nothing', async () => {
-    const { service, findOneAndUpdate, timesChanged } = updateSetup();
+    const { service, findOneAndUpdate, timesChanged, syncFlightTimes } =
+      updateSetup();
     await expect(
       service.update(moderator, flightId.toHexString(), {}, NOW),
     ).rejects.toMatchObject({ status: 400 });
@@ -916,6 +968,7 @@ describe('FlightsService.update (FLT-05)', () => {
     );
     expect(findOneAndUpdate).not.toHaveBeenCalled();
     expect(timesChanged).not.toHaveBeenCalled();
+    expect(syncFlightTimes).not.toHaveBeenCalled();
   });
 });
 
@@ -944,6 +997,8 @@ describe('FlightsService.listForAirline (FLT-03, FE-07)', () => {
       reference,
       airlines,
       silentNotifier(),
+      fakeConnection(),
+      noSchedule(),
     );
     return { service, model, query, reference, airlines };
   }

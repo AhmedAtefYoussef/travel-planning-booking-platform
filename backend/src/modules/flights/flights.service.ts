@@ -1,12 +1,14 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { DateTime } from 'luxon';
-import { Model, Types, type FilterQuery } from 'mongoose';
+import { Connection, Model, Types, type FilterQuery } from 'mongoose';
 import { assertProviderScope } from '../../common/auth/access';
 import { AuthUser, ProviderType } from '../../common/auth/auth.types';
 import {
+  FLIGHT_BOOKING_SCHEDULE,
   REFERENCE_SERVICE,
   type Airport,
+  type FlightBookingSchedule,
   type ReferenceService,
 } from '../../common/contracts';
 import { AppException } from '../../common/errors/app.exception';
@@ -21,6 +23,7 @@ import {
   type Page,
 } from '../../common/pagination/pagination';
 import { localToUtc, utcToLocalIso } from '../../common/utils/dates';
+import { runInTransaction } from '../../common/utils/transaction';
 import { AirlinesService } from './airlines.service';
 import type { AirlineFlightsQueryDto } from './dto/airline-flights.dto';
 import type { CreateCabinDto, UpdateCabinDto } from './dto/cabin.dto';
@@ -54,6 +57,9 @@ export class FlightsService {
     @Inject(REFERENCE_SERVICE) private readonly reference: ReferenceService,
     private readonly airlines: AirlinesService,
     private readonly scheduleNotifier: FlightScheduleNotifier,
+    @InjectConnection() private readonly connection: Connection,
+    @Inject(FLIGHT_BOOKING_SCHEDULE)
+    private readonly bookingSchedule: FlightBookingSchedule,
   ) {}
 
   async create(
@@ -217,32 +223,43 @@ export class FlightsService {
       arrivalUtc.getTime() !== flight.arrivalUtc.getTime();
     if (!timesChanged && !airportsChanged) return this.view(flight);
 
-    const updated = await this.flights
-      .findOneAndUpdate(
-        {
-          _id: flight._id,
-          status: FlightStatus.Scheduled,
-          // The departure we validated against, and still in the future (FLT-30, see addCabin).
-          departureUtc: { $eq: flight.departureUtc, $gt: new Date() },
-          arrivalUtc: flight.arrivalUtc,
-          from: flight.from,
-          to: flight.to,
-          ...(airportsChanged ? NO_SEAT_TAKEN : {}),
-        },
-        {
-          $set: {
-            from: from.iataCode,
-            to: to.iataCode,
-            departureUtc,
-            arrivalUtc,
-            departureLocalDate: DateTime.fromJSDate(departureUtc, {
-              zone: from.timeZone,
-            }).toISODate() as string,
+    // One transaction: the flight and the time copies on its bookings move together (FLT-05).
+    const updated = await runInTransaction(this.connection, async (session) => {
+      const doc = await this.flights
+        .findOneAndUpdate(
+          {
+            _id: flight._id,
+            status: FlightStatus.Scheduled,
+            // The departure we validated against, and still in the future (FLT-30, see addCabin).
+            departureUtc: { $eq: flight.departureUtc, $gt: new Date() },
+            arrivalUtc: flight.arrivalUtc,
+            from: flight.from,
+            to: flight.to,
+            ...(airportsChanged ? NO_SEAT_TAKEN : {}),
           },
-        },
-        { new: true, runValidators: true },
-      )
-      .exec();
+          {
+            $set: {
+              from: from.iataCode,
+              to: to.iataCode,
+              departureUtc,
+              arrivalUtc,
+              departureLocalDate: DateTime.fromJSDate(departureUtc, {
+                zone: from.timeZone,
+              }).toISODate() as string,
+            },
+          },
+          { new: true, runValidators: true, session },
+        )
+        .exec();
+      if (doc && timesChanged) {
+        await this.bookingSchedule.syncFlightTimes(
+          flight.id as string,
+          { departureUtc, arrivalUtc },
+          session,
+        );
+      }
+      return doc;
+    });
     if (!updated) {
       const current = await this.flights.findById(flight._id).exec();
       if (!current || current.status !== FlightStatus.Scheduled)

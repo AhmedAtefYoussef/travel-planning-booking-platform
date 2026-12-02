@@ -3017,3 +3017,17 @@ Claude added the details helpers (cancellation tiers in words, reviews paging, s
 the profile and reviews loaders, the profile, policies and reviews sections and the /hotels/[id] page with
 its error boundary. I checked the page against the local demo API and ran lint, typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5, Sonnet 5.5 subagent)
+Related Requirement: FLT-05 (TRVL-187)
+Prompt:
+When a moderator moves a flight, update the departure and arrival copies on its Pending Payment and
+Confirmed bookings so the cancel window, refund tier and e-ticket use the new times.
+How the output was used:
+Claude added the FLIGHT_BOOKING_SCHEDULE contract and a bookings-side sync, called from FlightsService.update
+in the same transaction as the flight edit. flight-booking-times-sync.e2e-spec.ts (one way, hold, round trip
+with one flight moved) failed first and passes. I reviewed the diff and ran npm run verify.
+================================================

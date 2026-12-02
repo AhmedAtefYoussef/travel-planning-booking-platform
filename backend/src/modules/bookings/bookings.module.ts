@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import {
   FLIGHT_BOOKING_CANCELLATIONS,
+  FLIGHT_BOOKING_SCHEDULE,
   FLIGHT_BOOKINGS_LOOKUP,
   FLIGHT_PAYABLE_BOOKING,
   HOTEL_PAYABLE_BOOKING,
@@ -14,6 +15,7 @@ import { AdminBookingsService } from './admin-bookings.service';
 import { FlightBookingsController } from './flight-bookings.controller';
 import { FlightBookingsService } from './flight-bookings.service';
 import { FlightCancellationsService } from './flight-cancellations.service';
+import { FlightScheduleSyncService } from './flight-schedule-sync.service';
 import { BookingLifecycleService } from './booking-lifecycle.service';
 import { BookingPoliciesController } from './booking-policies.controller';
 import { BookingPoliciesService } from './booking-policies.service';
@@ -91,8 +93,14 @@ import {
       provide: FLIGHT_BOOKING_CANCELLATIONS,
       useExisting: FlightCancellationsService,
     },
+    FlightScheduleSyncService,
+    {
+      provide: FLIGHT_BOOKING_SCHEDULE,
+      useExisting: FlightScheduleSyncService,
+    },
   ],
   exports: [
+    FLIGHT_BOOKING_SCHEDULE,
     UPCOMING_BOOKINGS,
     FLIGHT_BOOKINGS_LOOKUP,
     FLIGHT_BOOKING_CANCELLATIONS,

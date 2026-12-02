@@ -283,6 +283,28 @@ export interface FlightBookingCancellations {
 }
 
 /* ----------------------------------------------------------------------------------------------
+ * Flight booking schedule (FLT-05). A booking copies its flights' times when the seats are held, and the
+ * cancellation window, refund tier, completion job and e-ticket read those copies. The bookings module
+ * provides it under FLIGHT_BOOKING_SCHEDULE; the flights module calls it in the same transaction that
+ * saves a flight's new times. It is required: a flight must never move without its bookings.
+ * -------------------------------------------------------------------------------------------- */
+
+export interface FlightBookingSchedule {
+  /**
+   * Copies a flight's new departure and arrival onto the segments of its Pending Payment and Confirmed
+   * bookings, then recomputes each booking's startsAt (first segment departure) and endsAt (last
+   * segment arrival), so a round trip where only one flight moved changes only the matching end.
+   * Completed, Expired and Cancelled bookings keep what they had. Runs inside the caller's transaction
+   * when `session` is given. Answers how many bookings were updated.
+   */
+  syncFlightTimes(
+    flightId: string,
+    times: { departureUtc: Date; arrivalUtc: Date },
+    session?: ClientSession,
+  ): Promise<number>;
+}
+
+/* ----------------------------------------------------------------------------------------------
  * Flight inventory (FLT-22). The flights module owns the seat counters; bookings reserve and release
  * seats only through this contract, inside the caller's transaction (ADR-0002). Register under
  * FLIGHT_INVENTORY.
