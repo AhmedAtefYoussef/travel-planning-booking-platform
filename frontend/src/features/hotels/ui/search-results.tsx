@@ -65,7 +65,11 @@ export function SearchResults({
         <ul className="grid gap-4">
           {results.items.map((hotel) => (
             <li key={hotel.hotelId}>
-              <HotelCard hotel={hotel} currency={currency} />
+              <HotelCard
+                hotel={hotel}
+                currency={currency}
+                searchQuery={toQueryString(search, search.page)}
+              />
             </li>
           ))}
         </ul>

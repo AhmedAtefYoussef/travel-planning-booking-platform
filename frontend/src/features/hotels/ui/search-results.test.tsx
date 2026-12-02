@@ -69,7 +69,7 @@ describe('SearchResults (HTL-11, GEN-05, GEN-16)', () => {
     expect(screen.getByText('No hotels match')).toBeInTheDocument();
   });
 
-  it('names the star class for screen readers and links nowhere yet', () => {
+  it('names the star class and links to the hotel with the search (HTL-02)', () => {
     render(
       <SearchResults
         search={{ ...search, page: 1 }}
@@ -81,7 +81,10 @@ describe('SearchResults (HTL-11, GEN-05, GEN-16)', () => {
       screen.getByRole('img', { name: '4-star hotel' }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: /view rooms/i }),
-    ).not.toBeInTheDocument();
+      screen.getByRole('link', { name: 'View Demo Nile Hotel' }),
+    ).toHaveAttribute(
+      'href',
+      `/hotels/${hotel.hotelId}?city=cairo&checkIn=2028-03-10&checkOut=2028-03-13&guests=2`,
+    );
   });
 });
