@@ -2855,3 +2855,18 @@ the diff holds only the path-parameter order the current NestJS versions emit an
 description (access_token cookie path / since PR #154). It regenerated the frontend types and ran the
 OpenAPI contract check and the frontend typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-11-26
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-16 (TRVL-115)
+Prompt:
+Plan my Milestone 2 tasks (FE-08 hotel search, FE-09 hotel dashboard, GEN-16) from the brief, the workbook and Jira,
+then build the shared GEN-16 pieces first so every page gives clear feedback and prevents common input errors.
+How the output was used:
+Claude added describeApiError (error -> title, message and recovery hint, keyed on the API code and status),
+FormAlert and useSave (promoted from FE-07 with the same API), date helpers (todayIn, addDays, nightsBetween,
+validateStay), DateRangeFields, a RouteError for app/error.tsx (Next 16 retry()) and an EmptyState not-found page.
+A Sonnet subagent wrote the tests. I reviewed the diff and ran lint, typecheck, tests and build.
+================================================
