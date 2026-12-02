@@ -372,4 +372,66 @@ describe('Hotel reviews (e2e): HTL-23, HTL-24', () => {
     await http().get(`/api/hotels/${hotel}/reviews`).expect(404);
     await http().get(`/api/hotels/${hotelId}/reviews?limit=50`).expect(400);
   });
+
+  it('HTL-23 lets the owner read their review of a reservation: 404 before, the review after, 404 again once deleted', async () => {
+    const owner = await loginAs(app, Role.User);
+    const stranger = await loginAs(app, Role.User);
+    const id = await stay(owner);
+    const mine = (who: LoggedIn | null, reservationId: string) => {
+      const req = http().get(`/api/hotel-bookings/${reservationId}/review`);
+      if (who) req.set('Cookie', who.cookie);
+      return req;
+    };
+
+    const before = await mine(owner, id).expect(404);
+    expect(before.body.code).toBe('NOT_FOUND');
+    expect(before.body.message).toBe('This reservation has no review yet');
+
+    const created = await review(owner, id, {
+      rating: 4,
+      text: 'Quiet rooms.',
+    }).expect(201);
+    const read = await mine(owner, id).expect(200);
+    expect(read.headers['cache-control']).toBe('private, no-store');
+    expect(read.body).toMatchObject({
+      id: created.body.id,
+      reservationId: id,
+      rating: 4,
+      text: 'Quiet rooms.',
+      author: { id: owner.userId },
+    });
+
+    // ACC-11: a stranger gets the same answer as for an unknown id.
+    const theirs = await mine(stranger, id).expect(404);
+    const unknown = await mine(
+      stranger,
+      new Types.ObjectId().toHexString(),
+    ).expect(404);
+    expect(theirs.body.message).toBe('Booking not found');
+    expect(theirs.body.message).toBe(unknown.body.message);
+
+    // A hidden review (GEN-10) still reaches its author.
+    await reviews.updateOne(
+      { _id: created.body.id },
+      { $set: { isHidden: true } },
+    );
+    await mine(owner, id).expect(200);
+    await reviews.updateOne(
+      { _id: created.body.id },
+      { $set: { isHidden: false } },
+    );
+
+    await http()
+      .delete(`/api/reviews/${created.body.id}`)
+      .set('Cookie', owner.cookie)
+      .expect(204);
+    const after = await mine(owner, id).expect(404);
+    expect(after.body.message).toBe('This reservation has no review yet');
+
+    await mine(null, id).expect(401);
+    await http()
+      .get('/api/hotel-bookings/not-an-id/review')
+      .set('Cookie', owner.cookie)
+      .expect(400);
+  });
 });
