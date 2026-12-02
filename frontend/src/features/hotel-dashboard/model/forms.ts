@@ -116,3 +116,58 @@ export function uploadedImageId(url: string): string | null {
   const match = /\/uploads\/hotels\/([0-9a-f-]{36})\.(?:jpe?g|png)$/i.exec(url);
   return match ? match[1] : null;
 }
+
+// HTL-09 times and HTL-10 cancellation tiers ------------------------------------------------
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DAYS = /^\d{1,4}$/;
+const PERCENT = /^\d{1,3}(\.\d{1,2})?$/;
+export const MAX_TIERS = 20;
+
+export const policiesSchema = z
+  .object({
+    checkInTime: z.string().regex(TIME, 'Enter a time such as 14:00.'),
+    checkOutTime: z.string().regex(TIME, 'Enter a time such as 12:00.'),
+    cancellationTiers: z
+      .array(
+        z.object({
+          daysBefore: z
+            .string()
+            .trim()
+            .regex(DAYS, 'Enter whole days, 0 or more.')
+            .transform(Number),
+          refundPercent: z
+            .string()
+            .trim()
+            .regex(PERCENT, 'Enter 0 to 100, up to two decimals.')
+            .transform(Number)
+            .refine((n) => n <= 100, 'Enter 0 to 100, up to two decimals.'),
+        }),
+      )
+      .max(MAX_TIERS, `At most ${MAX_TIERS} tiers.`),
+  })
+  .superRefine(({ cancellationTiers: tiers }, ctx) => {
+    const seen = new Set<number>();
+    tiers.forEach((t, i) => {
+      if (seen.has(t.daysBefore))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['cancellationTiers', i, 'daysBefore'],
+          message: `${t.daysBefore} days is already used by another tier.`,
+        });
+      seen.add(t.daysBefore);
+    });
+  });
+export type PoliciesInput = z.input<typeof policiesSchema>;
+export type PoliciesValues = z.output<typeof policiesSchema>;
+
+/** The refund N days before check-in under the HTL-10 rule (highest threshold not above N). */
+export function refundFor(
+  tiers: readonly { daysBefore: number; refundPercent: number }[],
+  daysLeft: number,
+): number {
+  const applicable = tiers
+    .filter((t) => t.daysBefore <= daysLeft)
+    .sort((a, b) => b.daysBefore - a.daysBefore)[0];
+  return applicable ? applicable.refundPercent : 0;
+}

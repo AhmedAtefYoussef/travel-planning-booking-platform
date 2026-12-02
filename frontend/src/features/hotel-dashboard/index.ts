@@ -2,3 +2,4 @@
 export { DashboardNav } from './ui/dashboard-nav';
 export { ProfileForm } from './ui/profile-form';
 export { PhotosManager } from './ui/photos-manager';
+export { PoliciesForm } from './ui/policies-form';

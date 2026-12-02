@@ -3357,3 +3357,16 @@ forms, the moderator's hotel loader), the dashboard tabs and the /moderator/hote
 NativeSelect into the shared UI kit. I checked every form against the local demo API as the demo hotel
 moderator and ran lint, typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-09, HTL-10 (TRVL-153)
+Prompt:
+Add the hotel policies tab to the dashboard: check-in/check-out times and the cancellation refund tiers.
+How the output was used:
+Claude added the policies rules (HH:mm times, unique whole-day thresholds, 0-100% refunds) with a live
+refund preview, the policies form and the /moderator/hotel/policies page. I checked saving and the
+repeated-threshold error against the local demo API and ran lint, typecheck, tests and build.
+================================================

@@ -30,3 +30,12 @@ export const deleteHotelImage = (id: string, imageId: string) =>
       params: { path: { id, imageId } },
     }),
   );
+
+/** HTL-09 and HTL-10: replaces the times and the whole list of cancellation tiers. */
+export const setHotelPolicies = (
+  id: string,
+  body: Schemas['SetHotelPoliciesDto'],
+) =>
+  unwrap(
+    api.PUT('/api/hotels/{id}/policies', { params: { path: { id } }, body }),
+  );

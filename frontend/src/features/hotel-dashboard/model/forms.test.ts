@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   parseAmenities,
   photosProblem,
+  policiesSchema,
   profileSchema,
+  refundFor,
   toProfileBody,
   uploadedImageId,
 } from './forms';
@@ -110,5 +112,77 @@ describe('hotel photos (GEN-08)', () => {
       uploadedImageId(`http://localhost:3000/uploads/hotels/${id}.jpg`),
     ).toBe(id);
     expect(uploadedImageId('https://example.com/photo.png')).toBeNull();
+  });
+});
+
+describe('hotel policies (HTL-09, HTL-10)', () => {
+  const valid = {
+    checkInTime: '14:00',
+    checkOutTime: '12:00',
+    cancellationTiers: [
+      { daysBefore: '7', refundPercent: '100' },
+      { daysBefore: '2', refundPercent: '50.5' },
+    ],
+  };
+
+  it('parses times and tiers into the PUT body', () => {
+    expect(policiesSchema.parse(valid)).toEqual({
+      checkInTime: '14:00',
+      checkOutTime: '12:00',
+      cancellationTiers: [
+        { daysBefore: 7, refundPercent: 100 },
+        { daysBefore: 2, refundPercent: 50.5 },
+      ],
+    });
+  });
+
+  it('refuses bad times, percentages and repeated thresholds', () => {
+    const result = policiesSchema.safeParse({
+      checkInTime: '24:00',
+      checkOutTime: '9:00',
+      cancellationTiers: [
+        { daysBefore: '3', refundPercent: '101' },
+        { daysBefore: '3', refundPercent: '10.555' },
+        { daysBefore: '-1', refundPercent: '10' },
+      ],
+    });
+    expect(result.success).toBe(false);
+    const paths = result.error!.issues.map((i) => i.path.join('.'));
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        'checkInTime',
+        'checkOutTime',
+        'cancellationTiers.0.refundPercent',
+        'cancellationTiers.1.refundPercent',
+        'cancellationTiers.2.daysBefore',
+      ]),
+    );
+  });
+
+  it('flags a repeated threshold on the later tier', () => {
+    const result = policiesSchema.safeParse({
+      ...valid,
+      cancellationTiers: [
+        { daysBefore: '3', refundPercent: '50' },
+        { daysBefore: '3', refundPercent: '20' },
+      ],
+    });
+    expect(result.error!.issues[0].path).toEqual([
+      'cancellationTiers',
+      1,
+      'daysBefore',
+    ]);
+  });
+
+  it('previews the refund with the highest threshold not above the days left', () => {
+    const tiers = [
+      { daysBefore: 7, refundPercent: 100 },
+      { daysBefore: 2, refundPercent: 50 },
+    ];
+    expect(refundFor(tiers, 10)).toBe(100);
+    expect(refundFor(tiers, 7)).toBe(100);
+    expect(refundFor(tiers, 3)).toBe(50);
+    expect(refundFor(tiers, 1)).toBe(0);
+    expect(refundFor([], 30)).toBe(0);
   });
 });
