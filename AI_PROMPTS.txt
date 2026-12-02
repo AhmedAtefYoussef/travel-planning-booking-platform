@@ -2859,6 +2859,15 @@ OpenAPI contract check and the frontend typecheck, tests and build.
 ================================================
 Date: 2026-11-29
 Student: Karim Walid
+Tool: Claude (Claude Opus 5.5 coordinating Claude Sonnet and Haiku sub-agents)
+Related Requirement: FE-10 part 1 (TRVL-154): FLT-25, HTL-20, PAY-03, GEN-06
+Prompt:
+Plan and implement my Milestone 2 Jira tasks following the frontend conventions; part 1 of FE-10: the my-bookings
+lists grouped Upcoming / Past / Cancelled and read-only detail pages with refund status.
+How the output was used:
+Haiku sub-agents mapped the frontend conventions and the API contract; a Sonnet sub-agent built features/bookings
+(zod-parsed URL params, link tabs, cards with airport-local times, detail pages with the PAY-03 refund block, tests)
+and the Dynamic SSR pages; Opus reviewed the Next.js 16 patterns against the existing checkout pages.
 Tool: Claude (Claude Opus 5.5 coordinating Claude Sonnet sub-agents)
 Related Requirement: HTL-23 (TRVL-154 needs it)
 Prompt:

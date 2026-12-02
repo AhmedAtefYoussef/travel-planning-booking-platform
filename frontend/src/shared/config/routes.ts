@@ -27,4 +27,8 @@ export const ROUTES = {
   hotelDashboard: '/moderator/hotel',
 
   designSystem: '/design-system',
+
+  // FE-10
+  bookingFlights: '/bookings/flights',
+  bookingHotels: '/bookings/hotels',
 } as const;
