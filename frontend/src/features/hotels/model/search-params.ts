@@ -28,7 +28,26 @@ export const SORT_LABELS: Record<HotelSort, string> = {
   rating: 'Highest rating',
 };
 
-export const RATING_OPTIONS = ['', '3', '3.5', '4', '4.5'] as const;
+/** The ratings the filter offers; '' means any. A typed link may use any value isRating() accepts. */
+export const RATING_OPTIONS = [
+  '',
+  '1',
+  '2',
+  '3',
+  '3.5',
+  '4',
+  '4.5',
+  '5',
+] as const;
+
+/** HTL-12 refinements: optional filters that narrow a search but never block it. */
+export const REFINEMENT_FIELDS = ['minPrice', 'maxPrice', 'minRating'] as const;
+export type RefinementField = (typeof REFINEMENT_FIELDS)[number];
+
+/** Mirrors the API's isRating: a number from 1 to 5 with up to one decimal. */
+export function isRating(value: string): boolean {
+  return RATING.test(value) && Number(value) >= 1 && Number(value) <= 5;
+}
 
 /** A city (`city:cairo`) or a whole country (`country:EG`); '' when none is chosen. */
 export type Destination = string;
@@ -56,13 +75,21 @@ export type ParsedSearch =
   /** Opened without criteria: show the form only. */
   | { status: 'idle'; values: SearchFormValues }
   | { status: 'invalid'; values: SearchFormValues; errors: FieldErrors }
-  | { status: 'ok'; values: SearchFormValues; search: HotelSearch };
+  | {
+      status: 'ok';
+      values: SearchFormValues;
+      /** What runs: a refinement with an error is left out, so the rest of the search still works. */
+      search: HotelSearch;
+      /** Problems with the refinements in the URL, shown on the filter inputs (GEN-16). */
+      refinementErrors: FieldErrors;
+    };
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
 const CITY_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 const COUNTRY = /^[A-Z]{2}$/;
 const PRICE = /^\d{1,9}(\.\d{1,2})?$/;
+const RATING = /^\d(\.\d)?$/;
 
 function one(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value)?.trim() ?? '';
@@ -152,11 +179,8 @@ export function validate(
   )
     errors.maxPrice = 'The maximum price must be at least the minimum price.';
 
-  if (
-    values.minRating !== '' &&
-    !(RATING_OPTIONS as readonly string[]).includes(values.minRating)
-  )
-    errors.minRating = 'Choose a rating from the list.';
+  if (values.minRating !== '' && !isRating(values.minRating))
+    errors.minRating = 'Choose a rating from 1 to 5, such as 3.5.';
   return errors;
 }
 
@@ -188,18 +212,37 @@ export function parseHotelSearch(
   if (!city && !country)
     return { status: 'idle', values: withSafeCounts(values, defaults) };
 
-  const errors = validate(values, now);
-  if (Object.keys(errors).length)
+  // Only the destination, dates, guests and rooms can block a search. A bad refinement is dropped
+  // from the search and reported on its own input, the same way an unknown sort falls back to price.
+  const { required, refinements } = splitErrors(validate(values, now));
+  if (Object.keys(required).length)
     return {
       status: 'invalid',
       values: withSafeCounts(values, defaults),
-      errors,
+      errors: { ...required, ...refinements },
     };
-  return {
-    status: 'ok',
-    values,
-    search: { ...values, page: pageNumber(one(params.page)) },
-  };
+  const search: HotelSearch = { ...values, page: pageNumber(one(params.page)) };
+  for (const field of REFINEMENT_FIELDS)
+    if (refinements[field]) search[field] = '';
+  return { status: 'ok', values, search, refinementErrors: refinements };
+}
+
+function splitErrors(errors: FieldErrors): {
+  required: FieldErrors;
+  refinements: FieldErrors;
+} {
+  const required: FieldErrors = {};
+  const refinements: FieldErrors = {};
+  for (const [field, message] of Object.entries(errors) as [
+    keyof SearchFormValues,
+    string,
+  ][]) {
+    const target = (REFINEMENT_FIELDS as readonly string[]).includes(field)
+      ? refinements
+      : required;
+    target[field] = message;
+  }
+  return { required, refinements };
 }
 
 /** Counts the form can show even when the URL held junk. */

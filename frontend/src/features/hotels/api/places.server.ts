@@ -7,8 +7,18 @@ import type { paths } from '@/shared/api/types';
 export type CityOption = { cityId: string; name: string };
 export type Destination = { code: string; name: string; cities: CityOption[] };
 
-/** The API refuses page numbers above this; the seeded lists are a page or two. */
+/**
+ * This loader's own safety cap on pages read per list (500 rows at 10 a page), not an API limit.
+ * The seeded lists are a page or two; a list that outgrows the cap is logged, not cut off silently.
+ */
 const MAX_PAGES = 50;
+
+function warnIfCut(list: string, totalPages: number) {
+  if (totalPages > MAX_PAGES)
+    console.warn(
+      `listDestinations: the ${list} list has ${totalPages} pages; only the first ${MAX_PAGES} were read`,
+    );
+}
 
 const byName = (a: { name: string }, b: { name: string }) =>
   a.name.localeCompare(b.name);
@@ -33,6 +43,7 @@ export async function listDestinations(): Promise<Destination[]> {
     countries.push(
       ...(data.items ?? []).map(({ code, name }) => ({ code, name })),
     );
+    if (page === MAX_PAGES) warnIfCut('country', data.totalPages);
     if (page >= data.totalPages) break;
   }
 
@@ -48,6 +59,7 @@ export async function listDestinations(): Promise<Destination[]> {
         { cityId, name },
       ]);
     }
+    if (page === MAX_PAGES) warnIfCut('city', data.totalPages);
     if (page >= data.totalPages) break;
   }
 

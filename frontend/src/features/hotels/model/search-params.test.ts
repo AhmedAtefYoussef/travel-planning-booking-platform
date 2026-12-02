@@ -4,6 +4,7 @@ import {
   defaultValues,
   parseDestination,
   parseHotelSearch,
+  RATING_OPTIONS,
   toApiQuery,
   toQueryString,
   validate,
@@ -115,22 +116,79 @@ describe('hotel search params (HTL-11, HTL-12)', () => {
   });
 
   it('checks the price format and that min is not above max', () => {
-    expect(errorsOf(base({ minPrice: 'abc' })).minPrice).toBeDefined();
-    expect(errorsOf(base({ maxPrice: '1.234' })).maxPrice).toBeDefined();
-    expect(errorsOf(base({ minPrice: '-5' })).minPrice).toBeDefined();
-    expect(
-      errorsOf(base({ minPrice: '200', maxPrice: '100' })).maxPrice,
-    ).toMatch(/at least the minimum/i);
-    expect(
-      parseHotelSearch(base({ minPrice: '80.50', maxPrice: '200' }), NOW)
-        .status,
-    ).toBe('ok');
+    const v = (values: Partial<SearchFormValues>) =>
+      validate(
+        { ...defaultValues(NOW), destination: 'city:cairo', ...values },
+        NOW,
+      );
+    expect(v({ minPrice: 'abc' }).minPrice).toBeDefined();
+    expect(v({ maxPrice: '1.234' }).maxPrice).toBeDefined();
+    expect(v({ minPrice: '-5' }).minPrice).toBeDefined();
+    expect(v({ minPrice: '200', maxPrice: '100' }).maxPrice).toMatch(
+      /at least the minimum/i,
+    );
+    expect(v({ minPrice: '80.50', maxPrice: '200' })).toEqual({});
   });
 
-  it('accepts only the listed minimum ratings', () => {
-    expect(errorsOf(base({ minRating: '2' })).minRating).toBeDefined();
-    for (const r of ['3', '3.5', '4', '4.5'])
-      expect(parseHotelSearch(base({ minRating: r }), NOW).status).toBe('ok');
+  it('accepts any minimum rating the API does: 1 to 5, one decimal', () => {
+    const v = (minRating: string) =>
+      validate(
+        { ...defaultValues(NOW), destination: 'city:cairo', minRating },
+        NOW,
+      ).minRating;
+    for (const r of ['1', '2', '2.5', '3', '3.5', '4', '4.5', '5'])
+      expect(v(r)).toBeUndefined();
+    for (const r of ['0', '0.5', '5.5', '6', '3.25', 'abc', '-1', '4.'])
+      expect(v(r)).toBeDefined();
+  });
+
+  it('offers ratings from 1 to 5 in the filter', () => {
+    expect(RATING_OPTIONS).toEqual(
+      expect.arrayContaining(['1', '2', '3', '3.5', '4', '4.5', '5']),
+    );
+  });
+
+  it('still searches when only a refinement in the URL is bad', () => {
+    for (const extra of <Record<string, string>[]>[
+      { minPrice: 'abc' },
+      { minRating: '9' },
+      { minPrice: '200', maxPrice: '100' },
+    ]) {
+      const parsed = parseHotelSearch(base(extra), NOW);
+      expect(parsed.status).toBe('ok');
+      if (parsed.status !== 'ok') continue;
+      expect(Object.keys(parsed.refinementErrors)).toHaveLength(1);
+      // The bad filter is left out of the search; the form still shows what was typed.
+      const [field] = Object.keys(parsed.refinementErrors) as (
+        'minPrice' | 'maxPrice' | 'minRating'
+      )[];
+      expect(parsed.search[field]).toBe('');
+      expect(parsed.values[field]).toBe(extra[field as keyof typeof extra]);
+    }
+  });
+
+  it('keeps the good refinements next to a bad one', () => {
+    const parsed = parseHotelSearch(
+      base({ minPrice: '50', maxPrice: 'x', minRating: '2' }),
+      NOW,
+    );
+    expect(parsed.status).toBe('ok');
+    if (parsed.status === 'ok') {
+      expect(parsed.search).toMatchObject({
+        minPrice: '50',
+        maxPrice: '',
+        minRating: '2',
+      });
+      expect(parsed.refinementErrors).toEqual({
+        maxPrice: expect.any(String),
+      });
+    }
+  });
+
+  it('reports refinement errors with the blocking ones when the search is invalid', () => {
+    const errors = errorsOf(base({ guests: '0', minPrice: 'abc' }));
+    expect(errors.guests).toBeDefined();
+    expect(errors.minPrice).toBeDefined();
   });
 
   it('falls back to price sort for an unknown sort', () => {
