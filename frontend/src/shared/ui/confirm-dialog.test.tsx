@@ -75,4 +75,66 @@ describe('ConfirmDialog', () => {
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Yes, delete' })).toBeEnabled();
   });
+
+  it('keeps the confirm button disabled when confirmDisabled is set', async () => {
+    const user = userEvent.setup();
+    render(
+      <ConfirmDialog
+        trigger={<Button>Delete</Button>}
+        title="Delete booking?"
+        description="This cannot be undone."
+        confirmLabel="Yes, delete"
+        confirmDisabled
+        onConfirm={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByRole('button', { name: 'Yes, delete' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  });
+
+  it('renders extra content such as a reason field between the description and the buttons', async () => {
+    const user = userEvent.setup();
+    render(
+      <ConfirmDialog
+        trigger={<Button>Suspend</Button>}
+        title="Suspend account?"
+        description="They will be signed out."
+        confirmLabel="Suspend"
+        onConfirm={vi.fn()}
+      >
+        <label>
+          Reason
+          <textarea />
+        </label>
+      </ConfirmDialog>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Suspend' }));
+    expect(screen.getByRole('textbox', { name: 'Reason' })).toBeInTheDocument();
+  });
+
+  it('reports opening, cancelling and a successful confirm through onOpenChange', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(
+      <ConfirmDialog
+        trigger={<Button>Delete</Button>}
+        title="Delete review?"
+        description="This cannot be undone."
+        confirmLabel="Yes, delete"
+        onOpenChange={onOpenChange}
+        onConfirm={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, delete' }));
+    expect(onOpenChange.mock.calls.map(([open]) => open)).toEqual([
+      true,
+      false,
+      true,
+      false,
+    ]);
+  });
 });
