@@ -1,7 +1,8 @@
-import { Body, Controller, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, Post } from '@nestjs/common';
 import {
   ApiBody,
   ApiCreatedResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiParam,
   ApiTags,
@@ -49,5 +50,23 @@ export class ReservationReviewsController {
     @Body() dto: CreateReviewDto,
   ): Promise<ReviewDto> {
     return this.reviews.submit(user, id, dto);
+  }
+
+  @Get(':id/review')
+  @Roles(Role.User)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    summary: "HTL-23 Read the caller's review of a hotel reservation",
+    description:
+      "The review the caller wrote for this reservation, so it can be shown, edited (PATCH /api/reviews/{id}) or deleted (DELETE /api/reviews/{id}). Someone else's reservation answers exactly like an unknown id (404 'Booking not found', ACC-11); a reservation without a review is 404 'This reservation has no review yet'. A review hidden by an admin (GEN-10) is still returned to its author. Never cached.",
+  })
+  @ApiParam({ name: 'id', description: 'Hotel reservation id' })
+  @ApiOkResponse({ type: ReviewDto })
+  @ApiErrorResponses(400, 404)
+  findMine(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+  ): Promise<ReviewDto> {
+    return this.reviews.findMine(user, id);
   }
 }
