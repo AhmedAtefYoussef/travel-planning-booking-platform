@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PhotosManager } from './photos-manager';
+import { PoliciesForm } from './policies-form';
 
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
@@ -8,9 +9,11 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
 
 const uploadHotelImages = vi.fn();
 const deleteHotelImage = vi.fn();
+const setHotelPolicies = vi.fn();
 vi.mock('../api/mutations', () => ({
   uploadHotelImages: (...a: unknown[]) => uploadHotelImages(...a),
   deleteHotelImage: (...a: unknown[]) => deleteHotelImage(...a),
+  setHotelPolicies: (...a: unknown[]) => setHotelPolicies(...a),
 }));
 
 const HOTEL = { id: 'h1', name: 'Nile View', photos: [] as string[] };
@@ -77,5 +80,63 @@ describe('PhotosManager (GEN-08, HTL-01)', () => {
     await waitFor(() =>
       expect(deleteHotelImage).toHaveBeenCalledWith('h1', id),
     );
+  });
+});
+
+describe('PoliciesForm (HTL-09, HTL-10)', () => {
+  const current = {
+    checkInTime: '14:00',
+    checkOutTime: '12:00',
+    cancellationTiers: [
+      { daysBefore: 2, refundPercent: 50 },
+      { daysBefore: 7, refundPercent: 100 },
+    ],
+  };
+
+  it('lists tiers most generous first and previews the refund', () => {
+    render(<PoliciesForm hotelId="h1" current={current} />);
+    const days = screen.getAllByLabelText(/at least/i);
+    expect(days.map((d) => (d as HTMLInputElement).value)).toEqual(['7', '2']);
+    expect(
+      screen.getByText('refunds 100% of the reservation total.'),
+    ).toBeInTheDocument();
+  });
+
+  it('saves the times and the whole list of tiers', async () => {
+    setHotelPolicies.mockResolvedValue({});
+    render(<PoliciesForm hotelId="h1" current={current} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add tier' }));
+    const days = screen.getAllByLabelText(/at least/i);
+    const refunds = screen.getAllByLabelText(/refund \(%\)/i);
+    fireEvent.change(days[2], { target: { value: '30' } });
+    fireEvent.change(refunds[2], { target: { value: '100' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save policies' }));
+    await waitFor(() =>
+      expect(setHotelPolicies).toHaveBeenCalledWith('h1', {
+        checkInTime: '14:00',
+        checkOutTime: '12:00',
+        cancellationTiers: [
+          { daysBefore: 7, refundPercent: 100 },
+          { daysBefore: 2, refundPercent: 50 },
+          { daysBefore: 30, refundPercent: 100 },
+        ],
+      }),
+    );
+  });
+
+  it('blocks a repeated threshold before saving', async () => {
+    render(<PoliciesForm hotelId="h1" current={current} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add tier' }));
+    fireEvent.change(screen.getAllByLabelText(/at least/i)[2], {
+      target: { value: '7' },
+    });
+    fireEvent.change(screen.getAllByLabelText(/refund \(%\)/i)[2], {
+      target: { value: '10' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save policies' }));
+    expect(
+      await screen.findByText('7 days is already used by another tier.'),
+    ).toBeInTheDocument();
+    expect(setHotelPolicies).not.toHaveBeenCalled();
   });
 });
