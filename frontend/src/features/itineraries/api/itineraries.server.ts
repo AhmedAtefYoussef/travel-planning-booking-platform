@@ -3,24 +3,19 @@ import { cache } from 'react';
 import { serverApi } from '@/shared/api/server';
 import type { Page, Schemas } from '@/shared/api/types';
 import type { Itinerary } from '../model/days';
+import {
+  toItemResult,
+  toLoadResult,
+  unreachable,
+  type ItemResult,
+  type LoadResult,
+} from '../model/load-result';
 import { fetchAllPages, toPage } from '../model/reference-data';
 
 export type ItinerarySummary = Schemas['ItinerarySummaryDto'];
 export type Country = Schemas['CountryDto'];
 
-export type LoadResult<T> =
-  { ok: true; data: T } | { ok: false; reason: string };
-
-/** Shown when the API cannot be reached at all (connection refused, reset, DNS). */
-export const UNREACHABLE =
-  'The service is not reachable right now. Please try again in a moment.';
-
-/** The API's own message when it sent one (GEN-16: understandable errors), else a generic fallback. */
-export function reasonOf(error: unknown, fallback: string): string {
-  return error && typeof error === 'object' && 'message' in error
-    ? String(error.message)
-    : fallback;
-}
+export { UNREACHABLE, type LoadResult } from '../model/load-result';
 
 /**
  * ITN-03: one page of the signed-in traveller's itineraries, most recently updated first (the API
@@ -31,20 +26,16 @@ export async function loadMyItineraries(
 ): Promise<LoadResult<Page<ItinerarySummary>>> {
   try {
     const api = await serverApi();
-    const { data, error } = await api.GET('/api/itineraries', {
+    const { data, error, response } = await api.GET('/api/itineraries', {
       params: { query: { page } },
     });
-    return data
-      ? { ok: true, data: toPage(data) }
-      : { ok: false, reason: reasonOf(error, UNREACHABLE) };
+    return toLoadResult(response, data && toPage(data), error);
   } catch {
-    return { ok: false, reason: UNREACHABLE };
+    return unreachable();
   }
 }
 
-export type ItineraryResult =
-  | { ok: true; data: Itinerary }
-  | { ok: false; notFound: boolean; reason: string };
+export type ItineraryResult = ItemResult<Itinerary>;
 
 /**
  * ITN-03: one of the traveller's own itineraries with its days, activities and city groups. Someone
@@ -58,14 +49,9 @@ export const loadMyItinerary = cache(
       const { data, error, response } = await api.GET('/api/itineraries/{id}', {
         params: { path: { id } },
       });
-      if (data) return { ok: true, data };
-      return {
-        ok: false,
-        notFound: response.status === 404 || response.status === 400,
-        reason: reasonOf(error, UNREACHABLE),
-      };
+      return toItemResult(response, data, error);
     } catch {
-      return { ok: false, notFound: false, reason: UNREACHABLE };
+      return unreachable();
     }
   },
 );

@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, CalendarDays, MapPin } from 'lucide-react';
 import {
+  ItineraryActions,
+  myItineraryPath,
   ItineraryDaysView,
   namesFor,
   pluralDays,
@@ -56,6 +58,11 @@ export default async function MyItineraryPage({
         <ErrorState
           title="This itinerary could not be loaded"
           message={result.reason}
+          action={
+            <Button asChild variant="outline">
+              <Link href={myItineraryPath(id) as Route}>Try again</Link>
+            </Button>
+          }
         />
       ) : (
         <>
@@ -66,7 +73,18 @@ export default async function MyItineraryPage({
                 ? `Cloned from an itinerary by ${result.data.clonedFrom.authorName}`
                 : undefined
             }
-            actions={<VisibilityBadge visibility={result.data.visibility} />}
+            actions={
+              <div className="flex flex-col items-start gap-3 sm:items-end">
+                <VisibilityBadge visibility={result.data.visibility} />
+                <ItineraryActions
+                  itinerary={result.data}
+                  countries={countries.map(({ code, name }) => ({
+                    code,
+                    name,
+                  }))}
+                />
+              </div>
+            }
           />
           <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             <div className="flex items-center gap-2">
