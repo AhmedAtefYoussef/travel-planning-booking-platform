@@ -3106,3 +3106,22 @@ and a second traveller checked search, empty states, validation, cloning, and th
 itinerary private or editing it shows up on the public page immediately. I reviewed the code and
 ran lint, typecheck, tests and the build.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-25, ITN-26, GEN-04, GEN-06 (TRVL-156, TRVL-99)
+Prompt:
+Build the last itinerary slice: find hotels for a city group's dates and flights to the first
+day's city from a chosen airport, reusing the hotel and flight search, with empty states and
+local flight times.
+How the output was used:
+Claude used the itinerary-scoped endpoints (they apply the ITN-25/26 rules), wrote the loaders,
+plain GET forms, compact result lists and the two dynamic SSR pages, and added "Find hotels" on
+each city group and "Find flights" in the planner. The teammates' result cards could not be reused
+because these endpoints return slimmer items, so the lists link to their hotel and flight pages with
+the stay or passengers prefilled; local times come from their airport list. A subagent wrote the
+query model and its tests. Browser testing with the demo flights and hotel checked results, empty
+states, validation, not-found and 375 px layouts. I reviewed the code and ran all checks.
+================================================

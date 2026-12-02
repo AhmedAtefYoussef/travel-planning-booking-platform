@@ -1,6 +1,8 @@
 'use client';
 
 import { startTransition, useId, useState } from 'react';
+import type { Route } from 'next';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   closestCenter,
@@ -21,11 +23,13 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import {
   ArrowDown,
+  BedDouble,
   ArrowUp,
   CalendarPlus,
   GripVertical,
   Image as ImageIcon,
   Pencil,
+  Plane,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -72,6 +76,10 @@ import {
   type ItineraryDay,
 } from '../model/days';
 import { ActivityDialog, type ActivityDialogState } from './activity-dialog';
+import {
+  itineraryFlightsHref,
+  itineraryHotelsHref,
+} from '../model/itinerary-search';
 import { DayForm } from './day-form';
 import { CityGroupSection, DayCard } from './itinerary-days-view';
 
@@ -213,7 +221,17 @@ export function DayPlanner({
               : `${ordered.length} of ${MAX_DAYS} days. Drag a day by its handle, or use the arrows, to change the order.`}
           </p>
         </div>
-        {ordered.length > 0 ? addButton : null}
+        {ordered.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link href={itineraryFlightsHref(plan.id) as Route}>
+                <Plane aria-hidden="true" />
+                Find flights
+              </Link>
+            </Button>
+            {addButton}
+          </div>
+        ) : null}
       </div>
 
       {ordered.length === 0 ? (
@@ -238,6 +256,20 @@ export function DayPlanner({
                   key={`${index}-${group.cityId}`}
                   group={group}
                   pending={moving}
+                  actions={
+                    <Button asChild variant="outline" size="sm">
+                      <Link
+                        href={
+                          itineraryHotelsHref(plan.id, {
+                            group: index,
+                          }) as Route
+                        }
+                      >
+                        <BedDouble aria-hidden="true" />
+                        Find hotels
+                      </Link>
+                    </Button>
+                  }
                 >
                   {days.map((day) => (
                     <SortableDay

@@ -17,3 +17,9 @@ export {
   type PublicItinerary,
   type PublicItinerarySummary,
 } from './api/public-itineraries.server';
+export {
+  loadItineraryFlights,
+  loadItineraryHotels,
+  type ItineraryFlights,
+  type ItineraryHotels,
+} from './api/itinerary-search.server';
