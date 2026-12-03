@@ -3342,3 +3342,21 @@ Fix the frontend defects found in the live check: unknown or foreign detail page
 How the output was used:
 Claude made proxy.ts ask the API about a flight, hotel or booking detail page before rendering, so an unknown id or another traveller's booking gets a real 404 with the not-found page and no data, while the rest of the page still streams. It also answers 413 in the API error shape for multipart bodies above the proxy limit, shows each passenger with type and extra bags and the baggage cost line in the checkout review, reads the clock lazily in the passenger form and moves serverApi() to request time with connection() to remove the prerender warnings, shares one in-flight POST /api/payments per booking, and retries once after a second on 409 PAYMENT_IN_PROGRESS. I reproduced the Date.now warning in next dev with and without the change and ran the new Vitest tests, lint, typecheck, coverage, build and the Playwright spec on spare ports.
 ================================================
+
+================================================
+Date: 2026-12-03
+Student: Abdelrahman Aly
+Tool: Claude Code (Claude Opus)
+Related Requirement: FE-03 (TRVL-147): ACC-01, ACC-04, ACC-05, ACC-07a, ACC-08, ACC-09, ACC-12, ACC-13
+Prompt:
+Build the FE-03 frontend pages on the shared Next.js foundation: registration, login, change password and
+profile, including self-deactivation. Use only the Milestone 1 API with httpOnly cookies, show the API's
+field errors next to the inputs, cover loading, error and empty states, and test everything thoroughly.
+How the output was used:
+Claude added an account feature (forms, pure validation and landing rules, server loaders) and the /login,
+/register, /account and /account/change-password pages. Login shows the generic, locked, suspended and
+429 messages, returns to ?next when the role may open it, and sends a temporary password to the change
+page first; registration logs in right after; the profile sends only changed fields; deactivation asks
+for the password and explains the upcoming-bookings block. I reviewed the code and ran the unit tests,
+lint, typecheck and build three times, then checked the pages against a local backend.
+================================================
