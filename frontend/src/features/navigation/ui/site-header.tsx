@@ -17,6 +17,10 @@ import {
 import { ACCOUNT_LINKS, PUBLIC_LINKS, roleLinks } from '../model/nav';
 import { AccountMenu } from './account-menu';
 import { NavItem } from './nav-link';
+import { SignInLink } from './sign-in-link';
+
+const MOBILE_LINK =
+  'rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none';
 
 /**
  * Global header (GEN-14, GEN-16): discovery links for everyone, the role's own area once signed in,
@@ -91,14 +95,20 @@ export function SiteHeader() {
                 </>
               ) : state.status === 'guest' ? (
                 <>
-                  <NavItem
-                    link={{ href: ROUTES.login, label: 'Log in' }}
+                  <SignInLink
+                    page="/login"
                     onNavigate={close}
-                  />
-                  <NavItem
-                    link={{ href: ROUTES.register, label: 'Sign up' }}
+                    className={MOBILE_LINK}
+                  >
+                    Log in
+                  </SignInLink>
+                  <SignInLink
+                    page="/register"
                     onNavigate={close}
-                  />
+                    className={MOBILE_LINK}
+                  >
+                    Sign up
+                  </SignInLink>
                 </>
               ) : null}
             </nav>
