@@ -82,6 +82,7 @@ describe('BudgetsService budget entries and summary (ITN-14, ITN-18)', () => {
     findProfile: jest.fn(() =>
       Promise.resolve<{ preferredCurrency?: string } | null>({}),
     ),
+    deactivatedIds: jest.fn(() => Promise.resolve<string[]>([])),
   };
   let service: BudgetsService;
 
