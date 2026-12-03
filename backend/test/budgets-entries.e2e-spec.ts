@@ -291,6 +291,34 @@ describe('Budget entries and totals (e2e): ITN-14', () => {
       await http().get(`/api/itineraries/${pub.id}/budget-summary`).expect(401);
     });
 
+    it('a public itinerary that is hidden or whose owner deactivated is 404 for others (GEN-10, ACC-12)', async () => {
+      const hidden = await itinerary(owner, 'PUBLIC');
+      await connection
+        .collection('itineraries')
+        .updateOne(
+          { _id: new Types.ObjectId(hidden.id) },
+          { $set: { isHidden: true } },
+        );
+      await http()
+        .get(`/api/itineraries/${hidden.id}/budget-summary`)
+        .set('Cookie', stranger.cookie)
+        .expect(404);
+
+      const leaver = await loginAs(app, Role.User);
+      const pub = await itinerary(leaver, 'PUBLIC');
+      await summary(stranger, pub);
+      await connection
+        .collection('users')
+        .updateOne(
+          { _id: new Types.ObjectId(leaver.userId) },
+          { $set: { status: 'DEACTIVATED' } },
+        );
+      await http()
+        .get(`/api/itineraries/${pub.id}/budget-summary`)
+        .set('Cookie', stranger.cookie)
+        .expect(404);
+    });
+
     it('a currency with no cached rate is 503, never a made-up total', async () => {
       const it = await itinerary(owner);
       await addEntry(owner, it, it.day1, {
