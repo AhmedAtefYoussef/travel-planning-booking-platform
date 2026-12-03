@@ -3157,3 +3157,20 @@ frontend README, and made the proxy keep next when it sends a temporary password
 page. The open-redirect checks of the existing next-path helper were reused and extended with tests. I
 reviewed the diff and confirmed the redirect and return flow in the browser against the local backend.
 ================================================
+
+================================================
+Date: 2026-12-03
+Student: Abdelrahman Aly
+Tool: Claude Code (Claude Opus)
+Related Requirement: FE-04 (TRVL-148): GEN-01
+Prompt:
+Build the in-app notifications frontend: a header bell with the unread count that polls the API, and a
+notifications page with a paginated list, mark one or all as read, and links to the related booking or
+content. Follow the shared UI kit and the page-size rule, and test it.
+How the output was used:
+Claude added a notifications feature: the bell polls the unread count every 30 seconds while the tab is
+visible and updates at once when items are marked read; the page has All and Unread tabs, 10 per page,
+relative times, mark one or all as read, and opens only same-site links. I reviewed the code, ran the
+tests, lint, typecheck and build, and checked the bell and page with real notifications from a local
+backend.
+================================================
