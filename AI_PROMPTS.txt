@@ -3111,3 +3111,14 @@ Audit every completed backend feature against the requirements workbook and fix 
 How the output was used:
 A review subagent found hidden comments still counted in commentCount and interactionScore. Claude wrote the failing e2e case and made hide/unhide/delete keep the counters to visible comments only. I reviewed the diff and ran npm run verify on all audit fixes together.
 ================================================
+
+================================================
+Date: 2026-12-03
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5, Sonnet review subagents)
+Related Requirement: ACC-15 (TRVL-25)
+Prompt:
+Audit every completed backend feature against the requirements workbook and fix the defects found, with tests (December 2026 compliance audit).
+How the output was used:
+A review subagent found provider deactivation notified only moderators, not travellers with Confirmed bookings. Claude added UPCOMING_BOOKINGS.liveBookingsOf and a traveller notice in the same transaction, with unit and e2e tests. I reviewed the diff and ran npm run verify on all audit fixes together.
+================================================

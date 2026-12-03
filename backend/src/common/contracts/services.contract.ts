@@ -547,6 +547,17 @@ export interface UpcomingBookings {
    * be confirmed by the webhook. Throws on a malformed id (fail closed).
    */
   countUpcomingConfirmed(userId: string, now: Date): Promise<number>;
+  /**
+   * ACC-15: the Confirmed, not yet finished bookings (endsAt after `now`) on one airline (any segment)
+   * or hotel, so a provider deactivation can tell those travellers their booking stays valid.
+   * Throws on a malformed id (fail closed).
+   */
+  liveBookingsOf(
+    providerType: ProviderType,
+    providerId: string,
+    now: Date,
+    session?: ClientSession,
+  ): Promise<ConfirmedFlightBooking[]>;
 }
 
 /* ----------------------------------------------------------------------------------------------
