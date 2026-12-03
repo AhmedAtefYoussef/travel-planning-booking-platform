@@ -3360,3 +3360,20 @@ page first; registration logs in right after; the profile sends only changed fie
 for the password and explains the upcoming-bookings block. I reviewed the code and ran the unit tests,
 lint, typecheck and build three times, then checked the pages against a local backend.
 ================================================
+
+================================================
+Date: 2026-12-03
+Student: Abdelrahman Aly
+Tool: Claude Code (Claude Opus)
+Related Requirement: ACC-10 (TRVL-20)
+Prompt:
+Implement ACC-10 in the frontend: a guest who attempts a restricted action (book, review, post) must be
+sent to log in and returned to that action afterwards. Reuse the existing route protection, provide a
+simple way for teammates to apply the rule to buttons on public pages, and test it.
+How the output was used:
+Claude made the header's Log in and Sign up links carry the current page as next, added a
+useRequireSignIn hook (requireSignIn and signInIfUnauthenticated for 401 responses) documented in the
+frontend README, and made the proxy keep next when it sends a temporary password to the change-password
+page. The open-redirect checks of the existing next-path helper were reused and extended with tests. I
+reviewed the diff and confirmed the redirect and return flow in the browser against the local backend.
+================================================
