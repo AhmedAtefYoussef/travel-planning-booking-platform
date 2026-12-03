@@ -214,6 +214,9 @@ describe('Booking lifecycle (e2e): GEN-11, ACC-12', () => {
       /invalid/i,
     );
     await expect(lookup.confirmedBookings('nope')).rejects.toThrow(/invalid/i);
+    await expect(lookup.syncFlightTimes('nope', NOW, NOW)).rejects.toThrow(
+      /invalid/i,
+    );
   });
 
   describe('FLIGHT_BOOKINGS_LOOKUP (FLT-05 needs it)', () => {
@@ -231,6 +234,65 @@ describe('Booking lifecycle (e2e): GEN-11, ACC-12', () => {
       ).resolves.toEqual([
         { bookingId: confirmed.id, userId: confirmed.userId.toHexString() },
       ]);
+    });
+
+    it('moves the copied times of live bookings when the flight is rescheduled', async () => {
+      const flightId = oid();
+      const [confirmed, pending, cancelled, other] = await flights.create([
+        flightBooking({ flightId }),
+        flightBooking({ flightId, status: BookingStatus.PendingPayment }),
+        flightBooking({ flightId, status: BookingStatus.Cancelled }),
+        flightBooking(),
+      ]);
+      const outbound = flightBooking().segments[0];
+      const roundTrip = await flights.create(
+        flightBooking({
+          tripType: 'ROUND_TRIP',
+          segments: [
+            { ...outbound, flightId: oid() },
+            {
+              ...outbound,
+              flightId,
+              from: 'DXB',
+              to: 'CAI',
+              departureUtc: hours(120),
+              arrivalUtc: hours(124),
+            },
+          ],
+          endsAt: hours(124),
+        }),
+      );
+      const lookup = app.get<FlightBookingsLookup>(FLIGHT_BOOKINGS_LOOKUP);
+      const departure = hours(72);
+      const arrival = hours(76);
+
+      await expect(
+        lookup.syncFlightTimes(flightId.toHexString(), departure, arrival),
+      ).resolves.toBe(3);
+
+      for (const id of [confirmed.id, pending.id]) {
+        const b = await flights.findById(id).lean().exec();
+        expect(b?.segments[0]).toMatchObject({
+          departureUtc: departure,
+          arrivalUtc: arrival,
+        });
+        expect(b).toMatchObject({ startsAt: departure, endsAt: arrival });
+      }
+      const rt = await flights.findById(roundTrip.id).lean().exec();
+      expect(rt?.segments[0].departureUtc).toEqual(hours(48));
+      expect(rt?.segments[1]).toMatchObject({
+        departureUtc: departure,
+        arrivalUtc: arrival,
+      });
+      expect(rt).toMatchObject({ startsAt: hours(48), endsAt: arrival });
+      for (const id of [cancelled.id, other.id]) {
+        const b = await flights.findById(id).lean().exec();
+        expect(b).toMatchObject({ startsAt: hours(48), endsAt: hours(52) });
+      }
+      // Repeating it changes nothing, so a retried edit is safe.
+      await expect(
+        lookup.syncFlightTimes(flightId.toHexString(), departure, arrival),
+      ).resolves.toBe(0);
     });
   });
 
