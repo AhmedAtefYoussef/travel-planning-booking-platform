@@ -6,6 +6,7 @@ import type { AccountFilters } from '../model/accounts-filters';
 import type { AuditFilters } from '../model/audit-filters';
 import type { BookingFilters } from '../model/bookings-filters';
 import type { ProviderFilters } from '../model/providers-filters';
+import type { AdminReport, ReportFilters } from '../model/reports';
 import type {
   AdminAccount,
   AdminBooking,
@@ -113,6 +114,24 @@ export async function loadAdminProviders(
   const api = await serverApi();
   try {
     const { data, error, response } = await api.GET('/api/admin/providers', {
+      params: { query: { page, ...filters } },
+    });
+    if (!data) return toFailure(response, error);
+    return { ok: true, page: toPage(data) };
+  } catch {
+    return NETWORK_FAILURE;
+  }
+}
+
+/** GET /api/admin/reports (GEN-10): OPEN reports by default, newest first, 10 per page. */
+export async function loadAdminReports(
+  filters: ReportFilters,
+  page: number,
+): Promise<ListResult<AdminReport>> {
+  // Outside the try: reading cookies must be free to bail out of prerendering.
+  const api = await serverApi();
+  try {
+    const { data, error, response } = await api.GET('/api/admin/reports', {
       params: { query: { page, ...filters } },
     });
     if (!data) return toFailure(response, error);

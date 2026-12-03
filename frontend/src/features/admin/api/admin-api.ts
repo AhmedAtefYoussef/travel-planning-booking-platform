@@ -1,6 +1,12 @@
 import { api, unwrap } from '@/shared/api/client';
 import type { Schemas } from '@/shared/api/types';
 import { reasonBody } from '../model/account-actions';
+import {
+  noteBody,
+  type ContentKind,
+  type ContentModerationResult,
+  type ResolveAction,
+} from '../model/reports';
 import type { CreateModeratorBody } from '../model/moderators';
 import type { ProviderKind } from '../model/providers-filters';
 import type { AdminProvider } from '../model/types';
@@ -90,5 +96,45 @@ export function setProviderActive(
     active
       ? api.PATCH('/api/admin/providers/{type}/{id}/reactivate', params)
       : api.PATCH('/api/admin/providers/{type}/{id}/deactivate', params),
+  );
+}
+
+export type ResolvedReport = Schemas['ResolvedReportDto'];
+
+/** PATCH /api/admin/reports/{id} (GEN-10): dismiss, hide or delete; 409 when already resolved. */
+export function resolveReport(
+  id: string,
+  action: ResolveAction,
+  note = '',
+): Promise<ResolvedReport> {
+  return unwrap(
+    api.PATCH('/api/admin/reports/{id}', {
+      params: { path: { id } },
+      body: { action, ...noteBody(note) },
+    }),
+  );
+}
+
+/** PATCH /api/admin/content/{type}/{id}/hide (GEN-10): no report needed; 409 if already hidden. */
+export function hideContent(
+  type: ContentKind,
+  id: string,
+): Promise<ContentModerationResult> {
+  return unwrap(
+    api.PATCH('/api/admin/content/{type}/{id}/hide', {
+      params: { path: { type, id } },
+    }),
+  );
+}
+
+/** DELETE /api/admin/content/{type}/{id} (GEN-10): removes the content for everyone. */
+export function deleteContent(
+  type: ContentKind,
+  id: string,
+): Promise<ContentModerationResult> {
+  return unwrap(
+    api.DELETE('/api/admin/content/{type}/{id}', {
+      params: { path: { type, id } },
+    }),
   );
 }
