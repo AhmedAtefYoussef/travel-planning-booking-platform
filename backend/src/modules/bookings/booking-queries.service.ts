@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
+import { ProviderType } from '../../common/auth/auth.types';
 import {
   BookingStatus,
   type ConfirmedFlightBooking,
@@ -53,6 +54,32 @@ export class BookingQueriesService
       this.hotels.countDocuments(filter).exec(),
     ]);
     return flights + hotels;
+  }
+
+  async liveBookingsOf(
+    providerType: ProviderType,
+    providerId: string,
+    now: Date,
+    session?: ClientSession,
+  ): Promise<ConfirmedFlightBooking[]> {
+    const id = objectId(providerId, 'provider');
+    const live = { status: BookingStatus.Confirmed, endsAt: { $gt: now } };
+    const rows =
+      providerType === ProviderType.Airline
+        ? await this.flights
+            .find({ ...live, 'segments.airlineId': id }, { userId: 1 })
+            .session(session ?? null)
+            .lean()
+            .exec()
+        : await this.hotels
+            .find({ ...live, hotelId: id }, { userId: 1 })
+            .session(session ?? null)
+            .lean()
+            .exec();
+    return rows.map((b) => ({
+      bookingId: b._id.toHexString(),
+      userId: b.userId.toHexString(),
+    }));
   }
 
   async confirmedBookings(flightId: string): Promise<ConfirmedFlightBooking[]> {
