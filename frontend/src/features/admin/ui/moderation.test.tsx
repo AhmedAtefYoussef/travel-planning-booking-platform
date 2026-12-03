@@ -195,3 +195,39 @@ describe('AdminContentActions and DirectModerationForm (GEN-10)', () => {
     expect(screen.getByLabelText(/^Content id/)).toHaveValue('');
   });
 });
+
+describe('ReportsView (GEN-10)', () => {
+  it('shows each time once with its zone, and the outcome of resolved reports', async () => {
+    const { ReportsView } = await import('./reports-view');
+    const resolved: AdminReport = {
+      ...report,
+      id: '6730c5f1e4b0a1b2c3d4e601',
+      status: 'HIDDEN',
+      resolvedBy: '6730c5f1e4b0a1b2c3d4e5ab',
+      resolvedAt: '2026-11-18T11:00:00.000Z',
+      resolutionNote: 'Advert removed',
+    };
+    render(
+      <ReportsView
+        query={{ filters: { status: 'HIDDEN' }, page: 1 }}
+        result={{
+          ok: true,
+          page: {
+            items: [resolved],
+            page: 1,
+            limit: 10,
+            total: 1,
+            totalPages: 1,
+          },
+        }}
+      />,
+    );
+    const table = screen.getByRole('table');
+    expect(table).not.toHaveTextContent('UTC UTC');
+    expect(within(table).getByText('Wed, Nov 18, 10:15 UTC')).toBeVisible();
+    expect(within(table).getByText('Advert removed')).toBeVisible();
+    expect(within(table).getAllByText('Content hidden').length).toBeGreaterThan(
+      0,
+    );
+  });
+});

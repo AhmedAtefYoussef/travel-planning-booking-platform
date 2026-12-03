@@ -127,7 +127,7 @@ function Outcome({ report }: { report: AdminReport }) {
       <Badge variant="secondary">{REPORT_STATUS_LABELS[report.status]}</Badge>
       {report.resolvedAt ? (
         <span className="text-xs text-muted-foreground">
-          {when(report.resolvedAt)} UTC
+          {when(report.resolvedAt)}
         </span>
       ) : null}
       {report.resolutionNote ? (
@@ -170,7 +170,7 @@ function ReportsTable({ items }: { items: AdminReport[] }) {
         {items.map((report) => (
           <TableRow key={report.id}>
             <TableCell className="text-sm whitespace-nowrap">
-              {when(report.createdAt)} UTC
+              {when(report.createdAt)}
             </TableCell>
             <TableCell>
               <ContentRef report={report} />
@@ -198,7 +198,7 @@ function ReportCard({ report }: { report: AdminReport }) {
         <div className="flex items-start justify-between gap-2">
           <ContentRef report={report} />
           <span className="text-xs text-muted-foreground">
-            {when(report.createdAt)} UTC
+            {when(report.createdAt)}
           </span>
         </div>
         <p className="text-sm">{report.reason}</p>
