@@ -7,5 +7,10 @@ export {
   isProtectedPath,
   sectionFor,
 } from './model/roles';
-export { safeNextPath, withNext } from './model/next-path';
+export {
+  isAuthPage,
+  safeNextPath,
+  signInPath,
+  withNext,
+} from './model/next-path';
 export { AuthProvider, useAuth } from './ui/auth-provider';
