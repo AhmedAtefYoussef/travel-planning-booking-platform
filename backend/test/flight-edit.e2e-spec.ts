@@ -31,6 +31,7 @@ const sent: NotificationInput[] = [];
 const lookup: FlightBookingsLookup = {
   confirmedBookings: (flightId) =>
     Promise.resolve(confirmed.get(flightId) ?? []),
+  syncFlightTimes: () => Promise.resolve(0),
 };
 const notifications: NotificationsService = {
   notify: (input) => {
