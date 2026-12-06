@@ -6,6 +6,8 @@ import {
   parseSearch,
   ResultsToolbar,
   SearchForm,
+  SearchPanel,
+  searchSummary,
   toQueryString,
   type FlightSearch,
 } from '@/features/flights';
@@ -31,8 +33,8 @@ type SearchParams = Record<string, string | string[] | undefined>;
  * FE-06 flight search (FLT-11, FLT-12, FLT-15). Rendering (brief section 9): dynamic SSR. The header
  * is the static shell; the form and results depend on the URL query and on live seats and prices,
  * so they render per request inside Suspense and are never cached. The criteria live in the URL,
- * which makes every search shareable and keeps back/forward working. Only the form and the
- * toolbar are Client Components.
+ * which makes every search shareable and keeps back/forward working. Only the form, the toolbar and
+ * the panel that folds the form on phones (GEN-15) are Client Components.
  */
 export default function FlightsPage({ searchParams }: PageProps<'/flights'>) {
   return (
@@ -71,13 +73,21 @@ async function SearchSection({
   const errors = parsed.status === 'invalid' ? parsed.errors : undefined;
   return (
     <>
-      <SearchForm
-        // A new URL (back/forward, a shared link) resets the form to what it describes.
-        key={`form:${toQueryString(parsed.values)}`}
-        airports={airports}
-        values={parsed.values}
-        errors={errors}
-      />
+      <SearchPanel
+        // A new search starts folded again on phones.
+        key={`panel:${toQueryString(parsed.values)}`}
+        // Only a valid search has a summary (an invalid date in the URL must not reach the formatter).
+        summary={parsed.status === 'ok' ? searchSummary(parsed.values) : ''}
+        collapsible={parsed.status === 'ok'}
+      >
+        <SearchForm
+          // A new URL (back/forward, a shared link) resets the form to what it describes.
+          key={`form:${toQueryString(parsed.values)}`}
+          airports={airports}
+          values={parsed.values}
+          errors={errors}
+        />
+      </SearchPanel>
       {parsed.status === 'ok' ? (
         <Suspense
           key={`results:${toQueryString(parsed.search, parsed.search)}`}
