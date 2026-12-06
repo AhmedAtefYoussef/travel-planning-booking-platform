@@ -1,15 +1,21 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type FilterQuery, Model, Types } from 'mongoose';
 import { assertProviderScope } from '../../common/auth/access';
 import { ProviderType, type AuthUser } from '../../common/auth/auth.types';
-import { BookingStatus } from '../../common/contracts';
+import {
+  BookingStatus,
+  REFERENCE_SERVICE,
+  type ReferenceService,
+} from '../../common/contracts';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { paginate, type Page } from '../../common/pagination/pagination';
+import { utcToLocalIso } from '../../common/utils/dates';
 import { Flight } from '../flights';
 import { Hotel } from '../hotels';
 import { UsersService } from '../users';
+import { airportZones } from './flight-local-times';
 import {
   FLIGHT_MANIFEST_STATUSES,
   HOTEL_RESERVATION_STATUSES,
@@ -50,7 +56,10 @@ export class ProviderBookingsService {
     @InjectModel(Flight.name) private readonly flights: Model<Flight>,
     @InjectModel(Hotel.name) private readonly hotels: Model<Hotel>,
     private readonly users: UsersService,
+    @Inject(REFERENCE_SERVICE) private readonly reference: ReferenceService,
   ) {}
+
+  private readonly logger = new Logger(ProviderBookingsService.name);
 
   /** FLT-29: the flight's bookings (newest first, 10 per page) and its seats per cabin category. */
   async flightBookingsPage(
@@ -64,13 +73,16 @@ export class ProviderBookingsService {
       'segments.flightId': flight._id,
       status: query.status ?? { $in: [...FLIGHT_MANIFEST_STATUSES] },
     };
-    const [page, cabins] = await Promise.all([
+    const [page, cabins, zones] = await Promise.all([
       paginate(this.flightBookings, filter, query.page, {
         sort: { createdAt: -1 },
       }),
       this.cabinSeats(flight, now),
+      // GEN-06: the departure airport's zone, one lookup for the whole page.
+      airportZones(this.reference, [flight.from], this.logger),
     ]);
     const rows = page.items as Lean<FlightBooking>[];
+    const depZone = zones.get(flight.from);
     return {
       ...page,
       items: rows.map((b) => toFlightRow(b, flight._id)),
@@ -80,6 +92,10 @@ export class ProviderBookingsService {
         from: flight.from,
         to: flight.to,
         departureUtc: flight.departureUtc,
+        departureLocal: depZone
+          ? utcToLocalIso(flight.departureUtc, depZone)
+          : undefined,
+        departureTimeZone: depZone,
         departureLocalDate: flight.departureLocalDate,
         status: flight.status,
         cabins,

@@ -53,6 +53,7 @@ import type {
 } from './dto/flight-booking.dto';
 import { canPrint, renderETicket } from './e-ticket/e-ticket.renderer';
 import { formatLocal, toETicketView } from './e-ticket/e-ticket.view';
+import { airportZones, localTimes } from './flight-local-times';
 import { assertUnpaidHoldsBelowCap, EXPIRY_BATCH } from './hold-limit';
 import { ageOn, passengerTypeOn } from './passenger-age';
 import {
@@ -112,7 +113,24 @@ export class FlightBookingsService implements PayableBooking {
     dto: FlightBookingRequestDto,
     now: Date = new Date(),
   ): Promise<FlightQuoteDto> {
-    return (await this.plan(dto, now)).quote;
+    const { quote } = await this.plan(dto, now);
+    // GEN-06: airport-local times next to the UTC instants (reference failure: UTC only).
+    const zones = await this.zonesOf(quote.segments);
+    return {
+      ...quote,
+      segments: quote.segments.map((s) => ({ ...s, ...localTimes(s, zones) })),
+    };
+  }
+
+  /** GEN-06: one reference lookup per distinct airport of the given legs. */
+  private zonesOf(
+    legs: readonly { from: string; to: string }[],
+  ): Promise<Map<string, string>> {
+    return airportZones(
+      this.reference,
+      legs.flatMap((l) => [l.from, l.to]),
+      this.logger,
+    );
   }
 
   /** FLT-22: holds the seats for 10 minutes as one PENDING_PAYMENT booking, or nothing at all. */
@@ -175,7 +193,7 @@ export class FlightBookingsService implements PayableBooking {
       );
       return booking;
     });
-    return toDto(created);
+    return toDto(created, null, await this.zonesOf(created.segments));
   }
 
   /** ACC-11: the owner sees their booking; an admin sees any; anyone else gets 404. */
@@ -193,6 +211,7 @@ export class FlightBookingsService implements PayableBooking {
     return toDto(
       booking,
       await this.refunds.summaryFor(BookingType.Flight, booking.id as string),
+      await this.zonesOf(booking.segments),
     );
   }
 
@@ -1000,6 +1019,7 @@ function notFound(): AppException {
 function toDto(
   b: FlightBookingDocument,
   refund: RefundSummary | null = null,
+  zones: ReadonlyMap<string, string> = new Map(),
 ): FlightBookingDto {
   return {
     id: b.id as string,
@@ -1014,6 +1034,7 @@ function toDto(
       to: s.to,
       departureUtc: s.departureUtc,
       arrivalUtc: s.arrivalUtc,
+      ...localTimes(s, zones),
       seats: s.seats,
       fareMinor: s.fareMinor,
     })),

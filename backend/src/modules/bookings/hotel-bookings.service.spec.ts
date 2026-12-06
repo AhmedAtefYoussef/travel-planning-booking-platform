@@ -726,6 +726,26 @@ describe('HotelBookingsService cancellation and refund quote: HTL-21', () => {
     expect(notifications.notify).not.toHaveBeenCalled();
   });
 
+  it('HTL-09 findOne shows the check-in and check-out times of the accepted policy snapshot', async () => {
+    const { service, model } = setup();
+    const doc = paid();
+    model.findById = reads(doc);
+    await expect(service.findOne(user, doc.id)).resolves.toMatchObject({
+      checkInTime: '14:00',
+      checkOutTime: '12:00',
+    });
+  });
+
+  it('HTL-09 findOne gives null times for a reservation without a policy snapshot', async () => {
+    const { service, model } = setup();
+    const doc = paid({ policySnapshot: null });
+    model.findById = reads(doc);
+    await expect(service.findOne(user, doc.id)).resolves.toMatchObject({
+      checkInTime: null,
+      checkOutTime: null,
+    });
+  });
+
   it('HTL-21 a Confirmed reservation without a policy snapshot is a defect (500), never a silent 0% refund', async () => {
     const { service, model, refunds } = setup(stay(), { moved: [1] });
     model.findById = reads(paid({ policySnapshot: null }));

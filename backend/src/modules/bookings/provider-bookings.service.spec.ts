@@ -123,6 +123,7 @@ function service(opts: {
   bookings?: object[];
   reservations?: object[];
   names?: Record<string, string>;
+  airport?: () => Promise<{ timeZone: string } | null>;
 }) {
   const flightBookings = listModel(opts.bookings ?? []);
   const reservations = listModel(opts.reservations ?? []);
@@ -131,14 +132,20 @@ function service(opts: {
       Promise.resolve(opts.names?.[id] ? { name: opts.names[id] } : null),
     ),
   };
+  const reference = {
+    getAirport: jest.fn(
+      opts.airport ?? (() => Promise.resolve({ timeZone: 'Africa/Cairo' })),
+    ),
+  };
   const svc = new ProviderBookingsService(
     flightBookings as never,
     reservations as never,
     byId(opts.flight === undefined ? flightDoc : opts.flight) as never,
     byId(opts.hotel === undefined ? { _id: HOTEL } : opts.hotel) as never,
     users as never,
+    reference as never,
   );
-  return { svc, flightBookings, reservations };
+  return { svc, flightBookings, reservations, reference };
 }
 
 describe('csvCell (FLT-29 passenger export)', () => {
@@ -188,6 +195,44 @@ describe('ProviderBookingsService (FLT-29, HTL-22)', () => {
       ],
     });
   });
+
+  it('GEN-06 shows the flight departure in the departure airport local time, one lookup', async () => {
+    const { svc, reference } = service({ bookings: [booking()] });
+    const page = await svc.flightBookingsPage(
+      airlineMod(),
+      FLIGHT.toHexString(),
+      { page: 1 },
+      NOW,
+    );
+    expect(page.flight).toMatchObject({
+      departureUtc: new Date('2027-12-01T12:30:00Z'),
+      departureLocal: '2027-12-01T14:30:00.000+02:00',
+      departureTimeZone: 'Africa/Cairo',
+    });
+    expect(reference.getAirport).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['fails', () => Promise.reject(new Error('reference down'))],
+    ['has no airport', () => Promise.resolve(null)],
+    ['has an invalid zone', () => Promise.resolve({ timeZone: 'Not/AZone' })],
+  ])(
+    'GEN-06 leaves the local fields out when the lookup %s, never failing the request',
+    async (_name, airport) => {
+      const { svc } = service({ bookings: [booking()], airport });
+      const page = await svc.flightBookingsPage(
+        airlineMod(),
+        FLIGHT.toHexString(),
+        { page: 1 },
+        NOW,
+      );
+      expect(page.flight.departureUtc).toEqual(
+        new Date('2027-12-01T12:30:00Z'),
+      );
+      expect(page.flight.departureLocal).toBeUndefined();
+      expect(page.flight.departureTimeZone).toBeUndefined();
+    },
+  );
 
   it('FLT-29 narrows to one status when asked', async () => {
     const { svc, flightBookings } = service({ bookings: [] });

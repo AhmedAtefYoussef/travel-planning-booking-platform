@@ -761,6 +761,8 @@ function toDto(
     checkOut: r.checkOut,
     nights: r.nights,
     timeZone: r.timeZone,
+    checkInTime: r.policySnapshot?.hotel?.checkInTime ?? null,
+    checkOutTime: r.policySnapshot?.hotel?.checkOutTime ?? null,
     rooms: r.rooms.map((room) => ({
       roomId: room.roomId.toHexString(),
       roomNumber: room.roomNumber,
