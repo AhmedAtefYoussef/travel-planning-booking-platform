@@ -53,6 +53,7 @@ const NOW = new Date('2026-11-08T12:00:00Z');
 const silentNotifier = () =>
   ({
     timesChanged: jest.fn(() => Promise.resolve(null)),
+    syncBookings: jest.fn(() => Promise.resolve(null)),
   }) as unknown as FlightScheduleNotifier;
 
 function setup() {
@@ -737,17 +738,26 @@ describe('FlightsService.update (FLT-05)', () => {
       ),
     } as unknown as ReferenceService;
     const timesChanged = jest.fn(() => Promise.resolve(1));
+    const syncBookings = jest.fn(() => Promise.resolve(0));
     const service = new FlightsService(
       model as unknown as Model<Flight>,
       reference,
       activeAirline(),
-      { timesChanged } as unknown as FlightScheduleNotifier,
+      { timesChanged, syncBookings } as unknown as FlightScheduleNotifier,
     );
-    return { service, findOneAndUpdate, timesChanged, model, flight };
+    return {
+      service,
+      findOneAndUpdate,
+      timesChanged,
+      syncBookings,
+      model,
+      flight,
+    };
   }
 
   it('changes the times in local time, saves UTC and the new local date, and notifies', async () => {
-    const { service, findOneAndUpdate, timesChanged } = updateSetup();
+    const { service, findOneAndUpdate, timesChanged, syncBookings } =
+      updateSetup();
     const dto = await service.update(
       moderator,
       flightId.toHexString(),
@@ -780,6 +790,32 @@ describe('FlightsService.update (FLT-05)', () => {
       departureLocal: '2030-12-02T01:00:00.000+02:00',
       arrivalLocal: '2030-12-02T05:15:00.000+04:00',
     });
+    // FLT-05: the bookings' copies move with the flight, before anyone is told.
+    expect(syncBookings).toHaveBeenCalledWith(
+      flightId.toHexString(),
+      new Date('2030-12-01T23:00:00Z'),
+      new Date('2030-12-02T01:15:00Z'),
+    );
+    expect(syncBookings.mock.invocationCallOrder[0]).toBeLessThan(
+      timesChanged.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('fails the edit and notifies no one when the booking sync fails', async () => {
+    const { service, syncBookings, timesChanged } = updateSetup();
+    syncBookings.mockRejectedValueOnce(new Error('db down'));
+    await expect(
+      service.update(
+        moderator,
+        flightId.toHexString(),
+        {
+          departureLocal: '2030-12-02T01:00',
+          arrivalLocal: '2030-12-02T05:15',
+        },
+        NOW,
+      ),
+    ).rejects.toThrow('db down');
+    expect(timesChanged).not.toHaveBeenCalled();
   });
 
   it('keeps the local time of a field that is not sent', async () => {
@@ -904,7 +940,8 @@ describe('FlightsService.update (FLT-05)', () => {
   });
 
   it('rejects an empty edit; an unchanged edit saves and notifies nothing', async () => {
-    const { service, findOneAndUpdate, timesChanged } = updateSetup();
+    const { service, findOneAndUpdate, timesChanged, syncBookings } =
+      updateSetup();
     await expect(
       service.update(moderator, flightId.toHexString(), {}, NOW),
     ).rejects.toMatchObject({ status: 400 });
@@ -916,6 +953,12 @@ describe('FlightsService.update (FLT-05)', () => {
     );
     expect(findOneAndUpdate).not.toHaveBeenCalled();
     expect(timesChanged).not.toHaveBeenCalled();
+    // ...but it re-syncs the bookings, which heals a sync an earlier edit could not finish.
+    expect(syncBookings).toHaveBeenCalledWith(
+      flightId.toHexString(),
+      new Date('2030-12-01T12:30:00Z'),
+      expect.any(Date),
+    );
   });
 });
 
