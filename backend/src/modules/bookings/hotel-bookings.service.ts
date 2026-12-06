@@ -522,10 +522,22 @@ export class HotelBookingsService implements PayableBooking {
     return true;
   }
 
-  /** PENDING_PAYMENT -> EXPIRED and release, in the caller's transaction. */
+  /**
+   * ACC-15: ends one unpaid hold early because its hotel was deactivated: EXPIRED now (GEN-11 allows no
+   * other way out of Pending Payment) and its nights go back, in one transaction. Returns false,
+   * changing nothing, when the hold was paid or expired meanwhile. A payment captured afterwards finds
+   * the reservation EXPIRED and is refunded in full (PAY-01 late refund).
+   */
+  async releaseHold(bookingId: string): Promise<boolean> {
+    return runInTransaction(this.connection, (session) =>
+      this.expireOne(bookingId, undefined, session),
+    );
+  }
+
+  /** PENDING_PAYMENT -> EXPIRED and release, in the caller's transaction. Without `now`: whatever its hold end. */
   private async expireOne(
     id: string,
-    now: Date,
+    now: Date | undefined,
     session: ClientSession,
   ): Promise<boolean> {
     const moved = await transitionBooking(
@@ -533,7 +545,10 @@ export class HotelBookingsService implements PayableBooking {
       id,
       BookingStatus.PendingPayment,
       BookingStatus.Expired,
-      { where: { holdExpiresAt: { $lte: now } }, session },
+      {
+        ...(now && { where: { holdExpiresAt: { $lte: now } } }),
+        session,
+      },
     );
     if (moved) {
       const expected = await this.expectedNights(id, session);

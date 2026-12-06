@@ -4,12 +4,19 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { assertOwner, isOwner } from '../../common/auth/access';
 import { AuthUser, Role } from '../../common/auth/auth.types';
+import { ProviderType } from '../../common/auth/auth.types';
 import {
+  AIRLINE_STATUS,
   assertPayable,
+  BOOKING_PROVIDERS,
   BookingType,
   FLIGHT_PAYABLE_BOOKING,
   HOTEL_PAYABLE_BOOKING,
+  HOTEL_STATUS,
+  type BookingProviders,
   type PayableBooking,
+  type PaymentIntents,
+  type ProviderStatus,
 } from '../../common/contracts';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
@@ -64,7 +71,7 @@ class EventReplay extends Error {}
  * themselves (recording, the Stripe outbox and refund.* events) belong to RefundsServiceImpl (PAY-03).
  */
 @Injectable()
-export class PaymentsService {
+export class PaymentsService implements PaymentIntents {
   private readonly logger = new Logger(PaymentsService.name);
 
   constructor(
@@ -76,6 +83,9 @@ export class PaymentsService {
     @Inject(HOTEL_PAYABLE_BOOKING) private readonly hotels: PayableBooking,
     private readonly config: ConfigService<EnvironmentVariables, true>,
     private readonly refunds: RefundsServiceImpl,
+    @Inject(BOOKING_PROVIDERS) private readonly providers: BookingProviders,
+    @Inject(AIRLINE_STATUS) private readonly airlines: ProviderStatus,
+    @Inject(HOTEL_STATUS) private readonly hotelStatus: ProviderStatus,
   ) {}
 
   /* ------------------------------------- user endpoints ------------------------------------- */
@@ -103,6 +113,7 @@ export class PaymentsService {
       user.id,
     );
     assertPayable(booking, { now, platformCurrency: this.platformCurrency() });
+    await this.assertProviderActive(bookingType, bookingId);
     const forBooking = {
       bookingType,
       bookingId: new Types.ObjectId(bookingId),
@@ -180,6 +191,10 @@ export class PaymentsService {
       user.id,
     );
     assertPayable(booking, { now, platformCurrency: this.platformCurrency() });
+    await this.assertProviderActive(
+      payment.bookingType,
+      payment.bookingId.toHexString(),
+    );
     if (payment.status === PaymentStatus.RequiresPayment) {
       return this.view(payment, booking.reference, true, now, true);
     }
@@ -385,6 +400,14 @@ export class PaymentsService {
               )
               .exec();
           }
+          // ACC-15: a provider deactivated after the hold was made must not get a booking confirmed.
+          if (await this.hasInactiveProvider(payment)) {
+            this.logger.warn(
+              `Payment ${payment.id as string}: its provider was deactivated; refunding instead of confirming`,
+            );
+            await this.refunds.recordLateRefund(payment, session);
+            return payment._id;
+          }
           try {
             await this.payable(payment.bookingType).markConfirmed(
               payment.bookingId.toHexString(),
@@ -580,6 +603,90 @@ export class PaymentsService {
         },
       )
       .exec();
+  }
+
+  /**
+   * PAY-01: cancels the open PaymentIntent of a hold that was released early (FLT-06 airline
+   * cancellation, ACC-15 deactivation), so Stripe Elements can no longer charge it. Idempotent (no open
+   * payment: nothing to do) and failure-tolerant: a failure is logged, never thrown, and the expiry job
+   * (`cancelExpiredIntents`) stays the safety net. A capture Stripe already made is applied as the
+   * succeeded webhook would, which refunds it because the booking is no longer Pending Payment.
+   */
+  async cancelOpenIntentForBooking(
+    bookingType: BookingType,
+    bookingId: string,
+  ): Promise<void> {
+    try {
+      if (!Types.ObjectId.isValid(bookingId)) return;
+      const open = await this.payments
+        .find({
+          bookingType,
+          bookingId: new Types.ObjectId(bookingId),
+          status: { $in: OPEN },
+        })
+        .exec();
+      for (const payment of open) {
+        const status = await this.cancelOrInspect(payment);
+        if (status === 'canceled' || status === 'missing') {
+          await this.payments
+            .updateOne(
+              { _id: payment._id, status: { $in: OPEN } },
+              { $set: { status: PaymentStatus.Canceled } },
+            )
+            .exec();
+        } else if (status === 'succeeded') {
+          await this.onSucceeded(reconcileEvent(payment)).catch(
+            (e: unknown) => {
+              if (!(e instanceof EventReplay)) throw e;
+            },
+          );
+        } else {
+          this.logger.warn(
+            `Payment ${payment.id as string}: PaymentIntent ${payment.stripePaymentIntentId} is ${status} after its hold was released; the expiry job will check it`,
+          );
+        }
+      }
+    } catch (e) {
+      this.logger.error(
+        `Could not cancel the PaymentIntent of released ${bookingType} hold ${bookingId}; the expiry job will retry`,
+        e instanceof Error ? e.stack : String(e),
+      );
+    }
+  }
+
+  /** ACC-15: 409 when a provider behind the booking was deactivated after the hold was made. */
+  private async assertProviderActive(
+    bookingType: BookingType,
+    bookingId: string,
+  ): Promise<void> {
+    if (await this.providerInactive(bookingType, bookingId)) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCode.PROVIDER_INACTIVE,
+        'The provider of this booking has been deactivated, so it can no longer be paid',
+      );
+    }
+  }
+
+  private hasInactiveProvider(payment: PaymentDocument): Promise<boolean> {
+    return this.providerInactive(
+      payment.bookingType,
+      payment.bookingId.toHexString(),
+    );
+  }
+
+  private async providerInactive(
+    bookingType: BookingType,
+    bookingId: string,
+  ): Promise<boolean> {
+    const refs = await this.providers.providersOf(bookingType, bookingId);
+    if (!refs || refs.providerIds.length === 0) return false;
+    const store =
+      refs.providerType === ProviderType.Airline
+        ? this.airlines
+        : this.hotelStatus;
+    const states = await store.findMany(refs.providerIds);
+    return states.some((state) => !state.isActive);
   }
 
   /* ------------------------------------- helpers ------------------------------------- */
