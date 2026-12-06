@@ -14,8 +14,8 @@ import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
 import { updateAirline, uploadLogo } from '../api/mutations';
 import { logoProblem, profileSchema, type ProfileInput } from '../model/forms';
-import { FormAlert } from './form-alert';
-import { useSave } from './use-save';
+import { FormAlert } from '@/shared/ui/form-alert';
+import { useSave } from '@/shared/forms/use-save';
 
 type Props = {
   airline: { id: string; name: string; code: string; logoUrl: string | null };

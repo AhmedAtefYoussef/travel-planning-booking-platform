@@ -30,8 +30,8 @@ import {
   type CreateFlightInput,
   type EditFlightInput,
 } from '../model/forms';
-import { FormAlert } from './form-alert';
-import { useSave } from './use-save';
+import { FormAlert } from '@/shared/ui/form-alert';
+import { useSave } from '@/shared/forms/use-save';
 
 export type AirportChoice = {
   iataCode: string;
