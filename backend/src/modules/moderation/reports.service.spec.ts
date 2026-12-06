@@ -28,6 +28,7 @@ function adapter(
         ...content,
       },
     ),
+    view: jest.fn(),
     setHidden: jest.fn(),
     remove: jest.fn(),
   };

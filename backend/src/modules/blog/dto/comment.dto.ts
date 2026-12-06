@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { ValidateBy, type ValidationArguments } from 'class-validator';
 import { MAX_COMMENT_LENGTH } from '../schemas/comment.schema';
@@ -56,4 +56,11 @@ export class CommentDto {
 
   @ApiProperty({ example: '2026-11-15T10:20:00.000Z' })
   updatedAt!: Date;
+
+  @ApiPropertyOptional({
+    example: true,
+    description:
+      'Only present, and true, on the caller’s own comment that an admin hid (GEN-10); public lists never contain hidden comments',
+  })
+  hidden?: true;
 }

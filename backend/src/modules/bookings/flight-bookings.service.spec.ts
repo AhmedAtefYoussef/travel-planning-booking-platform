@@ -256,6 +256,30 @@ describe('FlightBookingsService.quote (FLT-21, FLT-19)', () => {
     expect(quote.segments[0].seats).toBe(1);
   });
 
+  it('GEN-06 adds airport-local times for a known airport and leaves them out for an unknown one', async () => {
+    const out = cabin();
+    const { service, reference } = setup({ [out.flightId]: out });
+    const quote = await service.quote(request(out, [adult]), NOW);
+    // CDG is known (Europe/Paris, UTC+1 in December); HND is not in the reference data.
+    expect(quote.segments[0]).toMatchObject({
+      departureUtc: out.departureUtc,
+      departureLocal: '2027-12-01T11:00:00.000+01:00',
+      departureTimeZone: 'Europe/Paris',
+    });
+    expect(quote.segments[0].arrivalLocal).toBeUndefined();
+    expect(quote.segments[0].arrivalTimeZone).toBeUndefined();
+    expect(reference.getAirport).toHaveBeenCalledTimes(2);
+  });
+
+  it('GEN-06 never fails the quote when the reference lookup fails', async () => {
+    const out = cabin();
+    const { service, reference } = setup({ [out.flightId]: out });
+    reference.getAirport.mockRejectedValue(new Error('reference down'));
+    const quote = await service.quote(request(out, [adult]), NOW);
+    expect(quote.segments[0].departureUtc).toEqual(out.departureUtc);
+    expect(quote.segments[0].departureLocal).toBeUndefined();
+  });
+
   it('is 404 for an unknown outbound or return flight', async () => {
     const out = cabin();
     const { service } = setup({ [out.flightId]: out });
@@ -466,6 +490,10 @@ describe('FlightBookingsService.hold (FLT-22)', () => {
       ]),
       NOW,
     );
+    expect(dto.segments[0]).toMatchObject({
+      departureLocal: '2027-12-01T11:00:00.000+01:00',
+      departureTimeZone: 'Europe/Paris',
+    });
     expect(inventory.reserveSeats).toHaveBeenCalledWith(
       out.flightId,
       out.cabinId,
@@ -564,6 +592,37 @@ describe('FlightBookingsService ownership and PayableBooking (ACC-11, PAY-01)', 
     expect(
       await failure(service.findOne({ id: ownerId, role: Role.User }, 'bad')),
     ).toMatchObject({ status: 404 });
+  });
+
+  it('GEN-06 findOne shows the segment times in airport-local time', async () => {
+    const { service, model } = setup();
+    model.findById = found({
+      ...booking({
+        segments: [
+          {
+            flightId: new Types.ObjectId(),
+            cabinId: new Types.ObjectId(),
+            cabinClass: 'ECONOMY',
+            flightNumber: 'HQ100',
+            from: 'CDG',
+            to: 'CDG',
+            departureUtc: new Date('2027-07-01T10:00:00Z'),
+            arrivalUtc: new Date('2027-07-01T12:00:00Z'),
+            seats: 1,
+            fareMinor: 100_000,
+          },
+        ],
+      }),
+      id: oid(),
+      tripType: 'ONE_WAY',
+      createdAt: NOW,
+    });
+    const dto = await service.findOne({ id: ownerId, role: Role.User }, oid());
+    expect(dto.segments[0]).toMatchObject({
+      departureLocal: '2027-07-01T12:00:00.000+02:00',
+      arrivalLocal: '2027-07-01T14:00:00.000+02:00',
+      arrivalTimeZone: 'Europe/Paris',
+    });
   });
 
   it('markConfirmed: confirms once, treats a replay as a no-op and refuses an expired hold', async () => {

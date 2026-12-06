@@ -118,4 +118,34 @@ describe('PostModerationAdapter: GEN-09, GEN-10 posts as moderatable content', (
     await expect(adapter.remove(ID.toHexString(), SESSION)).resolves.toBeNull();
     expect(comments.deleteMany).not.toHaveBeenCalled();
   });
+
+  it('GEN-10 view returns a hidden post with its title and body, whatever its status', async () => {
+    const at = new Date('2026-11-18T10:00:00Z');
+    const { adapter } = setup({
+      _id: ID,
+      authorId: AUTHOR,
+      title: 'T',
+      body: 'B',
+      isHidden: true,
+      createdAt: at,
+      updatedAt: at,
+    });
+    await expect(adapter.view(ID.toHexString())).resolves.toEqual({
+      id: ID.toHexString(),
+      authorId: AUTHOR.toHexString(),
+      isHidden: true,
+      createdAt: at,
+      updatedAt: at,
+      title: 'T',
+      text: 'B',
+    });
+  });
+
+  it('GEN-10 view is null for an unknown id, and a malformed id is not even queried', async () => {
+    const { adapter, posts } = setup(null);
+    await expect(adapter.view(ID.toHexString())).resolves.toBeNull();
+    posts.findById.mockClear();
+    await expect(adapter.view('nope')).resolves.toBeNull();
+    expect(posts.findById).not.toHaveBeenCalled();
+  });
 });

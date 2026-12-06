@@ -122,3 +122,46 @@ export class ContentModerationResultDto {
   })
   reportsResolved!: number;
 }
+
+/** Longest text snapshot GET /api/admin/content/:type/:id returns; the rest stays in the content's module. */
+export const CONTENT_SNAPSHOT_MAX = 500;
+
+/** GET /api/admin/content/:type/:id: one piece of content with its hidden state (GEN-10). */
+export class ContentViewDto {
+  @ApiProperty({
+    enum: ModeratableContentType,
+    description: 'Discriminator: which kind of content this is',
+    example: ModeratableContentType.Post,
+  })
+  type!: ModeratableContentType;
+
+  @ApiProperty({ example: '6730c5f1e4b0a1b2c3d4e5f6' })
+  id!: string;
+
+  @ApiProperty({
+    example: true,
+    description: 'Hidden by an admin: visible only to its author and admins',
+  })
+  hidden!: boolean;
+
+  @ApiProperty({ example: '6730c5f1e4b0a1b2c3d4e5aa' })
+  authorId!: string;
+
+  @ApiProperty({ example: '2026-11-15T10:20:00.000Z' })
+  createdAt!: Date;
+
+  @ApiProperty({ example: '2026-11-15T10:20:00.000Z' })
+  updatedAt!: Date;
+
+  @ApiPropertyOptional({
+    example: 'Three days in Cairo',
+    description: 'Only for types that have a title (POST, ITINERARY)',
+  })
+  title?: string;
+
+  @ApiProperty({
+    example: 'We started at the Egyptian Museum...',
+    description: `Snapshot of the text, cut to ${CONTENT_SNAPSHOT_MAX} characters`,
+  })
+  text!: string;
+}

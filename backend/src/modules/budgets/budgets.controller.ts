@@ -21,8 +21,15 @@ import {
 import { CurrentUser, Roles } from '../../common/auth/auth.decorators';
 import { Role } from '../../common/auth/auth.types';
 import type { AuthUser } from '../../common/auth/auth.types';
+import {
+  PaginationQueryDto,
+  type Page,
+} from '../../common/pagination/pagination';
 import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe';
-import { ApiErrorResponses } from '../../common/swagger/api-responses.decorator';
+import {
+  ApiErrorResponses,
+  ApiPaginatedResponse,
+} from '../../common/swagger/api-responses.decorator';
 import { BudgetsService } from './budgets.service';
 import {
   BudgetEntryDto,
@@ -222,9 +229,43 @@ export class BudgetsController {
     return this.budgets.removeTransport(user, id);
   }
 
+  @Get('itineraries/:id/budgets')
+  @ApiOperation({
+    summary: 'ITN-14 List the budget entries of an itinerary',
+    description:
+      'Every stored budget entry (id, day, category, amount in its own currency, note), oldest first, 10 per page (GEN-05); an empty page means none yet. Use the ids to edit or delete (PATCH/DELETE /budgets/:id). Same read access as the budget summary: the owner, or signed-in users when the itinerary is public; anyone else gets 404.',
+  })
+  @ApiParam(ITINERARY_PARAM)
+  @ApiPaginatedResponse(BudgetEntryDto)
+  @ApiErrorResponses(400, 404)
+  listEntries(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Query() query: PaginationQueryDto,
+  ): Promise<Page<BudgetEntryDto>> {
+    return this.budgets.listEntries(user, id, query.page);
+  }
+
+  @Get('itineraries/:id/transport-costs')
+  @ApiOperation({
+    summary: 'ITN-16 List the intercity transport costs of an itinerary',
+    description:
+      'Every stored transport cost (id, day, mode, from-city, to-city, amount in its own currency), oldest first, 10 per page (GEN-05); an empty page means none yet. Use the ids to edit or delete (PATCH/DELETE /transport-costs/:id). Same read access as the budget summary: the owner, or signed-in users when the itinerary is public; anyone else gets 404.',
+  })
+  @ApiParam(ITINERARY_PARAM)
+  @ApiPaginatedResponse(TransportCostDto)
+  @ApiErrorResponses(400, 404)
+  listTransports(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Query() query: PaginationQueryDto,
+  ): Promise<Page<TransportCostDto>> {
+    return this.budgets.listTransports(user, id, query.page);
+  }
+
   @Get('itineraries/:id/budget-summary')
   @ApiOperation({
-    summary: 'ITN-14 / ITN-18 Budget totals by category and by day',
+    summary: 'ITN-14 / ITN-18 Budget totals by category, day and city group',
     description:
       "Budget entries, activity costs (counted under ACTIVITIES) and intercity transport, each converted to one currency: ?currency=, else the caller's preferred currency (ACC-09), else the platform currency. Conversion uses the newest daily cached exchange rate (the last cached one when the rate API is down) and shows the rate date. 503 EXCHANGE_RATE_UNAVAILABLE when no rate has ever been cached for a currency. Visible to the owner, and to signed-in users when the itinerary is public.",
   })

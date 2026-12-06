@@ -74,7 +74,7 @@ export class AirlinesController {
         value: {
           name: 'EgyptAir',
           code: 'MS',
-          logoUrl: 'https://cdn.example.com/logos/egyptair.png',
+          logoUrl: '/uploads/airlines/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png',
         },
       },
       invalid: {
@@ -124,7 +124,9 @@ export class AirlinesController {
       },
       logo: {
         summary: 'Change the logo',
-        value: { logoUrl: 'https://cdn.example.com/logos/egyptair-2026.png' },
+        value: {
+          logoUrl: '/uploads/airlines/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png',
+        },
       },
       removeLogo: {
         summary: 'Remove the logo',

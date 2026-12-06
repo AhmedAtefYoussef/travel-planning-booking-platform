@@ -8,6 +8,7 @@ import {
   type ContentModeration,
   type ModeratableContent,
   type ModeratableContentAdapter,
+  type ModeratableContentView,
   type RemovedContent,
   type UploadsService,
 } from '../../common/contracts';
@@ -55,6 +56,31 @@ export class PostModerationAdapter
       authorId: post.authorId.toHexString(),
       isHidden: post.isHidden === true,
       isPublic: post.status === PostStatus.Published,
+    };
+  }
+
+  async view(id: string): Promise<ModeratableContentView | null> {
+    if (!Types.ObjectId.isValid(id)) return null;
+    const post = await this.posts
+      .findById(id, {
+        authorId: 1,
+        title: 1,
+        body: 1,
+        isHidden: 1,
+        createdAt: 1,
+        updatedAt: 1,
+      })
+      .lean()
+      .exec();
+    if (!post) return null;
+    return {
+      id: post._id.toHexString(),
+      authorId: post.authorId.toHexString(),
+      isHidden: post.isHidden === true,
+      createdAt: post.createdAt,
+      updatedAt: post.updatedAt,
+      title: post.title,
+      text: post.body,
     };
   }
 

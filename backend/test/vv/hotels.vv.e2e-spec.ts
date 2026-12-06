@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
@@ -146,7 +147,7 @@ describe('Hotel profile create and edit (vv): HTL-01', () => {
 
   it('the admin sets every workbook field; the country is derived from the city', async () => {
     const photos = [1, 2, 3, 4, 5].map(
-      (n) => `https://cdn.example.com/${n}.jpg`,
+      () => `/uploads/hotels/${randomUUID()}.jpg`,
     );
     const res = await http()
       .post('/api/hotels')
@@ -225,7 +226,7 @@ describe('Hotel profile create and edit (vv): HTL-01', () => {
 
   it('the moderator of P edits every field of P (photos up to 5, star class, amenities, city moves the country)', async () => {
     const photos = [1, 2, 3, 4, 5].map(
-      (n) => `https://cdn.example.com/p${n}.jpg`,
+      () => `/uploads/hotels/${randomUUID()}.jpg`,
     );
     const res = await http()
       .patch(`/api/hotels/${hotelP}`)
@@ -264,7 +265,12 @@ describe('Hotel profile create and edit (vv): HTL-01', () => {
     const six = await http()
       .patch(`/api/hotels/${hotelP}`)
       .set('Cookie', modP)
-      .send({ photos: Array(6).fill('https://cdn.example.com/x.jpg') })
+      .send({
+        photos: Array.from(
+          { length: 6 },
+          () => `/uploads/hotels/${randomUUID()}.jpg`,
+        ),
+      })
       .expect(400);
     expect(fields(six)).toContain('photos');
     expect((await hotels.findById(hotelP).lean())?.starClass).toBe(3);

@@ -1,10 +1,12 @@
 import { Global, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import {
+  BOOKING_PROVIDERS,
   FLIGHT_BOOKING_CANCELLATIONS,
   FLIGHT_BOOKINGS_LOOKUP,
   FLIGHT_PAYABLE_BOOKING,
   HOTEL_PAYABLE_BOOKING,
+  PROVIDER_HOLDS,
   UPCOMING_BOOKINGS,
 } from '../../common/contracts';
 import { FlightsModule } from '../flights';
@@ -37,6 +39,7 @@ import {
   HotelReservationsController,
 } from './provider-bookings.controller';
 import { ProviderBookingsService } from './provider-bookings.service';
+import { ProviderHoldsService } from './provider-holds.service';
 import {
   HotelReservation,
   HotelReservationSchema,
@@ -86,6 +89,9 @@ import {
     MyBookingsService,
     { provide: UPCOMING_BOOKINGS, useExisting: BookingQueriesService },
     { provide: FLIGHT_BOOKINGS_LOOKUP, useExisting: BookingQueriesService },
+    { provide: BOOKING_PROVIDERS, useExisting: BookingQueriesService },
+    ProviderHoldsService,
+    { provide: PROVIDER_HOLDS, useExisting: ProviderHoldsService },
     FlightCancellationsService,
     {
       provide: FLIGHT_BOOKING_CANCELLATIONS,
@@ -93,6 +99,8 @@ import {
     },
   ],
   exports: [
+    BOOKING_PROVIDERS,
+    PROVIDER_HOLDS,
     UPCOMING_BOOKINGS,
     FLIGHT_BOOKINGS_LOOKUP,
     FLIGHT_BOOKING_CANCELLATIONS,
