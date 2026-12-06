@@ -7,7 +7,7 @@ import {
   ResultsToolbar,
   SearchForm,
   SearchPanel,
-  searchSummary,
+  SearchSummary,
   toQueryString,
   type FlightSearch,
 } from '@/features/flights';
@@ -77,7 +77,11 @@ async function SearchSection({
         // A new search starts folded again on phones.
         key={`panel:${toQueryString(parsed.values)}`}
         // Only a valid search has a summary (an invalid date in the URL must not reach the formatter).
-        summary={parsed.status === 'ok' ? searchSummary(parsed.values) : ''}
+        summary={
+          parsed.status === 'ok' ? (
+            <SearchSummary values={parsed.values} />
+          ) : null
+        }
         collapsible={parsed.status === 'ok'}
       >
         <SearchForm

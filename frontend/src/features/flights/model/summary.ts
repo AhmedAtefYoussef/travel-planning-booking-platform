@@ -20,14 +20,32 @@ export function passengersText(
     .join(', ');
 }
 
-export function searchSummary(values: SearchFormValues): string {
+export type SummaryParts = {
+  from: string;
+  to: string;
+  round: boolean;
+  /** The other details, in reading order: dates, passengers, cabin. */
+  details: string[];
+};
+
+export function summaryParts(values: SearchFormValues): SummaryParts {
   const round = values.trip === 'round';
-  return [
-    `${values.from} ${round ? '⇄' : '→'} ${values.to}`,
-    round
-      ? `${formatCalendarDate(values.depart)} to ${formatCalendarDate(values.return)}`
-      : formatCalendarDate(values.depart),
-    passengersText(values),
-    values.cabin ? CABIN_LABELS[values.cabin] : 'Any cabin',
-  ].join(' · ');
+  return {
+    from: values.from,
+    to: values.to,
+    round,
+    details: [
+      round
+        ? `${formatCalendarDate(values.depart)} to ${formatCalendarDate(values.return)}`
+        : formatCalendarDate(values.depart),
+      passengersText(values),
+      values.cabin ? CABIN_LABELS[values.cabin] : 'Any cabin',
+    ],
+  };
+}
+
+/** The same summary as plain text (what sighted users see). */
+export function searchSummary(values: SearchFormValues): string {
+  const { from, to, round, details } = summaryParts(values);
+  return [`${from} ${round ? '⇄' : '→'} ${to}`, ...details].join(' · ');
 }
