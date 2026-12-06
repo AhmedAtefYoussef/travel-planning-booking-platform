@@ -6,11 +6,16 @@ name: Mergeability
 # - the label and comment go away once the PR merges cleanly again.
 # It runs when develop/main move (every open PR may now conflict) and when a PR is opened or updated.
 # It never checks out or runs PR code: it only reads the GitHub API and computes conflicts with
-# `git merge-tree` on fetched refs, so pull_request_target is safe here.
+# `git merge-tree` on fetched refs.
+# Trigger: `pull_request`, not `pull_request_target`. Since 2026-12-03 GitHub blocks
+# `pull_request_target` on public repositories by default (every run was a startup failure).
+# Teammates push branches to this repository, so their PRs get the write token this job needs;
+# a fork's PR gets a read-only token, so it is skipped here and covered by the sweep that runs
+# on every push to develop/main.
 on:
   push:
     branches: [develop, main]
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
@@ -25,6 +30,9 @@ jobs:
   mergeability:
     name: mergeability
     runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
       pull-requests: write
@@ -33,6 +41,9 @@ jobs:
       - name: Check out the base repository only (never PR code)
         uses: actions/checkout@v7
         with:
+          # On pull_request the default ref is the PR's merge commit, which does not exist when the PR
+          # conflicts (the case this job reports); check out the base branch instead.
+          ref: ${{ github.event.pull_request.base.ref || github.ref }}
           fetch-depth: 0
           persist-credentials: false
 
