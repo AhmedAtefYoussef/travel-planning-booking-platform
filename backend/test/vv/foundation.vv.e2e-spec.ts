@@ -606,6 +606,12 @@ describe('Fixed page size of 10 on every list (vv): GEN-05', () => {
       url: '/api/posts/mine?',
       headers: { 'x-dev-user': 'USER:6af0f1c2c77901aa9f228701' },
     },
+    {
+      // GEN-10: the signed-in reader's view of a post's comments (own hidden ones included).
+      url: `/api/posts/mine/${VV_COMMENTED_POST}/comments?`,
+      docPath: '/api/posts/mine/{id}/comments',
+      headers: { 'x-dev-user': 'USER:6af0f1c2c77901aa9f228701' },
+    },
     // BLG-08: the posts behind a tag link.
     { url: '/api/tags/egypt/posts?', docPath: '/api/tags/{tag}/posts' },
     {
@@ -634,6 +640,18 @@ describe('Fixed page size of 10 on every list (vv): GEN-05', () => {
       docPath: '/api/itineraries/{id}/flights',
       headers: { 'x-dev-user': `USER:${ITN_USER}` },
       envelope: (body) => body.outbound as Record<string, unknown>,
+    },
+    {
+      // ITN-14: the itinerary's budget entries.
+      url: `/api/itineraries/${ITN_ID}/budgets?`,
+      docPath: '/api/itineraries/{id}/budgets',
+      headers: { 'x-dev-user': `USER:${ITN_USER}` },
+    },
+    {
+      // ITN-16: the itinerary's intercity transport costs.
+      url: `/api/itineraries/${ITN_ID}/transport-costs?`,
+      docPath: '/api/itineraries/{id}/transport-costs',
+      headers: { 'x-dev-user': `USER:${ITN_USER}` },
     },
   ];
   /**

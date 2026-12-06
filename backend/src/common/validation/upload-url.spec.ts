@@ -36,11 +36,14 @@ describe('local upload URLs (GEN-08)', () => {
     }
   });
 
-  it('IsImageUrl accepts http(s) links and local URLs of its own folder only', () => {
-    expect(ok('https://cdn.example.com/logo.png')).toBe(true);
-    expect(ok('http://localhost:3000/logo.png')).toBe(true);
+  it('IsImageUrl accepts local upload URLs of its own folder only', () => {
     expect(ok(`/uploads/airlines/${ID}.jpg`)).toBe(true);
+    expect(ok(`/uploads/airlines/${ID}.png`)).toBe(true);
     for (const bad of [
+      'https://cdn.example.com/logo.png',
+      'http://localhost:3000/logo.png',
+      `https://cdn.example.com/uploads/airlines/${ID}.png`,
+      `/uploads/airlines/${ID}.gif`,
       `/uploads/hotels/${ID}.jpg`,
       '/uploads/a.png',
       'javascript:alert(1)',

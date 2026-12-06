@@ -20,7 +20,7 @@ describe('CreateHotelDto (HTL-01)', () => {
     expect(
       createFields({
         description: 'Riverside hotel',
-        photos: ['https://cdn.example.com/a.jpg'],
+        photos: ['/uploads/hotels/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.jpg'],
         starClass: 5,
         amenities: ['WiFi', 'Pool'],
       }),
@@ -42,12 +42,20 @@ describe('CreateHotelDto (HTL-01)', () => {
     }
   });
 
-  it('allows at most 5 photos, each an http(s) URL', () => {
-    const url = 'https://cdn.example.com/p.jpg';
+  it('allows at most 5 photos, each a /uploads/hotels/ URL from the GEN-08 upload', () => {
+    const url = '/uploads/hotels/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.jpg';
     expect(createFields({ photos: Array(5).fill(url) })).toEqual([]);
     expect(createFields({ photos: Array(6).fill(url) })).toEqual(['photos']);
     expect(createFields({ photos: ['not-a-url'] })).toEqual(['photos']);
     expect(createFields({ photos: ['ftp://host/p.jpg'] })).toEqual(['photos']);
+    for (const photos of [
+      ['https://cdn.example.com/p.jpg'],
+      [`/uploads/airlines/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png`],
+      [`/uploads/hotels/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.gif`],
+    ]) {
+      expect(createFields({ photos })).toEqual(['photos']);
+      expect(updateFields({ photos })).toEqual(['photos']);
+    }
   });
 
   it('trims amenities and drops blanks and repeats ignoring case', () => {

@@ -136,4 +136,32 @@ describe('ReviewModerationAdapter: GEN-09, GEN-10 hotel reviews as moderatable c
     await expect(adapter.remove(ID.toHexString(), SESSION)).resolves.toBeNull();
     expect(service.recalculateRating).not.toHaveBeenCalled();
   });
+
+  it('GEN-10 view returns a hidden review with its text and no title', async () => {
+    const at = new Date('2026-11-18T10:00:00Z');
+    const { adapter } = setup({
+      _id: ID,
+      userId: AUTHOR,
+      text: 'Noisy',
+      isHidden: true,
+      createdAt: at,
+      updatedAt: at,
+    });
+    await expect(adapter.view(ID.toHexString())).resolves.toEqual({
+      id: ID.toHexString(),
+      authorId: AUTHOR.toHexString(),
+      isHidden: true,
+      createdAt: at,
+      updatedAt: at,
+      text: 'Noisy',
+    });
+  });
+
+  it('GEN-10 view is null for an unknown id, and a malformed id is not even queried', async () => {
+    const { adapter, reviews } = setup(null);
+    await expect(adapter.view(ID.toHexString())).resolves.toBeNull();
+    reviews.findById.mockClear();
+    await expect(adapter.view('nope')).resolves.toBeNull();
+    expect(reviews.findById).not.toHaveBeenCalled();
+  });
 });

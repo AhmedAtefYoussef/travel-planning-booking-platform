@@ -9,6 +9,7 @@ import {
   type ItineraryBudgets,
   type ModeratableContent,
   type ModeratableContentAdapter,
+  type ModeratableContentView,
   type RemovedContent,
 } from '../../common/contracts';
 import { ItinerariesService } from './itineraries.service';
@@ -58,6 +59,30 @@ export class ItineraryModerationAdapter
       authorId: itinerary.ownerId.toHexString(),
       isHidden: itinerary.isHidden === true,
       isPublic: itinerary.visibility === ItineraryVisibility.Public,
+    };
+  }
+
+  async view(id: string): Promise<ModeratableContentView | null> {
+    if (!Types.ObjectId.isValid(id)) return null;
+    const itinerary = await this.itineraries
+      .findById(id, {
+        ownerId: 1,
+        title: 1,
+        isHidden: 1,
+        createdAt: 1,
+        updatedAt: 1,
+      })
+      .lean()
+      .exec();
+    if (!itinerary) return null;
+    return {
+      id: itinerary._id.toHexString(),
+      authorId: itinerary.ownerId.toHexString(),
+      isHidden: itinerary.isHidden === true,
+      createdAt: itinerary.createdAt,
+      updatedAt: itinerary.updatedAt,
+      title: itinerary.title,
+      text: itinerary.title,
     };
   }
 

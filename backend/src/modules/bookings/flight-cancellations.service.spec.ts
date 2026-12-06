@@ -37,15 +37,46 @@ function setup(holds: object[], confirmed: object[]) {
     cancelConfirmed: jest.fn(() => Promise.resolve({ refundId: 'r1' })),
   };
   const notifications = { notify: jest.fn(() => Promise.resolve()) };
+  const intents = {
+    cancelOpenIntentForBooking: jest.fn(() => Promise.resolve()),
+  };
   const service = new FlightCancellationsService(
     bookings as never,
     flightBookings as never,
     notifications as never,
+    intents,
   );
-  return { service, queries, flightBookings, notifications };
+  return { service, queries, flightBookings, notifications, intents };
 }
 
 describe('FlightCancellationsService (FLT-06 bookings sweep)', () => {
+  it('cancels the open PaymentIntent of each released hold (PAY-01), and of no hold that was already paid', async () => {
+    const released = row();
+    const paid = row();
+    const { service, flightBookings, intents } = setup([released, paid], []);
+    flightBookings.releaseHold
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+
+    await service.cancelAllForFlight(FLIGHT.toHexString(), NOW);
+
+    expect(intents.cancelOpenIntentForBooking).toHaveBeenCalledTimes(1);
+    expect(intents.cancelOpenIntentForBooking).toHaveBeenCalledWith(
+      'FLIGHT',
+      released._id.toHexString(),
+    );
+  });
+
+  it('still counts and notifies the release when cancelling the PaymentIntent fails (the expiry job is the net)', async () => {
+    const { service, intents, notifications } = setup([row()], []);
+    intents.cancelOpenIntentForBooking.mockRejectedValue(new Error('stripe'));
+    jest.spyOn(service['logger'], 'error').mockImplementation(() => undefined);
+    await expect(
+      service.cancelAllForFlight(FLIGHT.toHexString(), NOW),
+    ).resolves.toMatchObject({ holdsReleased: 1, failed: 0 });
+    expect(notifications.notify).toHaveBeenCalledTimes(1);
+  });
+
   it('releases the holds first, then cancels every Confirmed booking as the provider', async () => {
     const hold = row();
     const a = row();

@@ -77,7 +77,7 @@ export class HotelsController {
           address: '12 Corniche El Nil',
           cityId: 'cairo',
           description: 'Riverside hotel with a rooftop pool.',
-          photos: ['https://cdn.example.com/hotels/nile-view-1.jpg'],
+          photos: ['/uploads/hotels/f903c5a7-0d37-40d7-bfa2-ad5e5aeebce6.jpg'],
           starClass: 4,
           amenities: ['WiFi', 'Pool', 'Breakfast'],
         },

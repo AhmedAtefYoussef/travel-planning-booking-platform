@@ -3,6 +3,7 @@ import type {
   AccountAdmin,
   AuditService,
   NotificationsService,
+  ProviderHolds,
   ProviderState,
   ProviderStatus,
   UpcomingBookings,
@@ -43,6 +44,9 @@ function setup(airline = store(null), hotel = store(null)) {
     countUpcomingConfirmed: jest.fn(),
     liveBookingsOf: jest.fn().mockResolvedValue([]),
   };
+  const holds: jest.Mocked<ProviderHolds> = {
+    releaseHoldsOf: jest.fn().mockResolvedValue([]),
+  };
   const service = new ProviderActivationService(
     connection as never,
     airline,
@@ -51,8 +55,9 @@ function setup(airline = store(null), hotel = store(null)) {
     audit,
     notifications,
     bookings,
+    holds,
   );
-  return { service, accounts, audit, notifications, bookings };
+  return { service, accounts, audit, notifications, bookings, holds };
 }
 
 const failure = (p: Promise<unknown>) =>
@@ -95,6 +100,54 @@ describe('ProviderActivationService: ACC-15, GEN-07', () => {
       moderatorsNotified: 2,
       travellersNotified: 1,
     });
+  });
+
+  it('on deactivation releases the open holds after the commit and notifies their owners in-app (ACC-15)', async () => {
+    const hotel = store({ id: PROVIDER, name: 'Nile View', isActive: true });
+    const { service, holds, notifications } = setup(store(null), hotel);
+    holds.releaseHoldsOf.mockResolvedValue([
+      { bookingType: 'HOTEL' as never, bookingId: 'h1', userId: 'u9' },
+    ]);
+
+    await service.setActive(ADMIN, 'hotel', PROVIDER, false);
+
+    expect(holds.releaseHoldsOf).toHaveBeenCalledWith('HOTEL', PROVIDER);
+    expect(notifications.notifyMany).toHaveBeenCalledTimes(2);
+    const [inputs, session] = notifications.notifyMany.mock.calls[1];
+    expect(session).toBeUndefined(); // after the transaction, not inside it
+    expect(inputs).toEqual([
+      {
+        userId: 'u9',
+        type: 'PROVIDER_DEACTIVATED',
+        link: '/bookings/hotels/h1',
+        title: 'Your hotel hold was released',
+        body: expect.stringContaining('cannot be paid') as string,
+      },
+    ]);
+  });
+
+  it('keeps the deactivation when releasing the holds fails, and never releases on reactivation or a refused change', async () => {
+    const airline = store({ id: PROVIDER, name: 'EgyptAir', isActive: true });
+    const failing = setup(airline);
+    failing.holds.releaseHoldsOf.mockRejectedValue(new Error('db down'));
+    jest
+      .spyOn(failing.service['logger'], 'error')
+      .mockImplementation(() => undefined);
+    await expect(
+      failing.service.setActive(ADMIN, 'airline', PROVIDER, false),
+    ).resolves.toMatchObject({ isActive: false });
+
+    const react = setup(
+      store({ id: PROVIDER, name: 'EgyptAir', isActive: false }),
+    );
+    await react.service.setActive(ADMIN, 'airline', PROVIDER, true);
+    expect(react.holds.releaseHoldsOf).not.toHaveBeenCalled();
+
+    const raced = setup(
+      store({ id: PROVIDER, name: 'EgyptAir', isActive: true }, false),
+    );
+    await failure(raced.service.setActive(ADMIN, 'airline', PROVIDER, false));
+    expect(raced.holds.releaseHoldsOf).not.toHaveBeenCalled();
   });
 
   it('on reactivation notifies the moderators only', async () => {

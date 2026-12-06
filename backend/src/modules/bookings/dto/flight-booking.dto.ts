@@ -120,6 +120,20 @@ export class FlightSegmentDto {
   @ApiProperty({ example: 'HND' }) to!: string;
   @ApiProperty() departureUtc!: Date;
   @ApiProperty() arrivalUtc!: Date;
+  @ApiPropertyOptional({
+    example: '2027-12-01T11:00:00.000+01:00',
+    description:
+      'GEN-06: departure in the departure airport local time; absent when the airport time zone is unknown (UTC only)',
+  })
+  departureLocal?: string;
+  @ApiPropertyOptional({
+    example: '2027-12-02T06:00:00.000+09:00',
+    description:
+      'GEN-06: arrival in the arrival airport local time; absent when the airport time zone is unknown (UTC only)',
+  })
+  arrivalLocal?: string;
+  @ApiPropertyOptional({ example: 'Europe/Paris' }) departureTimeZone?: string;
+  @ApiPropertyOptional({ example: 'Asia/Tokyo' }) arrivalTimeZone?: string;
   @ApiProperty({ example: 2, description: 'Seats taken (adults + children)' })
   seats!: number;
   @ApiProperty({ example: 100000, description: 'Fare per seat, minor units' })

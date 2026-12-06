@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import type { Connection } from 'mongoose';
 import { ProviderType, type AuthUser } from '../../common/auth/auth.types';
@@ -11,9 +11,11 @@ import {
   HOTEL_STATUS,
   NOTIFICATIONS_SERVICE,
   NotificationType,
+  PROVIDER_HOLDS,
   type AccountAdmin,
   type AuditService,
   type NotificationsService,
+  type ProviderHolds,
   type ProviderStatus,
   UPCOMING_BOOKINGS,
   type UpcomingBookings,
@@ -69,7 +71,10 @@ export class ProviderActivationService {
     @Inject(NOTIFICATIONS_SERVICE)
     private readonly notifications: NotificationsService,
     @Inject(UPCOMING_BOOKINGS) private readonly bookings: UpcomingBookings,
+    @Inject(PROVIDER_HOLDS) private readonly holds: ProviderHolds,
   ) {}
+
+  private readonly logger = new Logger(ProviderActivationService.name);
 
   async setActive(
     actor: AuthUser,
@@ -81,7 +86,7 @@ export class ProviderActivationService {
   ): Promise<ProviderStatusDto> {
     const meta = KINDS[kind];
     const store = kind === 'airline' ? this.airlines : this.hotels;
-    return this.connection.transaction(async (session) => {
+    const result = await this.connection.transaction(async (session) => {
       const provider = await store.find(providerId, session);
       if (!provider) {
         throw new AppException(
@@ -152,7 +157,50 @@ export class ProviderActivationService {
         isActive: active,
       };
     });
+    if (!active) await this.releaseHolds(kind, providerId, result.name);
+    return result;
   }
+
+  /**
+   * After the deactivation commits: the provider's unpaid holds are ended (seats or nights back, open
+   * PaymentIntent cancelled) and their owners are told in-app. Best effort: the payment gate already
+   * refuses a deactivated provider, so a failure here is logged and never undoes the deactivation.
+   */
+  private async releaseHolds(
+    kind: ProviderKind,
+    providerId: string,
+    name: string,
+  ): Promise<void> {
+    const meta = KINDS[kind];
+    try {
+      const released = await this.holds.releaseHoldsOf(
+        meta.providerType,
+        providerId,
+      );
+      if (!released.length) return;
+      await this.notifications.notifyMany(
+        released.map((h) => ({
+          userId: h.userId,
+          link: `${meta.bookingLink}${h.bookingId}`,
+          ...holderNotice(meta.label, name),
+        })),
+      );
+    } catch (e) {
+      this.logger.error(
+        `ACC-15: releasing the holds of deactivated ${kind} ${providerId} failed`,
+        e instanceof Error ? e.stack : String(e),
+      );
+    }
+  }
+}
+
+/** ACC-15: a traveller with an unpaid hold learns it was released and cannot be paid. */
+function holderNotice(label: string, name: string) {
+  return {
+    type: NotificationType.ProviderDeactivated,
+    title: `Your ${label.toLowerCase()} hold was released`,
+    body: `${name} has been deactivated on the platform, so your unpaid hold has been released and cannot be paid. If a payment still goes through, it is refunded in full.`,
+  };
 }
 
 /** ACC-15: a traveller with a Confirmed booking learns the provider is gone but their booking is not. */

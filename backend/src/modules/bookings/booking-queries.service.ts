@@ -4,6 +4,9 @@ import { ClientSession, Model, Types } from 'mongoose';
 import { ProviderType } from '../../common/auth/auth.types';
 import {
   BookingStatus,
+  BookingType,
+  type BookingProviderRefs,
+  type BookingProviders,
   type ConfirmedFlightBooking,
   type FlightBookingsLookup,
   type UpcomingBookings,
@@ -23,10 +26,11 @@ function objectId(value: string, what: string): Types.ObjectId {
  * Read-only booking questions other modules ask through contract tokens:
  * - UPCOMING_BOOKINGS (ACC-12): one provider covering flights and hotels
  * - FLIGHT_BOOKINGS_LOOKUP (FLT-05): who to notify when a flight's schedule changes
+ * - BOOKING_PROVIDERS (ACC-15): the airlines or hotel a booking depends on
  */
 @Injectable()
 export class BookingQueriesService
-  implements UpcomingBookings, FlightBookingsLookup
+  implements UpcomingBookings, FlightBookingsLookup, BookingProviders
 {
   constructor(
     @InjectModel(FlightBooking.name)
@@ -54,6 +58,35 @@ export class BookingQueriesService
       this.hotels.countDocuments(filter).exec(),
     ]);
     return flights + hotels;
+  }
+
+  async providersOf(
+    bookingType: BookingType,
+    bookingId: string,
+  ): Promise<BookingProviderRefs | null> {
+    if (!Types.ObjectId.isValid(bookingId)) return null;
+    if (bookingType === BookingType.Flight) {
+      const booking = await this.flights
+        .findById(bookingId, { 'segments.airlineId': 1 })
+        .lean()
+        .exec();
+      if (!booking) return null;
+      return {
+        providerType: ProviderType.Airline,
+        providerIds: [
+          ...new Set(booking.segments.map((s) => s.airlineId.toHexString())),
+        ],
+      };
+    }
+    const reservation = await this.hotels
+      .findById(bookingId, { hotelId: 1 })
+      .lean()
+      .exec();
+    if (!reservation) return null;
+    return {
+      providerType: ProviderType.Hotel,
+      providerIds: [reservation.hotelId.toHexString()],
+    };
   }
 
   async liveBookingsOf(

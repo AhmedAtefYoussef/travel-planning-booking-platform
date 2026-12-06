@@ -241,6 +241,25 @@ export class PostsController {
     return this.posts.getMine(user, id);
   }
 
+  @Get('mine/:id/comments')
+  @Roles(Role.User)
+  @ApiOperation({
+    summary: 'GEN-10 List a post’s comments including my own hidden ones',
+    description:
+      'The signed-in reader’s view of GET /api/posts/:id/comments: oldest first, 10 per page, plus the caller’s own comments that an admin hid, flagged `hidden: true`. Other people’s hidden comments never appear. The author of a draft or hidden post can list its comments here (as with GET /api/posts/mine/:id); for anyone else a draft or hidden post is 404.',
+  })
+  @ApiParam(POST_ID_PARAM)
+  @ApiQuery(PAGE_QUERY)
+  @ApiPaginatedResponse(CommentDto)
+  @ApiErrorResponses(400, 404)
+  listCommentsAsReader(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Query() query: PaginationQueryDto,
+  ): Promise<Page<CommentDto>> {
+    return this.comments.listForReader(user, id, query.page);
+  }
+
   @Post(':id/like')
   @Roles(Role.User)
   @HttpCode(200)

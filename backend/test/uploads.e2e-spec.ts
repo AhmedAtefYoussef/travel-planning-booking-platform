@@ -15,6 +15,7 @@ import type {
   StoredImage,
   UploadsService,
 } from '../src/common/contracts/services.contract';
+import { Airline } from '../src/modules/flights';
 import { Hotel } from '../src/modules/hotels';
 import {
   loadReferenceDataset,
@@ -57,6 +58,7 @@ describe('Image uploads (e2e): GEN-08', () => {
   let app: INestApplication<App>;
   const http = () => request(app.getHttpServer());
   const hotels = () => app.get<Model<Hotel>>(getModelToken(Hotel.name));
+  const airlines = () => app.get<Model<Airline>>(getModelToken(Airline.name));
   const admin = 'ADMIN';
   const hotelModeratorOf = (hotelId: string) =>
     `HOTEL_MODERATOR:${new Types.ObjectId().toHexString()}:${hotelId}`;
@@ -366,18 +368,19 @@ describe('Image uploads (e2e): GEN-08', () => {
     });
   });
 
-  describe('HTL-01 PATCH photos still accepts links, and now local upload URLs', () => {
-    it('accepts http(s) and /uploads/hotels/<uuid>.png; rejects other local paths', async () => {
+  describe('HTL-01 PATCH photos accepts only local upload URLs', () => {
+    it('accepts /uploads/hotels/<uuid>.png; rejects external links and other local paths', async () => {
       const hotelId = await newHotel();
       const mod = hotelModeratorOf(hotelId);
       const local = '/uploads/hotels/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png';
       const ok = await http()
         .patch(`/api/hotels/${hotelId}`)
         .set('x-dev-user', mod)
-        .send({ photos: ['https://cdn.example.com/a.jpg', local] })
+        .send({ photos: [local] })
         .expect(200);
-      expect(ok.body.photos).toEqual(['https://cdn.example.com/a.jpg', local]);
+      expect(ok.body.photos).toEqual([local]);
       for (const photo of [
+        'https://cdn.example.com/a.jpg',
         '/uploads/airlines/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png',
         '/uploads/hotels/../secret.png',
         '/uploads/hotels/a.png',
@@ -465,16 +468,30 @@ describe('Image uploads (e2e): GEN-08', () => {
       expect(filesIn('airlines')).toEqual(before);
     });
 
-    it('replacing an http(s) logo leaves the link alone; PATCH accepts the local URL', async () => {
+    it('replacing a legacy http(s) logo leaves the link alone; PATCH accepts only the local URL', async () => {
       const res = await http()
         .post('/api/airlines')
         .set('x-dev-user', admin)
         .send({
           name: 'Linked Air',
           code: 'LK9',
-          logoUrl: 'https://cdn.example.com/lk.png',
         })
         .expect(201);
+      // A document stored before GEN-08 was enforced: the API can no longer create one.
+      await airlines().updateOne(
+        { _id: res.body.id },
+        { $set: { logoUrl: 'https://cdn.example.com/lk.png' } },
+      );
+      await http()
+        .patch(`/api/airlines/${res.body.id}`)
+        .set('x-dev-user', airlineModeratorOf(res.body.id))
+        .send({ name: 'Linked Air 2' })
+        .expect(200);
+      await http()
+        .patch(`/api/airlines/${res.body.id}`)
+        .set('x-dev-user', airlineModeratorOf(res.body.id))
+        .send({ logoUrl: 'https://cdn.example.com/new.png' })
+        .expect(400);
       const mod = airlineModeratorOf(res.body.id);
       const up = await putLogo(res.body.id, mod, [png()]).expect(200);
       await http()

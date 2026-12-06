@@ -30,13 +30,13 @@ describe('Airlines (e2e): FLT-01', () => {
         .send({
           name: 'EgyptAir',
           code: 'ms',
-          logoUrl: 'https://cdn.example.com/ms.png',
+          logoUrl: '/uploads/airlines/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png',
         })
         .expect(201);
       expect(res.body).toMatchObject({
         name: 'EgyptAir',
         code: 'MS',
-        logoUrl: 'https://cdn.example.com/ms.png',
+        logoUrl: '/uploads/airlines/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png',
         isActive: true,
         policy: { cancellationTiers: [], extraBaggage: null },
       });
@@ -110,13 +110,13 @@ describe('Airlines (e2e): FLT-01', () => {
         .send({
           name: 'EgyptAir Express',
           code: 'mx',
-          logoUrl: 'https://cdn.example.com/mx.png',
+          logoUrl: '/uploads/airlines/4a1b2c3d-5e6f-4a7b-8c9d-0e1f2a3b4c5d.png',
         })
         .expect(200);
       expect(res.body).toMatchObject({
         name: 'EgyptAir Express',
         code: 'MX',
-        logoUrl: 'https://cdn.example.com/mx.png',
+        logoUrl: '/uploads/airlines/4a1b2c3d-5e6f-4a7b-8c9d-0e1f2a3b4c5d.png',
       });
       const after = await http().get(`/api/airlines/${airlineId}`).expect(200);
       expect(after.body.name).toBe('EgyptAir Express');
@@ -175,7 +175,9 @@ describe('Airlines (e2e): FLT-01', () => {
       await http()
         .patch(`/api/airlines/${airlineId}`)
         .set('x-dev-user', moderatorOf(airlineId))
-        .send({ logoUrl: 'https://cdn.example.com/logos/x.png' })
+        .send({
+          logoUrl: '/uploads/airlines/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.jpg',
+        })
         .expect(200);
       const cleared = await http()
         .patch(`/api/airlines/${airlineId}`)

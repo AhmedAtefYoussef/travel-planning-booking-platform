@@ -22,6 +22,9 @@
  *   ACCOUNT_ADMIN (users)           ->  admin (ACC-15, ACC-16 suspensions)
  *   AIRLINE_STATUS (flights)        ->  admin (ACC-15 deactivation), bookings (409 PROVIDER_INACTIVE)
  *   HOTEL_STATUS (hotels)           ->  admin (ACC-15 deactivation)
+ *   BOOKING_PROVIDERS (bookings)    ->  payments (ACC-15: providers a booking depends on)
+ *   PROVIDER_HOLDS (bookings)       ->  admin (ACC-15: release open holds on deactivation)
+ *   PAYMENT_INTENTS (payments)      ->  bookings (PAY-01: cancel a released hold's PaymentIntent)
  *   ITINERARY_BUDGETS (budgets)     ->  itineraries (ITN-07, ITN-09, ITN-21; optional until ITN-14)
  *   CONTENT_MODERATION (moderation) ->  posts, comments, reviews, itineraries register adapters (GEN-09, GEN-10)
  *   PUBLIC_ITINERARIES (itineraries) ->  blog (BLG-12 author page)
@@ -53,3 +56,6 @@ export const HOTEL_STATUS = Symbol('HOTEL_STATUS');
 export const ITINERARY_BUDGETS = Symbol('ITINERARY_BUDGETS');
 export const CONTENT_MODERATION = Symbol('CONTENT_MODERATION');
 export const PUBLIC_ITINERARIES = Symbol('PUBLIC_ITINERARIES');
+export const BOOKING_PROVIDERS = Symbol('BOOKING_PROVIDERS');
+export const PROVIDER_HOLDS = Symbol('PROVIDER_HOLDS');
+export const PAYMENT_INTENTS = Symbol('PAYMENT_INTENTS');
