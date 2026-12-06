@@ -19,8 +19,9 @@ const NOTHING_AFTER_COMMIT: RemovedContent = {
 
 /**
  * Blog comments as moderatable content (GEN-09 reports, GEN-10 hide/delete). A comment is public only
- * while its post is: a PUBLISHED post that no admin has hidden (BLG-02, GEN-10). Deleting a comment
- * lowers its post's comment count in the same transaction, exactly like BLG-07.
+ * while its post is: a PUBLISHED post that no admin has hidden (BLG-02, GEN-10). The post's comment
+ * count (and BLG-09 interaction score) counts visible comments only: hiding lowers it, unhiding
+ * restores it, and deleting lowers it unless the comment was already hidden, in the same transaction.
  */
 @Injectable()
 export class CommentModerationAdapter
@@ -70,14 +71,28 @@ export class CommentModerationAdapter
     session: ClientSession,
   ): Promise<boolean> {
     if (!Types.ObjectId.isValid(id)) return false;
-    const res = await this.comments
-      .updateOne(
+    const comment = await this.comments
+      .findOneAndUpdate(
         { _id: id, isHidden: hidden ? { $ne: true } : true },
         { $set: { isHidden: hidden } },
-        { session },
+        { session, projection: { postId: 1 } },
+      )
+      .lean()
+      .exec();
+    if (!comment) return false;
+    // A hidden comment is not listed, so it leaves the post's counts too (and comes back on unhide).
+    const step = hidden ? -1 : 1;
+    await this.posts
+      .updateOne(
+        {
+          _id: comment.postId,
+          ...(hidden ? { commentCount: { $gte: 1 } } : {}),
+        },
+        { $inc: { commentCount: step, interactionScore: step } },
+        { session, runValidators: true },
       )
       .exec();
-    return res.modifiedCount === 1;
+    return true;
   }
 
   /** Deletes the comment and lowers its post's comment count (BLG-05 counters). */
@@ -87,10 +102,15 @@ export class CommentModerationAdapter
   ): Promise<RemovedContent | null> {
     if (!Types.ObjectId.isValid(id)) return null;
     const comment = await this.comments
-      .findOneAndDelete({ _id: id }, { session, projection: { postId: 1 } })
+      .findOneAndDelete(
+        { _id: id },
+        { session, projection: { postId: 1, isHidden: 1 } },
+      )
       .lean()
       .exec();
     if (!comment) return null;
+    // A hidden comment already left the count when it was hidden.
+    if (comment.isHidden === true) return NOTHING_AFTER_COMMIT;
     await this.posts
       .updateOne(
         { _id: comment.postId, commentCount: { $gte: 1 } },
