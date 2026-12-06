@@ -215,7 +215,15 @@ export class FlightsService {
     const timesChanged =
       departureUtc.getTime() !== flight.departureUtc.getTime() ||
       arrivalUtc.getTime() !== flight.arrivalUtc.getTime();
-    if (!timesChanged && !airportsChanged) return this.view(flight);
+    if (!timesChanged && !airportsChanged) {
+      // Repeating an edit whose booking sync failed finishes that sync (no-op when already in sync).
+      await this.scheduleNotifier.syncBookings(
+        flight._id.toHexString(),
+        flight.departureUtc,
+        flight.arrivalUtc,
+      );
+      return this.view(flight);
+    }
 
     const updated = await this.flights
       .findOneAndUpdate(
@@ -259,6 +267,11 @@ export class FlightsService {
 
     const dtoOut = toFlightDto(updated, zonesOf(from, to));
     if (timesChanged) {
+      await this.scheduleNotifier.syncBookings(
+        dtoOut.id,
+        updated.departureUtc,
+        updated.arrivalUtc,
+      );
       await this.scheduleNotifier.timesChanged({
         flightId: dtoOut.id,
         flightNumber: dtoOut.flightNumber,

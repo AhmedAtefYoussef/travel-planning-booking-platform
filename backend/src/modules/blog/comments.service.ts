@@ -105,14 +105,22 @@ export class CommentsService {
     return this.toDto(updated);
   }
 
-  /** BLG-07: the author deletes their own comment; the post's comment count goes down with it. */
+  /**
+   * BLG-07: the author deletes their own comment; the post's comment count goes down with it, unless
+   * an admin had already hidden the comment, which took it out of the count then (GEN-10).
+   */
   async remove(user: AuthUser, commentId: string): Promise<void> {
     const comment = await this.loadOwn(user, commentId);
     await this.connection.transaction(async (session) => {
       const deleted = await this.comments
-        .deleteOne({ _id: comment._id }, { session })
+        .findOneAndDelete(
+          { _id: comment._id },
+          { session, projection: { isHidden: 1 } },
+        )
+        .lean()
         .exec();
-      if (deleted.deletedCount !== 1) throw commentNotFound();
+      if (!deleted) throw commentNotFound();
+      if (deleted.isHidden === true) return;
       await this.posts
         .updateOne(
           { _id: comment.postId, commentCount: { $gte: 1 } },

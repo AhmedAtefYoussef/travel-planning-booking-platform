@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
+import { ProviderType } from '../../common/auth/auth.types';
 import {
   BookingStatus,
   type ConfirmedFlightBooking,
@@ -55,6 +56,32 @@ export class BookingQueriesService
     return flights + hotels;
   }
 
+  async liveBookingsOf(
+    providerType: ProviderType,
+    providerId: string,
+    now: Date,
+    session?: ClientSession,
+  ): Promise<ConfirmedFlightBooking[]> {
+    const id = objectId(providerId, 'provider');
+    const live = { status: BookingStatus.Confirmed, endsAt: { $gt: now } };
+    const rows =
+      providerType === ProviderType.Airline
+        ? await this.flights
+            .find({ ...live, 'segments.airlineId': id }, { userId: 1 })
+            .session(session ?? null)
+            .lean()
+            .exec()
+        : await this.hotels
+            .find({ ...live, hotelId: id }, { userId: 1 })
+            .session(session ?? null)
+            .lean()
+            .exec();
+    return rows.map((b) => ({
+      bookingId: b._id.toHexString(),
+      userId: b.userId.toHexString(),
+    }));
+  }
+
   async confirmedBookings(flightId: string): Promise<ConfirmedFlightBooking[]> {
     const rows = await this.flights
       .find(
@@ -70,5 +97,64 @@ export class BookingQueriesService
       bookingId: b._id.toHexString(),
       userId: b.userId.toHexString(),
     }));
+  }
+
+  /**
+   * One pipeline update per booking, so each document changes atomically. Only bookings with a stale
+   * copy match, which makes a repeat a no-op. startsAt/endsAt are re-derived from the segments in
+   * order (outbound first), the same way the FLT-22 hold sets them.
+   */
+  async syncFlightTimes(
+    flightId: string,
+    departureUtc: Date,
+    arrivalUtc: Date,
+  ): Promise<number> {
+    const id = objectId(flightId, 'flight');
+    const res = await this.flights
+      .updateMany(
+        {
+          status: {
+            $in: [BookingStatus.PendingPayment, BookingStatus.Confirmed],
+          },
+          segments: {
+            $elemMatch: {
+              flightId: id,
+              $or: [
+                { departureUtc: { $ne: departureUtc } },
+                { arrivalUtc: { $ne: arrivalUtc } },
+              ],
+            },
+          },
+        },
+        [
+          {
+            $set: {
+              segments: {
+                $map: {
+                  input: '$segments',
+                  as: 's',
+                  in: {
+                    $cond: [
+                      { $eq: ['$$s.flightId', id] },
+                      {
+                        $mergeObjects: ['$$s', { departureUtc, arrivalUtc }],
+                      },
+                      '$$s',
+                    ],
+                  },
+                },
+              },
+            },
+          },
+          {
+            $set: {
+              startsAt: { $arrayElemAt: ['$segments.departureUtc', 0] },
+              endsAt: { $arrayElemAt: ['$segments.arrivalUtc', -1] },
+            },
+          },
+        ],
+      )
+      .exec();
+    return res.modifiedCount;
   }
 }

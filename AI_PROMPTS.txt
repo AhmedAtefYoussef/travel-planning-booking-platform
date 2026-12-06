@@ -2869,6 +2869,12 @@ Claude raised experimental.proxyClientMaxBodySize to 26mb in frontend/next.confi
 shown that Next.js buffers proxied /api request bodies only up to 10 MB, so a GEN-08 batch of five
 5 MB images was cut off and failed with a 500, while the same batch sent straight to the API
 succeeded. I reran the frontend checks and the build.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
 Related Requirement: ITN-03, GEN-04 (TRVL-155, TRVL-99)
 Prompt:
 Review the project description, the requirements workbook, the Jira board and the develop branch, plan
@@ -2881,6 +2887,9 @@ grouped by city with subtotals) and the /itineraries/mine and /itineraries/mine/
 empty, error and not-found states. I reviewed the code, ran lint, typecheck, unit tests and the
 build, and checked the pages and the endpoints against a local backend on a throwaway in-memory
 database (never the team Atlas cluster) at 375, 768 and 1280 px.
+================================================
+
+================================================
 Date: 2026-11-24
 Student: Joudy
 Tool: Claude Code (Claude Opus 5.5)
@@ -2893,6 +2902,9 @@ Claude wrote features/flights (pure URL parsing and validation, checkout and det
 adapters for search, details and the cached airport list, the form, toolbar, result cards and details
 view) and the /flights and /flights/[id] routes. Unit and component tests found a render loop in the
 first form draft, which was fixed. I reviewed the code and ran lint, typecheck, the tests and the build.
+================================================
+
+================================================
 Date: 2026-11-29
 Student: Karim Walid
 Tool: Claude (Claude Opus 5.5 coordinating Claude Sonnet sub-agents)
@@ -2903,6 +2915,11 @@ every destructive action uses one confirmation component and the branches merge 
 How the output was used:
 Opus merged the two extensions into one GEN-03 change (children, onOpenChange, confirmDisabled) with tests, and
 synced both feature branches to the same file.
+================================================
+
+================================================
+Date: 2026-11-29
+Student: Karim Walid
 Tool: Claude (Claude Opus 5.5 coordinating Claude Sonnet and Haiku sub-agents)
 Related Requirement: FE-05 part 1 (TRVL-149): ACC-17, GEN-07
 Prompt:
@@ -2911,6 +2928,12 @@ loading, empty and error states.
 How the output was used:
 A Sonnet sub-agent built features/admin (zod-parsed GET filter forms kept in the URL, fieldErrors next to inputs,
 tables on desktop and cards on mobile, compact audit metadata, tests) and the Dynamic SSR pages; Opus reviewed it.
+================================================
+
+================================================
+Date: 2026-11-29
+Student: Karim Walid
+Tool: Claude (Claude Opus 5.5 coordinating Claude Sonnet and Haiku sub-agents)
 Related Requirement: FE-10 part 1 (TRVL-154): FLT-25, HTL-20, PAY-03, GEN-06
 Prompt:
 Plan and implement my Milestone 2 Jira tasks following the frontend conventions; part 1 of FE-10: the my-bookings
@@ -2919,6 +2942,11 @@ How the output was used:
 Haiku sub-agents mapped the frontend conventions and the API contract; a Sonnet sub-agent built features/bookings
 (zod-parsed URL params, link tabs, cards with airport-local times, detail pages with the PAY-03 refund block, tests)
 and the Dynamic SSR pages; Opus reviewed the Next.js 16 patterns against the existing checkout pages.
+================================================
+
+================================================
+Date: 2026-11-29
+Student: Karim Walid
 Tool: Claude (Claude Opus 5.5 coordinating Claude Sonnet sub-agents)
 Related Requirement: HTL-23 (TRVL-154 needs it)
 Prompt:
@@ -2928,6 +2956,11 @@ How the output was used:
 A Sonnet sub-agent added ReviewsService.findForReservation and the owner-only route (same 404 for strangers and
 unknown ids, 404 when no review yet), with unit specs and a new e2e case; Opus reviewed the diff. I approved adding
 the endpoint instead of a frontend workaround.
+================================================
+
+================================================
+Date: 2026-11-29
+Student: Karim Walid
 Tool: Claude (Claude Opus 5.5 coordinating Claude Sonnet and Haiku sub-agents)
 Related Requirement: ACC-15, ACC-13 (TRVL-149 needs it)
 Prompt:
@@ -2938,6 +2971,9 @@ A Sonnet sub-agent wrote ProviderDirectoryService (one $unionWith aggregation ov
 exported by the flights and hotels index.ts, case-insensitive name sort, escaped q), the query DTO, the controller
 route, unit specs and an e2e suite; Opus reviewed the module boundaries and the diff. I approved adding the endpoint
 instead of a frontend workaround.
+================================================
+
+================================================
 Date: 2026-11-24
 Student: Joudy
 Tool: Claude Code (Claude Opus 5.5)
@@ -2951,6 +2987,12 @@ Claude found that report.schema.ts names the unique index one_report_per_user_an
 database already has the same index under MongoDB's default name, and that users.status was indexed
 twice. It removed the custom name and the duplicate declaration, and added a read-only npm run db:indexes
 check. I reviewed the change and ran the backend unit tests, lint and the architecture check.
+================================================
+
+================================================
+Date: 2026-11-24
+Student: Joudy
+Tool: Claude Code (Claude Opus 5.5)
 Related Requirement: FLT-03 (FE-07 moderator dashboard)
 Prompt:
 Add a small endpoint that lists an airline moderator's own flights for the FE-07 dashboard: own airline
@@ -2959,6 +3001,9 @@ How the output was used:
 Claude added GET /api/airlines/:id/flights (AirlineFlightsQueryDto, FlightsService.listForAirline) with
 an airlineId + departureUtc index, unit tests for paging, sort, filter, scope and 404, and an e2e spec for
 200/400/401/403/404. I reviewed the code and ran lint, typecheck, unit tests and the architecture check.
+================================================
+
+================================================
 Date: 2026-11-26
 Student: Sandra George
 Tool: Claude Code (Claude Opus 5.5)
@@ -3019,6 +3064,66 @@ its error boundary. I checked the page against the local demo API and ran lint, 
 ================================================
 
 ================================================
+Date: 2026-12-03
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5, Sonnet review and extraction subagents)
+Related Requirement: all mandatory requirements (TRVL-160)
+Prompt:
+Audit the project end to end: extract the requirements workbook, map the backend and frontend against it and
+the Jira stories, review every completed feature for gaps and defects, fix them with tests, and verify
+backend, frontend and CI.
+How the output was used:
+Subagents extracted the workbook and reviewed four requirement areas (ACC/GEN, FLT, HTL/PAY, ITN/BLG); Claude
+triaged their findings, confirmed each defect in the code, fixed four (separate PRs) and wrote
+docs/requirements/audit-2026-12.md with the remaining gaps and the frontend findings for the story owners.
+I reviewed the report and ran npm run verify (backend) and lint/typecheck/test/build (frontend).
+================================================
+
+================================================
+Date: 2026-12-03
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5, Sonnet review subagents)
+Related Requirement: FLT-05 (TRVL-32)
+Prompt:
+Audit every completed backend feature against the requirements workbook and fix the defects found, with tests (December 2026 compliance audit).
+How the output was used:
+A Sonnet review subagent traced that a flight time edit never reached the bookings' copied times. Claude added FLIGHT_BOOKINGS_LOOKUP.syncFlightTimes (idempotent pipeline update) and called it from the edit before notifying, test first. I reviewed the diff and ran npm run verify on all audit fixes together.
+================================================
+
+================================================
+Date: 2026-12-03
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5, Sonnet review subagents)
+Related Requirement: ACC-12 (TRVL-22)
+Prompt:
+Audit every completed backend feature against the requirements workbook and fix the defects found, with tests (December 2026 compliance audit).
+How the output was used:
+Two review subagents found the budget summary still served a deactivated owner's public itinerary. Claude wrote the failing e2e case, then applied the same deactivated-owner rule as the public itinerary pages. I reviewed the diff and ran npm run verify on all audit fixes together.
+================================================
+
+================================================
+Date: 2026-12-03
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5, Sonnet review subagents)
+Related Requirement: GEN-10 (TRVL-105)
+Prompt:
+Audit every completed backend feature against the requirements workbook and fix the defects found, with tests (December 2026 compliance audit).
+How the output was used:
+A review subagent found hidden comments still counted in commentCount and interactionScore. Claude wrote the failing e2e case and made hide/unhide/delete keep the counters to visible comments only. I reviewed the diff and ran npm run verify on all audit fixes together.
+================================================
+
+================================================
+Date: 2026-12-03
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5, Sonnet review subagents)
+Related Requirement: ACC-15 (TRVL-25)
+Prompt:
+Audit every completed backend feature against the requirements workbook and fix the defects found, with tests (December 2026 compliance audit).
+How the output was used:
+A review subagent found provider deactivation notified only moderators, not travellers with Confirmed bookings. Claude added UPCOMING_BOOKINGS.liveBookingsOf and a traveller notice in the same transaction, with unit and e2e tests. I reviewed the diff and ran npm run verify on all audit fixes together.
+================================================
+
+================================================
 Date: 2026-12-01
 Student: Sarah Eldahaby
 Tool: Claude Code (Claude Opus 5.5)
@@ -3033,6 +3138,24 @@ subagent wrote the model tests; Claude fixed their types and added form componen
 testing found two bugs that were fixed: checkbox ids clashed when a hidden page stayed mounted, and
 API errors on a single country were not shown. I reviewed the code and ran lint, typecheck, tests,
 the build and the flows against a local backend on a throwaway in-memory database.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-03, GEN-04, GEN-16, ACC-11 (TRVL-155)
+Prompt:
+Address Ahmed's review of the my-itineraries PR (#204) in the next PR: keep another user's
+itinerary private on every error status and test it, use a generic message when the API answered,
+give the error states a way to recover, wrap long words on small screens, and correct the GEN-04 note.
+How the output was used:
+Claude moved the status mapping into a pure model helper (400, 403 and 404 are all "not found";
+other failures show the API's message or a generic one through toApiError; "unreachable" only when
+the request threw) with unit and loader tests, added an optional action slot to the shared
+ErrorState for "Try again" links, added break-words to titles, notes and activities, and updated the
+traceability note. While writing the loader tests it found that beforeEach(() => mock.mockReset())
+returns the mock, which Vitest then runs as a cleanup hook; the hook now has a block body.
 ================================================
 
 ================================================
@@ -3051,19 +3174,4 @@ DayPlanner with @dnd-kit (pinned, installed with npm 11 so the lockfile only gai
 subagent wrote most model tests. Browser testing found and fixed a hydration mismatch in dnd-kit's
 ids, and confirmed the drag, keyboard, button, rollback-on-error and 60-day paths. I reviewed the
 code and ran lint, typecheck, tests, the build and the flows against a local throwaway database.
-Date: 2026-12-02
-Student: Sarah Eldahaby
-Tool: Claude Code (Claude Opus 5.5)
-Related Requirement: ITN-03, GEN-04, GEN-16, ACC-11 (TRVL-155)
-Prompt:
-Address Ahmed's review of the my-itineraries PR (#204) in the next PR: keep another user's
-itinerary private on every error status and test it, use a generic message when the API answered,
-give the error states a way to recover, wrap long words on small screens, and correct the GEN-04 note.
-How the output was used:
-Claude moved the status mapping into a pure model helper (400, 403 and 404 are all "not found";
-other failures show the API's message or a generic one through toApiError; "unreachable" only when
-the request threw) with unit and loader tests, added an optional action slot to the shared
-ErrorState for "Try again" links, added break-words to titles, notes and activities, and updated the
-traceability note. While writing the loader tests it found that beforeEach(() => mock.mockReset())
-returns the mock, which Vitest then runs as a cleanup hook; the hook now has a block body.
 ================================================

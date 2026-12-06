@@ -22,6 +22,7 @@ const upcoming = new Map<string, number>();
 const fakeBookings: UpcomingBookings = {
   countUpcomingConfirmed: (userId: string) =>
     Promise.resolve(upcoming.get(userId) ?? 0),
+  liveBookingsOf: () => Promise.resolve([]),
 };
 
 /** ACC-12: self-deactivation after confirmation, blocked by upcoming Confirmed bookings. */
