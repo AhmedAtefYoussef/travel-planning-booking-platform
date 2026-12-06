@@ -7,6 +7,7 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { AirlineLogo } from '@/features/flights';
+import { describeApiError } from '@/shared/api/describe-error';
 import { isApiError } from '@/shared/api/errors';
 import { Button } from '@/shared/ui/button';
 import { FormField } from '@/shared/ui/form-field';
@@ -104,11 +105,11 @@ export function LogoUpload({ airline }: Props) {
       toast.success('Logo updated');
       router.refresh();
     } catch (e) {
-      setError(
-        isApiError(e)
-          ? (e.fieldErrors.logo ?? e.message)
-          : 'The logo could not be uploaded.',
-      );
+      // The file's own problem (type, size) if the API names one; otherwise the shared wording with
+      // its recovery hint, e.g. "sign in again" after an expired session (GEN-16).
+      const fieldMessage = isApiError(e) ? e.fieldErrors.logo : undefined;
+      const { message, hint } = describeApiError(e);
+      setError(fieldMessage ?? (hint ? `${message} ${hint}` : message));
     } finally {
       setBusy(false);
     }

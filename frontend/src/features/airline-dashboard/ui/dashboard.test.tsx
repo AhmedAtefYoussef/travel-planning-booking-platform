@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/shared/api/errors';
 import { CancelFlightButton } from './cancel-flight';
 import { TiersForm } from './policy-forms';
 
@@ -51,6 +52,39 @@ describe('CancelFlightButton (FLT-06, GEN-03)', () => {
     );
     await waitFor(() => expect(cancelFlight).toHaveBeenCalledWith({ id: ID }));
     expect(refresh).toHaveBeenCalled();
+  });
+});
+
+describe('CancelFlightButton errors (GEN-16)', () => {
+  beforeEach(() => {
+    cancelFlight.mockReset();
+    refresh.mockReset();
+  });
+
+  it('keeps the dialog open with a friendly message when the session has ended', async () => {
+    cancelFlight.mockRejectedValue(
+      new ApiError({
+        status: 401,
+        code: 'UNAUTHENTICATED',
+        message: 'Unauthorized',
+      }),
+    );
+    render(
+      <CancelFlightButton flightId={ID} flightNumber="MS777" bookedSeats={0} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel flight' }));
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      Array.from(dialog.querySelectorAll('button')).find(
+        (b) => b.textContent === 'Cancel flight',
+      )!,
+    );
+    expect(
+      await screen.findByText('Please sign in again to continue.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(screen.queryByText('Unauthorized')).not.toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
 

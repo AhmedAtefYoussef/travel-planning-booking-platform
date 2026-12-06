@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { describeApiError } from '@/shared/api/describe-error';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { cancelFlight } from '../api/mutations';
@@ -33,7 +34,14 @@ export function CancelFlightButton({
       confirmLabel="Cancel flight"
       cancelLabel="Keep flight"
       onConfirm={async () => {
-        const result = await cancelFlight({ id: flightId });
+        let result;
+        try {
+          result = await cancelFlight({ id: flightId });
+        } catch (error) {
+          // The dialog shows this text and stays open: the shared wording plus how to recover (GEN-16).
+          const { message, hint } = describeApiError(error);
+          throw new Error(hint ? `${message} ${hint}` : message);
+        }
         const summary = `${result.bookingsCancelled} booking(s) cancelled, ${result.refundsRecorded} refund(s) recorded, ${result.holdsReleased} hold(s) released.`;
         if (result.failed > 0)
           toast.warning(
