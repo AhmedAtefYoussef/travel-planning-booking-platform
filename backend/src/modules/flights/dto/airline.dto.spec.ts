@@ -23,6 +23,17 @@ describe('UpdateAirlineDto (FLT-01)', () => {
   it('accepts null for logoUrl (removes the logo) but still validates a sent URL', () => {
     expect(fields({ logoUrl: null })).toEqual([]);
     expect(fields({ logoUrl: 'not a url' })).toEqual(['logoUrl']);
+    expect(
+      fields({
+        logoUrl: '/uploads/airlines/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png',
+      }),
+    ).toEqual([]);
+    for (const logoUrl of [
+      'https://cdn.example.com/ms.png',
+      '/uploads/hotels/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png',
+    ]) {
+      expect(fields({ logoUrl })).toEqual(['logoUrl']);
+    }
   });
 });
 
