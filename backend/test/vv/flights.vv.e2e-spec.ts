@@ -208,20 +208,20 @@ describe('Airline profiles with real sessions (vv): FLT-01', () => {
       .set('Cookie', a.cookie)
       .send({
         name: 'VV Air A Renamed',
-        logoUrl: 'https://cdn.example.com/a.png',
+        logoUrl: '/uploads/airlines/139d06eb-1d96-4786-b04d-bb8eeb5e0fc2.png',
       })
       .expect(200);
     expect(own.body).toMatchObject({
       name: 'VV Air A Renamed',
       code: 'V1A',
-      logoUrl: 'https://cdn.example.com/a.png',
+      logoUrl: '/uploads/airlines/139d06eb-1d96-4786-b04d-bb8eeb5e0fc2.png',
     });
 
     const before = await airlines.findById(b.id).lean();
     for (const body of [
       { name: 'Hijacked' },
       { code: 'V1H' },
-      { logoUrl: 'https://evil.example.com/x.png' },
+      { logoUrl: '/uploads/airlines/f8abd208-f3e2-4453-9ce6-dd68ae49a52b.png' },
     ]) {
       await http()
         .patch(`/api/airlines/${b.id}`)
@@ -296,12 +296,14 @@ describe('Airline profiles with real sessions (vv): FLT-01', () => {
     expect(stored?.policy?.extraBaggage).toBeUndefined();
   });
 
-  it('logoUrl accepts only http(s) links until GEN-08 uploads exist', async () => {
+  it('logoUrl accepts only a logo stored by the GEN-08 upload', async () => {
     for (const logoUrl of [
       'javascript:alert(1)',
       'ftp://cdn.example.com/a.png',
       'data:image/png;base64,iVBORw0KGgo=',
       '/uploads/a.png',
+      // GEN-08: external links skip the upload checks, so new writes take only stored files.
+      'https://cdn.example.com/a.png',
     ]) {
       const res = await http()
         .patch(`/api/airlines/${a.id}`)
@@ -311,7 +313,7 @@ describe('Airline profiles with real sessions (vv): FLT-01', () => {
       expect(fieldsOf(res)).toEqual(['logoUrl']);
     }
     expect((await airlines.findById(a.id).lean())?.logoUrl).toBe(
-      'https://cdn.example.com/a.png',
+      '/uploads/airlines/139d06eb-1d96-4786-b04d-bb8eeb5e0fc2.png',
     );
   });
 });
