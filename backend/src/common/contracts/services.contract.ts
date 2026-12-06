@@ -247,6 +247,17 @@ export interface ConfirmedFlightBooking {
 export interface FlightBookingsLookup {
   /** Bookings on this flight whose status is Confirmed (GEN-11). */
   confirmedBookings(flightId: string): Promise<ConfirmedFlightBooking[]>;
+  /**
+   * FLT-05: copy a flight's new times into the Pending Payment and Confirmed bookings that hold it
+   * (the segment times, and the booking's startsAt/endsAt). Completion (GEN-11), the cancellation
+   * window and refund tier (FLT-26), My bookings grouping (FLT-25) and the e-ticket (FLT-23) all read
+   * those copies. Idempotent: returns how many bookings changed, 0 when all were already in sync.
+   */
+  syncFlightTimes(
+    flightId: string,
+    departureUtc: Date,
+    arrivalUtc: Date,
+  ): Promise<number>;
 }
 
 /* ----------------------------------------------------------------------------------------------
@@ -536,6 +547,17 @@ export interface UpcomingBookings {
    * be confirmed by the webhook. Throws on a malformed id (fail closed).
    */
   countUpcomingConfirmed(userId: string, now: Date): Promise<number>;
+  /**
+   * ACC-15: the Confirmed, not yet finished bookings (endsAt after `now`) on one airline (any segment)
+   * or hotel, so a provider deactivation can tell those travellers their booking stays valid.
+   * Throws on a malformed id (fail closed).
+   */
+  liveBookingsOf(
+    providerType: ProviderType,
+    providerId: string,
+    now: Date,
+    session?: ClientSession,
+  ): Promise<ConfirmedFlightBooking[]>;
 }
 
 /* ----------------------------------------------------------------------------------------------

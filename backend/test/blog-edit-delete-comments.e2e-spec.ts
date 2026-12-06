@@ -111,4 +111,52 @@ describe('Blog comment edit and delete (e2e): BLG-07', () => {
       .set('Cookie', ctx.reader.cookie)
       .expect(404);
   });
+
+  it('GEN-10 a hidden comment leaves the post counts once, even when it is deleted later', async () => {
+    const admin = await loginAs(ctx.app, Role.Admin);
+    const post = await publish(ctx.author, 'Counted comments');
+    const [kept, hiddenByAdmin, hiddenThenOwnDelete] = [
+      await comment(post.id, ctx.reader, 'Kept'),
+      await comment(post.id, ctx.reader, 'Spam one'),
+      await comment(post.id, ctx.reader, 'Spam two'),
+    ];
+    const counts = async () =>
+      ctx.connection
+        .collection('posts')
+        .findOne(
+          { _id: new Types.ObjectId(post.id) },
+          { projection: { commentCount: 1, interactionScore: 1 } },
+        );
+    expect(await counts()).toMatchObject({
+      commentCount: 3,
+      interactionScore: 3,
+    });
+
+    for (const c of [hiddenByAdmin, hiddenThenOwnDelete]) {
+      await http()
+        .patch(`/api/admin/content/comment/${c.id}/hide`)
+        .set('Cookie', admin.cookie)
+        .expect(200);
+    }
+    expect(await counts()).toMatchObject({
+      commentCount: 1,
+      interactionScore: 1,
+    });
+    const listed = await http().get(`/api/posts/${post.id}`).expect(200);
+    expect(listed.body.commentCount).toBe(1);
+
+    await http()
+      .delete(`/api/admin/content/comment/${hiddenByAdmin.id}`)
+      .set('Cookie', admin.cookie)
+      .expect(200);
+    await http()
+      .delete(`/api/comments/${hiddenThenOwnDelete.id}`)
+      .set('Cookie', ctx.reader.cookie)
+      .expect(204);
+    expect(await counts()).toMatchObject({
+      commentCount: 1,
+      interactionScore: 1,
+    });
+    expect(kept.id).toBeDefined();
+  });
 });

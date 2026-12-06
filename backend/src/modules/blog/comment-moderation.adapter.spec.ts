@@ -23,7 +23,7 @@ function setup(
 ) {
   const comments = {
     findById: jest.fn(() => chain(comment)),
-    updateOne: jest.fn(() => chain({ modifiedCount: 1 })),
+    findOneAndUpdate: jest.fn(() => chain({ _id: ID, postId: POST })),
     findOneAndDelete: jest.fn(() => chain({ _id: ID, postId: POST })),
   };
   const posts = {
@@ -84,28 +84,57 @@ describe('CommentModerationAdapter: GEN-09, GEN-10 comments as moderatable conte
     await expect(adapter.find('nope')).resolves.toBeNull();
     await expect(adapter.setHidden('nope', true, SESSION)).resolves.toBe(false);
     await expect(adapter.remove('nope', SESSION)).resolves.toBeNull();
-    expect(comments.updateOne).not.toHaveBeenCalled();
+    expect(comments.findOneAndUpdate).not.toHaveBeenCalled();
     expect(comments.findOneAndDelete).not.toHaveBeenCalled();
   });
 
-  it('hides only a visible comment, in the caller session', async () => {
-    const { adapter, comments } = setup();
+  it("hides only a visible comment and takes it out of its post's counts, in the caller session", async () => {
+    const { adapter, comments, posts } = setup();
     await expect(
       adapter.setHidden(ID.toHexString(), true, SESSION),
     ).resolves.toBe(true);
-    expect(comments.updateOne).toHaveBeenCalledWith(
+    expect(comments.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: ID.toHexString(), isHidden: { $ne: true } },
       { $set: { isHidden: true } },
-      { session: SESSION },
+      { session: SESSION, projection: { postId: 1 } },
+    );
+    expect(posts.updateOne).toHaveBeenCalledWith(
+      { _id: POST, commentCount: { $gte: 1 } },
+      { $inc: { commentCount: -1, interactionScore: -1 } },
+      { session: SESSION, runValidators: true },
     );
   });
 
-  it('answers false when the comment already had that state', async () => {
-    const { adapter, comments } = setup();
-    comments.updateOne.mockReturnValueOnce(chain({ modifiedCount: 0 }));
+  it("unhiding puts the comment back into its post's counts", async () => {
+    const { adapter, posts } = setup();
+    await expect(
+      adapter.setHidden(ID.toHexString(), false, SESSION),
+    ).resolves.toBe(true);
+    expect(posts.updateOne).toHaveBeenCalledWith(
+      { _id: POST },
+      { $inc: { commentCount: 1, interactionScore: 1 } },
+      { session: SESSION, runValidators: true },
+    );
+  });
+
+  it('answers false, counts untouched, when the comment already had that state', async () => {
+    const { adapter, comments, posts } = setup();
+    comments.findOneAndUpdate.mockReturnValueOnce(chain(null));
     await expect(
       adapter.setHidden(ID.toHexString(), false, SESSION),
     ).resolves.toBe(false);
+    expect(posts.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('removing an already hidden comment leaves the counts alone', async () => {
+    const { adapter, comments, posts } = setup();
+    comments.findOneAndDelete.mockReturnValueOnce(
+      chain({ _id: ID, postId: POST, isHidden: true }),
+    );
+    await expect(
+      adapter.remove(ID.toHexString(), SESSION),
+    ).resolves.not.toBeNull();
+    expect(posts.updateOne).not.toHaveBeenCalled();
   });
 
   it("removes the comment and lowers its post's counters in the same session", async () => {
