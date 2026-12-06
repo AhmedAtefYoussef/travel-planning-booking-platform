@@ -3124,6 +3124,17 @@ A review subagent found provider deactivation notified only moderators, not trav
 ================================================
 
 ================================================
+Date: 2026-12-07
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: TRVL-129 (CI: mergeability and Jira sync)
+Prompt:
+Fix the Mergeability workflow startup failure.
+How the output was used:
+Claude read the run annotation: since 2026-12-03 GitHub blocks pull_request_target on public repositories by default, so every Mergeability and Jira sync run on a PR failed at startup. It moved both workflows to pull_request (teammates' same-repository branches get the write token and secrets; forks are skipped, and the develop/main push sweep still covers them) and checked out the base branch so conflicting PRs, which have no merge ref, still run. I reviewed the YAML and watched the PR's own runs.
+================================================
+
+================================================
 Date: 2026-12-06
 Student: Ahmed Youssef
 Tool: Claude Code (Claude Opus 5.5 audit subagents, Sonnet 5.5 fix subagents)
@@ -3132,9 +3143,6 @@ Prompt:
 Verify every backend endpoint against the reviewed requirements workbook with parallel audit subagents and fix the gaps found, with tests (December 2026 second compliance audit).
 How the output was used:
 An Opus audit subagent found budget entries and transport costs could be created but never listed back, and city-group subtotals were never converted. A Sonnet subagent added GET /api/itineraries/:id/budgets and /transport-costs (paginated, same read rule as the budget summary) and byCityGroup totals built from the converted per-day totals, with unit and e2e tests. I reviewed the diff and ran npm run verify on all fixes together.
-=========================================
-================================================
-
 ================================================
 
 ================================================
@@ -3179,13 +3187,4 @@ Prompt:
 Verify every backend endpoint against the reviewed requirements workbook with parallel audit subagents and fix the gaps found, with tests (December 2026 second compliance audit).
 How the output was used:
 An Opus audit subagent found hotel photos and airline logos accepted external URLs that skip the JPG/PNG, 5 MB and stored-on-server checks. A Sonnet subagent restricted new writes to /uploads/<folder>/ URLs; stored legacy links stay readable. I reviewed the diff and ran npm run verify.
-=======
-Date: 2026-12-07
-Student: Ahmed Youssef
-Tool: Claude Code (Claude Opus 5.5)
-Related Requirement: TRVL-129 (CI: mergeability and Jira sync)
-Prompt:
-Fix the Mergeability workflow startup failure.
-How the output was used:
-Claude read the run annotation: since 2026-12-03 GitHub blocks pull_request_target on public repositories by default, so every Mergeability and Jira sync run on a PR failed at startup. It moved both workflows to pull_request (teammates' same-repository branches get the write token and secrets; forks are skipped, and the develop/main push sweep still covers them) and checked out the base branch so conflicting PRs, which have no merge ref, still run. I reviewed the YAML and watched the PR's own runs.
 ================================================
