@@ -6,6 +6,7 @@ export {
   type SearchFormValues,
 } from './model/search-params';
 export {
+  backToSearchHref,
   checkoutHref,
   detailsHref,
   parseDetailsQuery,

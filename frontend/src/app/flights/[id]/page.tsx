@@ -3,9 +3,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { parseDetailsQuery } from '@/features/flights';
+import { backToSearchHref, parseDetailsQuery } from '@/features/flights';
 import { FlightDetailsView, getFlight } from '@/features/flights/server';
-import { ROUTES } from '@/shared/config/routes';
 import { publicEnv } from '@/shared/config/env';
 import { Button } from '@/shared/ui/button';
 import { PageHeader } from '@/shared/ui/page-header';
@@ -34,11 +33,6 @@ export default function FlightDetailsPage({
 }: PageProps<'/flights/[id]'>) {
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8">
-      <Button asChild variant="ghost" className="w-fit">
-        <Link href={ROUTES.flights as Route}>
-          <ArrowLeft aria-hidden="true" /> Back to search
-        </Link>
-      </Button>
       <Suspense fallback={<DetailsSkeleton />}>
         <Details
           id={params.then((p) => p.id)}
@@ -56,13 +50,17 @@ async function Details({
   id: Promise<string>;
   query: Promise<SearchParams>;
 }) {
-  const [flight, context] = await Promise.all([
-    id.then(getFlight),
-    query.then(parseDetailsQuery),
-  ]);
+  const [flight, params] = await Promise.all([id.then(getFlight), query]);
   if (!flight) notFound();
+  // After getFlight, which marked this render request-time: the back link reads today's date.
+  const backHref = backToSearchHref(params.back);
   return (
     <>
+      <Button asChild variant="ghost" className="w-fit">
+        <Link href={backHref as Route}>
+          <ArrowLeft aria-hidden="true" /> Back to search
+        </Link>
+      </Button>
       <PageHeader
         title={`${flight.departure.airport} to ${flight.arrival.airport}`}
         description={`${flight.airline.name} flight ${flight.flightNumber}`}
@@ -70,7 +68,7 @@ async function Details({
       <FlightDetailsView
         flight={flight}
         currency={publicEnv.NEXT_PUBLIC_PLATFORM_CURRENCY}
-        context={context}
+        context={parseDetailsQuery(params)}
       />
     </>
   );
@@ -79,6 +77,7 @@ async function Details({
 function DetailsSkeleton() {
   return (
     <div role="status" aria-label="Loading flight" className="grid gap-6">
+      <Skeleton className="h-9 w-36" />
       <Skeleton className="h-9 w-64" />
       <Skeleton className="h-40 w-full rounded-xl" />
       <Skeleton className="h-56 w-full rounded-xl" />
