@@ -241,6 +241,18 @@ describe('Flight time change notifies Confirmed passengers (e2e): FLT-05 + GEN-0
     ]);
     expect(await scheduleNotices(pending)).toEqual([]);
     expect(await scheduleNotices(cancelled)).toEqual([]);
+
+    // The booking's own copy moves too, so completion, cancellation and refund tiers use the new
+    // departure (CDG and FRA are UTC+2 in June).
+    const booking = await bookings.findById(confirmedBookingId).lean();
+    expect(booking).toMatchObject({
+      startsAt: new Date('2028-06-10T10:30:00Z'),
+      endsAt: new Date('2028-06-10T11:45:00Z'),
+    });
+    expect(booking!.segments[0]).toMatchObject({
+      departureUtc: new Date('2028-06-10T10:30:00Z'),
+      arrivalUtc: new Date('2028-06-10T11:45:00Z'),
+    });
   });
 
   it('a time edit to the same value, a price-only edit and a seat-only edit notify nobody', async () => {

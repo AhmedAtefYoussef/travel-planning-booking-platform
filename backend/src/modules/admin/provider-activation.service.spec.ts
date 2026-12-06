@@ -5,6 +5,7 @@ import type {
   NotificationsService,
   ProviderState,
   ProviderStatus,
+  UpcomingBookings,
 } from '../../common/contracts';
 import { ParseProviderKindPipe } from './provider-kind.pipe';
 import { ProviderActivationService } from './provider-activation.service';
@@ -38,6 +39,10 @@ function setup(airline = store(null), hotel = store(null)) {
     notify: jest.fn(),
     notifyMany: jest.fn().mockResolvedValue(undefined),
   };
+  const bookings: jest.Mocked<UpcomingBookings> = {
+    countUpcomingConfirmed: jest.fn(),
+    liveBookingsOf: jest.fn().mockResolvedValue([]),
+  };
   const service = new ProviderActivationService(
     connection as never,
     airline,
@@ -45,8 +50,9 @@ function setup(airline = store(null), hotel = store(null)) {
     accounts,
     audit,
     notifications,
+    bookings,
   );
-  return { service, accounts, audit, notifications };
+  return { service, accounts, audit, notifications, bookings };
 }
 
 const failure = (p: Promise<unknown>) =>
@@ -56,6 +62,49 @@ const failure = (p: Promise<unknown>) =>
   }>;
 
 describe('ProviderActivationService: ACC-15, GEN-07', () => {
+  it('on deactivation also tells travellers with a live Confirmed booking that it stays valid', async () => {
+    const hotel = store({ id: PROVIDER, name: 'Nile View', isActive: true });
+    const { service, bookings, notifications, audit } = setup(
+      store(null),
+      hotel,
+    );
+    bookings.liveBookingsOf.mockResolvedValue([
+      { bookingId: 'b1', userId: 'u1' },
+    ]);
+    const now = new Date('2027-01-01T00:00:00Z');
+
+    await service.setActive(ADMIN, 'hotel', PROVIDER, false, undefined, now);
+
+    expect(bookings.liveBookingsOf).toHaveBeenCalledWith(
+      'HOTEL',
+      PROVIDER,
+      now,
+      SESSION,
+    );
+    const [inputs, session] = notifications.notifyMany.mock.calls[0];
+    expect(session).toBe(SESSION);
+    expect(inputs).toHaveLength(3); // two moderators and one traveller
+    expect(inputs[2]).toEqual({
+      userId: 'u1',
+      type: 'PROVIDER_DEACTIVATED',
+      link: '/bookings/hotels/b1',
+      title: 'Update on your hotel booking',
+      body: expect.stringContaining('remains valid') as string,
+    });
+    expect(audit.record.mock.calls[0][0].metadata).toMatchObject({
+      moderatorsNotified: 2,
+      travellersNotified: 1,
+    });
+  });
+
+  it('on reactivation notifies the moderators only', async () => {
+    const airline = store({ id: PROVIDER, name: 'EgyptAir', isActive: false });
+    const { service, bookings, notifications } = setup(airline);
+    await service.setActive(ADMIN, 'airline', PROVIDER, true);
+    expect(bookings.liveBookingsOf).not.toHaveBeenCalled();
+    expect(notifications.notifyMany.mock.calls[0][0]).toHaveLength(2);
+  });
+
   it('deactivates an airline, notifies each of its moderators and audits it, all in one transaction', async () => {
     const airline = store({ id: PROVIDER, name: 'EgyptAir', isActive: true });
     const hotel = store(null);
@@ -89,7 +138,11 @@ describe('ProviderActivationService: ACC-15, GEN-07', () => {
         targetType: 'AIRLINE',
         targetId: PROVIDER,
         reason: 'licence',
-        metadata: { providerName: 'EgyptAir', moderatorsNotified: 2 },
+        metadata: {
+          providerName: 'EgyptAir',
+          moderatorsNotified: 2,
+          travellersNotified: 0,
+        },
       }),
       SESSION,
     );

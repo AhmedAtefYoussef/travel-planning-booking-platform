@@ -45,7 +45,7 @@ describe('CommentsService (BLG-05, BLG-07, ACC-12)', () => {
     create: jest.fn(),
     findById: jest.fn(),
     findOneAndUpdate: jest.fn(),
-    deleteOne: jest.fn(),
+    findOneAndDelete: jest.fn(),
   };
   const connection = {
     transaction: jest.fn((fn: (session: string) => Promise<unknown>) =>
@@ -187,7 +187,7 @@ describe('CommentsService (BLG-05, BLG-07, ACC-12)', () => {
   it("BLG-07 the author deletes their comment and the post's count goes down in the same transaction", async () => {
     const mine = stored('bye', new Types.ObjectId(reader.id));
     comments.findById.mockReturnValue(q(mine));
-    comments.deleteOne.mockReturnValue(q({ deletedCount: 1 }));
+    comments.findOneAndDelete.mockReturnValue(q({ _id: mine._id }));
     posts.updateOne.mockReturnValue(q({ modifiedCount: 1 }));
     await service.remove(reader, mine._id.toHexString());
     expect(posts.updateOne).toHaveBeenCalledWith(
@@ -196,11 +196,18 @@ describe('CommentsService (BLG-05, BLG-07, ACC-12)', () => {
       { session: 'session', runValidators: true },
     );
 
-    comments.deleteOne.mockReturnValue(q({ deletedCount: 0 }));
+    comments.findOneAndDelete.mockReturnValue(q(null));
     posts.updateOne.mockClear();
     await expect(
       service.remove(reader, mine._id.toHexString()),
     ).rejects.toMatchObject({ status: 404 });
+    expect(posts.updateOne).not.toHaveBeenCalled();
+
+    // GEN-10: a comment an admin hid already left the count; deleting it does not lower it again.
+    comments.findOneAndDelete.mockReturnValue(
+      q({ _id: mine._id, isHidden: true }),
+    );
+    await service.remove(reader, mine._id.toHexString());
     expect(posts.updateOne).not.toHaveBeenCalled();
   });
 });
