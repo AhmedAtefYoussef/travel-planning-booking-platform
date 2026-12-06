@@ -288,6 +288,37 @@ export class DayTotalDto {
   totalMinor!: number;
 }
 
+/** ITN-09 / ITN-18: one run of consecutive days in the same city, totalled in the summary currency. */
+export class CityGroupTotalDto {
+  @ApiProperty({ example: 'cairo' })
+  cityId!: string;
+
+  @ApiProperty({ example: 1, description: 'Day number of the first day' })
+  fromDay!: number;
+
+  @ApiProperty({ example: 3, description: 'Day number of the last day' })
+  toDay!: number;
+
+  @ApiProperty({ example: 3 })
+  dayCount!: number;
+
+  @ApiProperty({ example: '2027-03-01' })
+  fromDate!: string;
+
+  @ApiProperty({ example: '2027-03-03' })
+  toDate!: string;
+
+  @ApiProperty({ type: CategoryTotalsDto })
+  byCategory!: Record<SummaryCategory, number>;
+
+  @ApiProperty({
+    example: 143900,
+    description:
+      'Sum of the converted day totals of the group (no extra exchange-rate lookups)',
+  })
+  totalMinor!: number;
+}
+
 export class RateUsedDto {
   @ApiProperty({ example: 'EGP' })
   from!: string;
@@ -318,6 +349,13 @@ export class BudgetSummaryDto {
 
   @ApiProperty({ type: [DayTotalDto] })
   byDay!: DayTotalDto[];
+
+  @ApiProperty({
+    type: [CityGroupTotalDto],
+    description:
+      'One entry per run of consecutive days in the same city (ITN-09), in day order',
+  })
+  byCityGroup!: CityGroupTotalDto[];
 
   @ApiProperty({
     type: String,
