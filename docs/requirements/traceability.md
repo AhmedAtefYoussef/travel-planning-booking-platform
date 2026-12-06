@@ -155,7 +155,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | GEN-01 | Mandatory | GET /api/notifications; GET /api/notifications/unread-count; PATCH /api/notifications/:id/read; PATCH /api/notifications/read-all | Ahmed | TRVL-96 | #65 | Done |
 | GEN-02 | Mandatory | global ValidationPipe + AllExceptionsFilter (all endpoints); demo: POST /api/diagnostics/validation, /api/diagnostics/records | Ahmed | TRVL-97 | #2, #3, #55 | Done |
 | GEN-03 | Mandatory | (frontend, Milestone 2) | Karim | TRVL-98 | #193 | Not started |
-| GEN-04 | Mandatory | (frontend, Milestone 2) | Sarah | TRVL-99 | #204, #217, #220, #222 | Done: friendly empty states on every itinerary list and search: my itineraries (none yet with a create call to action, past the end), an itinerary without days, a day without activities, an activity without photos, public itinerary search (no match, none yet), hotels for a city group (none available, no days yet) and flights from an itinerary (no origin chosen yet, no outbound or return flights, no days yet) |
+| GEN-04 | Mandatory | (frontend, Milestone 2) | Sarah | TRVL-99 | #204, #217, #220, #222 | Done |
 | GEN-05 | Mandatory | PaginationQueryDto + global page-size middleware (all lists); demo: GET /api/diagnostics/rows | Ahmed | TRVL-100 | #2, #3 | Done |
 | GEN-06 | Mandatory | flight responses (airport-local times): POST /api/flights; later GET /api/flights/search, GET /api/flights/:id | Joudy | TRVL-101 | #10, #13, #16 | Done |
 | GEN-07 | Mandatory | GET /api/admin/audit-logs; AUDIT_SERVICE | Ahmed | TRVL-102 | #4, #69, #84, #118, #137 | Done |
