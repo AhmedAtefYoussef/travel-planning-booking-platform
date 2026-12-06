@@ -16,6 +16,10 @@ describe('ACC-10 safeNextPath', () => {
     ['double backslash', '\\\\evil'],
     ['javascript: URL', 'javascript:alert(1)'],
     ['relative path', 'bookings'],
+    ['dot segment before //', '/.//evil.com'],
+    ['dot-dot segment before //', '/..//evil.com'],
+    ['encoded dot segment before //', '/%2e//evil.com'],
+    ['dot-dot after a segment', '/a/..//evil.com'],
   ])('rejects %s', (_name, value) => {
     expect(safeNextPath(value)).toBe('/');
   });

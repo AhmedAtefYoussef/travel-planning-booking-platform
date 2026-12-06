@@ -3124,6 +3124,17 @@ A review subagent found provider deactivation notified only moderators, not trav
 ================================================
 
 ================================================
+Date: 2026-12-06
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5 review subagent)
+Related Requirement: ACC-10 (TRVL-20)
+Prompt:
+Review all open pull requests against the project brief, the requirements workbook and the linked Jira issues before approving or giving feedback.
+How the output was used:
+While reviewing #231 a subagent found that safeNextPath returned the URL-normalised path, so /.//evil.com became //evil.com (open redirect, already live via /session/refresh). Claude added the normalised-path check and four regression cases; I confirmed the inputs in Node and ran the vitest suite.
+================================================
+
+================================================
 Date: 2026-12-07
 Student: Ahmed Youssef
 Tool: Claude Code (Claude Opus 5.5)
