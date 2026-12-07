@@ -45,8 +45,6 @@ import {
   PostStatus,
 } from './schemas/post.schema';
 
-/** Upper bound on authors matched by name in one search, so a one-letter query stays cheap. */
-
 /** A post image this backend stored (GEN-08); group 2 is its image id. */
 const POST_UPLOAD_URL = localUploadUrlPattern(['posts']);
 const IMAGE_ID =
