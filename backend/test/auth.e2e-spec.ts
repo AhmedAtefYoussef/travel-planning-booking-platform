@@ -47,6 +47,15 @@ describe('Auth contract (e2e): TRVL-131, GEN-13, ACC-11', () => {
     expect(res.body.message).toMatch(/Malformed x-dev-user/);
   });
 
+  it('ACC-19: refuses the stub header when a local proxy (the Next.js frontend) forwards it', async () => {
+    await get('/api/__auth/admin', 'ADMIN').expect(200);
+    const res = await get('/api/__auth/admin', 'ADMIN')
+      .set('X-Forwarded-For', '203.0.113.7')
+      .set('X-Forwarded-Host', 'localhost:3001')
+      .expect(401);
+    expect(res.body).toMatchObject({ code: 'UNAUTHENTICATED' });
+  });
+
   it('exposes the caller through @CurrentUser()', async () => {
     const res = await get('/api/__auth/any', `USER:${OWNER}`).expect(200);
     expect(res.body).toEqual({ id: OWNER, role: 'USER' });
