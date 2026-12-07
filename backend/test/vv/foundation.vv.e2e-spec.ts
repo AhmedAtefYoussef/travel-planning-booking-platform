@@ -1013,6 +1013,7 @@ describe('Backend enforcement and salted hashes (vv): GEN-13', () => {
         // ITN-21: guests search and view public itineraries (read-only).
         'GET /api/itineraries/public/search',
         'GET /api/itineraries/public/:id',
+        'GET /api/itineraries/public/:id/budget-summary',
         // PAY-01: Stripe calls it without a session; the Stripe-Signature check is its authentication.
         'POST /api/payments/webhook',
         'POST /api/diagnostics/validation',
