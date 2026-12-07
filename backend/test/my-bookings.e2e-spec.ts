@@ -198,6 +198,16 @@ describe('My bookings (e2e): FLT-25, HTL-20', () => {
         .expect(201)
     ).body.id as string;
     const hotelMod = `HOTEL_MODERATOR:${new Types.ObjectId().toHexString()}:${hotelId}`;
+    // PAY-02/HTL-09: a hotel can only be booked once it has set its check-in/check-out times.
+    await http()
+      .put(`/api/hotels/${hotelId}/policies`)
+      .set('x-dev-user', hotelMod)
+      .send({
+        checkInTime: '14:00',
+        checkOutTime: '12:00',
+        cancellationTiers: [],
+      })
+      .expect(200);
     roomIds = [];
     for (const number of ['MB1', 'MB2', 'MB3', 'MB4']) {
       const room = await http()

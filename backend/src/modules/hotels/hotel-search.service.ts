@@ -37,8 +37,9 @@ type HotelLean = Pick<
  * HTL-11 hotel search, also the HOTELS_SEARCH contract (itineraries, ITN-25). Lists active hotels in
  * the city or country that have at least `rooms` rooms free for the whole stay (the HTL-02 free-room
  * rule) that together can hold `guests`. The "from" price is the cheapest such set of rooms, so it
- * is always a price the guests can actually book. HTL-12 filters by that price per night and the
- * visible average rating, and sorts by price (default) or rating.
+ * is always a price the guests can actually book. HTL-12 filters by the cheapest qualifying room's
+ * price per night (cheapestQualifyingRoom) and the visible average rating, and sorts by that price
+ * (default) or rating.
  */
 @Injectable()
 export class HotelSearchService implements HotelsSearch {
@@ -100,11 +101,17 @@ export class HotelSearchService implements HotelsSearch {
     const results: HotelSearchResultDto[] = [];
     for (const hotel of open) {
       const rooms = free.get(hotel._id.toHexString()) ?? [];
+      // HTL-11: the hotel must be able to satisfy the whole request (rooms and guests).
       const perNight = cheapestFit(rooms, query.rooms, query.guests);
       if (perNight === null) continue;
-      // HTL-12: the "from" price per night, inclusive bounds.
-      if (minPriceMinor !== undefined && perNight < minPriceMinor) continue;
-      if (maxPriceMinor !== undefined && perNight > maxPriceMinor) continue;
+      // HTL-12: the price of the cheapest qualifying room, inclusive bounds (see cheapestQualifyingRoom).
+      const roomPerNight = cheapestQualifyingRoom(
+        rooms,
+        query.rooms,
+        query.guests,
+      ) as number;
+      if (minPriceMinor !== undefined && roomPerNight < minPriceMinor) continue;
+      if (maxPriceMinor !== undefined && roomPerNight > maxPriceMinor) continue;
       const rating = ratings.get(hotel._id.toHexString())?.avg ?? null;
       // HTL-12: unrated hotels are excluded when a rating filter is set.
       if (minRating !== undefined && (rating === null || rating < minRating)) {
@@ -120,12 +127,15 @@ export class HotelSearchService implements HotelsSearch {
         averageRating: rating,
         fromPricePerNightMinor: perNight,
         fromPriceMinor: perNight * nights.length,
+        cheapestRoomPerNight: roomPerNight,
         freeRooms: rooms.length,
       });
     }
+    // HTL-12: price sort uses the cheapest qualifying room's nightly price (always set here).
+    const roomPrice = (r: HotelSearchResultDto) =>
+      r.cheapestRoomPerNight ?? r.fromPricePerNightMinor;
     const byPrice = (a: HotelSearchResultDto, b: HotelSearchResultDto) =>
-      a.fromPricePerNightMinor - b.fromPricePerNightMinor ||
-      a.name.localeCompare(b.name);
+      roomPrice(a) - roomPrice(b) || a.name.localeCompare(b.name);
     results.sort(
       query.sort === 'rating'
         ? (a, b) =>
@@ -187,6 +197,29 @@ export function cheapestFit(
   }
   const price = cheapest[rooms][guests];
   return price === Infinity ? null : price;
+}
+
+/**
+ * HTL-12 "price of the cheapest qualifying room" per night, or null when the hotel has none. A
+ * qualifying room is an active room of the hotel that is free (no Confirmed reservation, unexpired
+ * hold or blocked range) for every night of the stay (`free` already holds exactly those rooms), in a
+ * hotel that can satisfy the whole request (see cheapestFit). For rooms=1 the room must also hold all
+ * the guests; for rooms>1 any free room of such a hotel counts.
+ */
+export function cheapestQualifyingRoom(
+  free: FreeRoom[],
+  rooms: number,
+  guests: number,
+): number | null {
+  if (cheapestFit(free, rooms, guests) === null) return null;
+  let cheapest: number | null = null;
+  for (const room of free) {
+    if (rooms === 1 && room.maxOccupancy < guests) continue;
+    if (cheapest === null || room.priceMinor < cheapest) {
+      cheapest = room.priceMinor;
+    }
+  }
+  return cheapest;
 }
 
 function placeOf(query: { cityId?: string; countryCode?: string }) {

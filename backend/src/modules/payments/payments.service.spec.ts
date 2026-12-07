@@ -521,3 +521,104 @@ describe('PaymentsService.cancelOpenIntentForBooking (PAY-01)', () => {
     );
   });
 });
+
+describe('PaymentsService: paid inside the hold (PAY-01)', () => {
+  const HOLD_END = new Date('2027-11-01T08:10:00Z');
+  const seconds = (d: Date) => Math.floor(d.getTime() / 1000);
+
+  /** onSucceeded run for one event, the booking contract mocked. */
+  async function succeed(confirm: jest.Mock, created: number | undefined) {
+    const ctx = setup();
+    const doc = paymentDoc({ holdEndsAt: HOLD_END });
+    ctx.payments.findOne.mockReturnValue({ session: () => exec(doc) } as never);
+    (ctx.flights as Record<string, unknown>).markConfirmed = confirm;
+    jest
+      .spyOn(
+        ctx.service as unknown as {
+          inTransaction: (e: unknown, w: (s: unknown) => unknown) => unknown;
+        },
+        'inTransaction',
+      )
+      .mockImplementation((_e, work) => work({}));
+    await (
+      ctx.service as unknown as { onSucceeded: (e: unknown) => Promise<void> }
+    ).onSucceeded({
+      id: 'evt_1',
+      type: 'payment_intent.succeeded',
+      created,
+      data: { object: { id: 'pi_open', amount: 10_000, currency: 'usd' } },
+    });
+    return { ...ctx, doc };
+  }
+
+  it('passes the event time as paidAt, so a webhook processed after the hold end still confirms', async () => {
+    const created = seconds(new Date(HOLD_END.getTime() - 30_000));
+    const confirm = jest.fn().mockResolvedValue(undefined);
+    const { refunds, payments } = await succeed(confirm, created);
+    expect(confirm).toHaveBeenCalledWith(
+      bookingId,
+      expect.objectContaining({ paidAt: new Date(created * 1000) }),
+      {},
+    );
+    expect(refunds.recordLateRefund).not.toHaveBeenCalled();
+    expect(payments.updateOne).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        $set: expect.objectContaining({
+          status: PaymentStatus.Succeeded,
+          paidAt: new Date(created * 1000),
+        }),
+      }),
+      expect.anything(),
+    );
+  });
+
+  it.each([
+    ['the expiry already released the booking', 'HOLD_EXPIRED'],
+    ['the payment succeeded after the hold end', 'HOLD_EXPIRED'],
+    ['the booking is no longer Pending Payment', 'INVALID_STATE_TRANSITION'],
+  ])('refunds in full when %s', async (_name, code) => {
+    const confirm = jest
+      .fn()
+      .mockRejectedValue(
+        new AppException(409, code as never, 'cannot be confirmed'),
+      );
+    const { refunds, doc } = await succeed(
+      confirm,
+      seconds(new Date(HOLD_END.getTime() + 5000)),
+    );
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(refunds.recordLateRefund).toHaveBeenCalledWith(doc, {});
+    expect(refunds.sendLateRefund).toHaveBeenCalledWith(doc._id);
+  });
+
+  it('expiry job: a PaymentIntent that already succeeded is confirmed with its success time, not cancelled', async () => {
+    const paidAt = new Date(HOLD_END.getTime() - 20_000);
+    const ctx = setup([
+      paymentDoc({ holdEndsAt: HOLD_END, stripePaymentIntentId: 'pi_late' }),
+    ]);
+    ctx.stripe.cancelPaymentIntent.mockRejectedValue(
+      new StripeApiError(
+        'already succeeded',
+        400,
+        'payment_intent_unexpected_state',
+      ),
+    );
+    ctx.stripe.retrievePaymentIntent.mockResolvedValue({
+      status: 'succeeded',
+      succeededAt: paidAt,
+    });
+    const onSucceeded = jest.fn().mockResolvedValue(undefined);
+    (ctx.service as unknown as { onSucceeded: unknown }).onSucceeded =
+      onSucceeded;
+    await expect(ctx.service.cancelExpiredIntents()).resolves.toBe(0);
+    expect(onSucceeded).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'payment_intent.succeeded',
+        created: seconds(paidAt),
+      }),
+    );
+    // Never marked CANCELED.
+    expect(ctx.payments.updateOne).not.toHaveBeenCalled();
+  });
+});

@@ -682,6 +682,111 @@ describe('FlightBookingsService ownership and PayableBooking (ACC-11, PAY-01)', 
     ).toMatchObject({ status: 404 });
   });
 
+  it('markConfirmed (PAY-01): the filter uses the payment time, not now, and still requires Pending Payment', async () => {
+    const paidAt = new Date(NOW.getTime() - 30_000);
+    const { service, model } = setup({}, { moved: [1] });
+    await service.markConfirmed(
+      oid(),
+      { paymentId: oid(), paidAt },
+      undefined,
+      NOW,
+    );
+    expect(model.updateOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: BookingStatus.PendingPayment,
+        holdExpiresAt: { $gt: paidAt },
+      }),
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it('markConfirmed (PAY-01): paid at or after the hold end is refused as HOLD_EXPIRED', async () => {
+    const holdExpiresAt = new Date(NOW.getTime() - 60_000);
+    for (const paidAt of [holdExpiresAt, new Date(NOW.getTime() - 1000)]) {
+      const late = setup({}, { moved: [0] });
+      late.model.findById = found(booking({ holdExpiresAt }));
+      expect(
+        await failure(
+          late.service.markConfirmed(
+            oid(),
+            { paymentId: oid(), paidAt },
+            undefined,
+            NOW,
+          ),
+        ),
+      ).toMatchObject({ code: 'HOLD_EXPIRED' });
+    }
+  });
+
+  it('PAY-01: confirm and expire race on the status, exactly one wins', async () => {
+    const holdExpiresAt = new Date(NOW.getTime() - 10_000);
+    const paidAt = new Date(NOW.getTime() - 20_000);
+    const paymentId = oid();
+    const run = async (first: 'confirm' | 'expire') => {
+      const { service, model } = setup();
+      // One stored booking; updateOne applies the filter's status and holdExpiresAt like MongoDB.
+      const doc = { status: BookingStatus.PendingPayment, holdExpiresAt };
+      model.updateOne = jest.fn(
+        (filter: {
+          status: BookingStatus;
+          holdExpiresAt: { $gt?: Date; $lte?: Date };
+        }) => ({
+          exec: () => {
+            const range = filter.holdExpiresAt;
+            const matches =
+              doc.status === filter.status &&
+              (range.$gt ? doc.holdExpiresAt > range.$gt : true) &&
+              (range.$lte ? doc.holdExpiresAt <= range.$lte : true);
+            if (matches) {
+              doc.status = range.$gt
+                ? BookingStatus.Confirmed
+                : BookingStatus.Expired;
+            }
+            return Promise.resolve({ modifiedCount: matches ? 1 : 0 });
+          },
+        }),
+      ) as never;
+      model.find = jest.fn(() => ({
+        sort: () => ({
+          limit: () => ({
+            lean: () => ({
+              exec: () => Promise.resolve([{ _id: new Types.ObjectId() }]),
+            }),
+          }),
+        }),
+      })) as never;
+      model.findById = jest.fn(() => ({
+        lean: () => ({
+          exec: () =>
+            Promise.resolve(confirmedDoc({ ...doc, paymentId: null })),
+        }),
+      })) as never;
+      const confirm = () =>
+        service
+          .markConfirmed(oid(), { paymentId, paidAt }, undefined, NOW)
+          .then(
+            () => 'confirmed',
+            () => 'refused',
+          );
+      const expire = () =>
+        service.expireHolds(NOW).then((n) => (n === 1 ? 'expired' : 'noop'));
+      const results =
+        first === 'confirm'
+          ? [await confirm(), await expire()]
+          : [await expire(), await confirm()];
+      return { results, status: doc.status };
+    };
+    expect(await run('confirm')).toEqual({
+      results: ['confirmed', 'noop'],
+      status: BookingStatus.Confirmed,
+    });
+    expect(await run('expire')).toEqual({
+      results: ['expired', 'refused'],
+      status: BookingStatus.Expired,
+    });
+  });
+
   it('markConfirmed: draws a new reference on the rare duplicate-key collision', async () => {
     const { service, model } = setup();
     let calls = 0;

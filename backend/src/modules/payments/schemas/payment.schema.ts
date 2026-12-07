@@ -64,6 +64,10 @@ export class Payment {
   @Prop({ type: Date, default: () => new Date() })
   attemptStartedAt!: Date;
 
+  /** When Stripe reported the payment as succeeded (the verified event's time); PAY-01's "paid at". */
+  @Prop({ type: Date })
+  paidAt?: Date;
+
   /** Cancel-on-expiry backoff: when the job may look at this payment again (null = now). */
   @Prop({ type: Date, default: null })
   nextCheckAt!: Date | null;

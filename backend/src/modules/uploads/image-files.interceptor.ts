@@ -48,15 +48,20 @@ const LIMIT_CODES = new Set([
 export function ImageFilesInterceptor(
   field: string,
   maxCount: number,
+  /** For a form that carries text fields next to the files (BLG-01): how many and how large. */
+  textFields: { fields: number; fieldSize: number } = {
+    fields: 10,
+    fieldSize: 1024,
+  },
 ): Type<NestInterceptor> {
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: {
       fileSize: UPLOAD_LIMITS.maxBytes,
       files: maxCount,
-      fields: 10,
-      fieldSize: 1024,
-      parts: maxCount + 10,
+      fields: textFields.fields,
+      fieldSize: textFields.fieldSize,
+      parts: maxCount + textFields.fields,
     },
   }).array(field, maxCount);
 

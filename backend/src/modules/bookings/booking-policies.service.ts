@@ -19,6 +19,7 @@ import type {
   AcceptPoliciesDto,
   BookingPoliciesDto,
 } from './dto/booking-policies.dto';
+import { assertHotelTimesSet } from './hotel-policy-times';
 import { FlightBooking } from './schemas/flight-booking.schema';
 import { HotelReservation } from './schemas/hotel-reservation.schema';
 
@@ -111,6 +112,8 @@ export class BookingPoliciesService {
     if (accepted) return this.repeat(type, booking, accepted, dto.version);
     assertAwaitingPayment(booking, now);
     const terms = await this.currentTerms(type, booking);
+    // PAY-02/HTL-09: no acceptance, so no payment, without the hotel's check-in/check-out times.
+    if (terms.hotel) assertHotelTimesSet(terms.hotel);
     const version = policiesVersion(terms);
     if (version !== dto.version) throw policiesChanged(type, id, version);
     const snapshot: PolicySnapshot = { ...terms, version };

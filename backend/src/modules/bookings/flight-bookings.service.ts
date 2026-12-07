@@ -381,8 +381,9 @@ export class FlightBookingsService implements PayableBooking {
   }
 
   /**
-   * PENDING_PAYMENT -> CONFIRMED with a fresh reference, only while the hold has not expired (a late
-   * webhook cannot confirm an expired booking; PAY-01 refunds it instead). Idempotent: a replay for the
+   * PENDING_PAYMENT -> CONFIRMED with a fresh reference, when the payment succeeded before the hold end
+   * (`paidAt`, default now) and the booking is still PENDING_PAYMENT (a booking the expiry job already
+   * released is never confirmed; PAY-01 refunds it instead). Idempotent: a replay for the
    * same payment is a no-op. Throws HOLD_EXPIRED / INVALID_STATE_TRANSITION otherwise.
    *
    * A reference collision (about 1 in 10^12) aborts a transaction. Without a session it is retried here.
@@ -391,10 +392,11 @@ export class FlightBookingsService implements PayableBooking {
    */
   async markConfirmed(
     bookingId: string,
-    input: { paymentId: string },
+    input: { paymentId: string; paidAt?: Date },
     session?: ClientSession,
     now: Date = new Date(),
   ): Promise<void> {
+    const paidAt = input.paidAt ?? now;
     const attempts = session ? 1 : 3;
     let moved = false;
     for (let attempt = 1; attempt <= attempts && !moved; attempt++) {
@@ -405,7 +407,7 @@ export class FlightBookingsService implements PayableBooking {
           BookingStatus.PendingPayment,
           BookingStatus.Confirmed,
           {
-            where: { holdExpiresAt: { $gt: now } },
+            where: { holdExpiresAt: { $gt: paidAt } },
             set: {
               paymentId: new Types.ObjectId(input.paymentId),
               reference: generateBookingReference('FLIGHT'),
@@ -446,7 +448,7 @@ export class FlightBookingsService implements PayableBooking {
     const holdOver =
       current.status === BookingStatus.Expired ||
       (current.status === BookingStatus.PendingPayment &&
-        current.holdExpiresAt <= now);
+        current.holdExpiresAt <= paidAt);
     throw new AppException(
       HttpStatus.CONFLICT,
       holdOver ? ErrorCode.HOLD_EXPIRED : ErrorCode.INVALID_STATE_TRANSITION,

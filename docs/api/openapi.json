@@ -3073,7 +3073,7 @@
     },
     "/api/hotel-bookings": {
       "post": {
-        "description": "Books one or more rooms of the same hotel for the same dates. Each room lists its adults and the age of each child (0-17); the reservation needs at least one adult, and no room may hold more guests than its maximum occupancy. Every night of every room is held together for 10 minutes (holdExpiresAt) as one PENDING_PAYMENT reservation: if any room overlaps a confirmed reservation, an unexpired hold or a blocked night, the whole request is rejected with 409 INSUFFICIENT_INVENTORY and nothing is held. The total is the sum over rooms of nights x that room's price now; the reservation keeps that price. Dates are the hotel's local dates: check-out after check-in, at most 30 nights, check-in not before today at the hotel. At most 10 rooms. An unpaid hold becomes EXPIRED and its nights are released. Amounts are minor units of the platform currency (PAY-04).",
+        "description": "Books one or more rooms of the same hotel for the same dates. Each room lists its adults and the age of each child (0-17); the reservation needs at least one adult, and no room may hold more guests than its maximum occupancy. Every night of every room is held together for 10 minutes (holdExpiresAt) as one PENDING_PAYMENT reservation: if any room overlaps a confirmed reservation, an unexpired hold or a blocked night, the whole request is rejected with 409 INSUFFICIENT_INVENTORY and nothing is held. The total is the sum over rooms of nights x that room's price now; the reservation keeps that price. Dates are the hotel's local dates: check-out after check-in, at most 30 nights, check-in not before today at the hotel. At most 10 rooms. An unpaid hold becomes EXPIRED and its nights are released. A hotel that has not set its check-in and check-out times cannot be booked (409 HOTEL_POLICIES_INCOMPLETE, nothing held; PAY-02, HTL-09). Amounts are minor units of the platform currency (PAY-04).",
         "operationId": "HotelBookingsController_hold",
         "parameters": [],
         "requestBody": {
@@ -3969,7 +3969,7 @@
     },
     "/api/bookings/{type}/{id}/accept-policies": {
       "post": {
-        "description": "The acceptance checkbox: `accepted` must be true, and `version` must be the one GET .../policies returned, so terms that changed in between are never accepted unseen (409: review them again). The acceptance is stored with a timestamp and a snapshot of the terms, which later refunds use (PAY-03). Only while the booking is PENDING_PAYMENT with time left on its hold (409 HOLD_EXPIRED otherwise). A repeat keeps the first acceptance.",
+        "description": "The acceptance checkbox: `accepted` must be true, and `version` must be the one GET .../policies returned, so terms that changed in between are never accepted unseen (409: review them again). The acceptance is stored with a timestamp and a snapshot of the terms, which later refunds use (PAY-03). Only while the booking is PENDING_PAYMENT with time left on its hold (409 HOLD_EXPIRED otherwise). A repeat keeps the first acceptance. A hotel reservation whose hotel has not set its check-in and check-out times cannot be accepted (409 HOTEL_POLICIES_INCOMPLETE), so it cannot be paid either.",
         "operationId": "BookingPoliciesController_accept",
         "parameters": [
           {
@@ -6733,7 +6733,7 @@
             "name": "minPriceMinor",
             "required": false,
             "in": "query",
-            "description": "HTL-12: lowest \"from\" price per night (fromPricePerNightMinor: the cheapest rooms that hold the guests), inclusive, in minor units (5000 = 50.00)",
+            "description": "HTL-12: lowest price per night of the hotel's cheapest qualifying room (cheapestRoomPerNight, any rooms value), inclusive, in minor units (5000 = 50.00)",
             "schema": {
               "minimum": 0,
               "example": 5000,
@@ -6744,7 +6744,7 @@
             "name": "maxPriceMinor",
             "required": false,
             "in": "query",
-            "description": "HTL-12: highest \"from\" price per night (fromPricePerNightMinor), inclusive, in minor units; must be >= minPriceMinor",
+            "description": "HTL-12: highest price per night of the hotel's cheapest qualifying room (cheapestRoomPerNight), inclusive, in minor units; must be >= minPriceMinor",
             "schema": {
               "minimum": 0,
               "example": 20000,
@@ -6767,7 +6767,7 @@
             "name": "sort",
             "required": false,
             "in": "query",
-            "description": "HTL-12: price = cheapest price per night first; rating = highest average rating first (unrated last). Ties go to the cheaper hotel, then the name",
+            "description": "HTL-12: price = cheapest qualifying room per night first (cheapestRoomPerNight); rating = highest average rating first (unrated last). Ties go to the cheaper hotel, then the name",
             "schema": {
               "default": "price",
               "type": "string",
@@ -11808,7 +11808,7 @@
     },
     "/api/posts": {
       "post": {
-        "description": "Title (1-150 characters) and body are required; tags are optional (at most 5, 30 characters each; trimmed, lowercased, no repeats). Images are uploaded to the post afterwards (added by BLG-10, GEN-08). status DRAFT (the default) keeps the post private to its author; PUBLISHED makes it public.",
+        "description": "Title (1-150 characters) and body are required; tags are optional (at most 5, 30 characters each; trimmed, lowercased, no repeats). Send JSON, or multipart/form-data with the same fields (repeat \"tags\" or send one) plus up to 5 JPG or PNG files (5 MB each, GEN-08) in the field \"images\". Any invalid field or image refuses the whole request with 400 and nothing is created or stored. Images can also be added afterwards (BLG-10). status DRAFT (the default) keeps the post private to its author; PUBLISHED makes it public.",
         "operationId": "PostsController_create",
         "parameters": [],
         "requestBody": {
@@ -11816,7 +11816,141 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreatePostDto"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CreatePostDto"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "title",
+                      "body"
+                    ],
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 150
+                      },
+                      "body": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20000
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "DRAFT",
+                          "PUBLISHED"
+                        ]
+                      },
+                      "tags": {
+                        "type": "array",
+                        "maxItems": 5,
+                        "items": {
+                          "type": "string",
+                          "maxLength": 30
+                        }
+                      },
+                      "images": {
+                        "type": "array",
+                        "maxItems": 5,
+                        "items": {
+                          "type": "string",
+                          "format": "binary"
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "examples": {
+                "published": {
+                  "summary": "Publish a post with tags",
+                  "value": {
+                    "title": "Three days in Cairo",
+                    "body": "We started at the Egyptian Museum, then walked to Khan el-Khalili for dinner.",
+                    "tags": [
+                      "Egypt",
+                      "cairo",
+                      "food"
+                    ],
+                    "status": "PUBLISHED"
+                  }
+                },
+                "draft": {
+                  "summary": "Save a draft",
+                  "value": {
+                    "title": "Alexandria notes",
+                    "body": "To finish later."
+                  }
+                },
+                "invalid": {
+                  "summary": "Invalid: empty title, 6 tags, a tag over 30 characters",
+                  "value": {
+                    "title": "",
+                    "body": "x",
+                    "tags": [
+                      "a",
+                      "b",
+                      "c",
+                      "d",
+                      "e",
+                      "this-tag-is-longer-than-thirty-chars"
+                    ]
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CreatePostDto"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "title",
+                      "body"
+                    ],
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 150
+                      },
+                      "body": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20000
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "DRAFT",
+                          "PUBLISHED"
+                        ]
+                      },
+                      "tags": {
+                        "type": "array",
+                        "maxItems": 5,
+                        "items": {
+                          "type": "string",
+                          "maxLength": 30
+                        }
+                      },
+                      "images": {
+                        "type": "array",
+                        "maxItems": 5,
+                        "items": {
+                          "type": "string",
+                          "format": "binary"
+                        }
+                      }
+                    }
+                  }
+                ]
               },
               "examples": {
                 "published": {
@@ -15976,6 +16110,7 @@
               "PASSWORD_CHANGE_REQUIRED",
               "EXCHANGE_RATE_UNAVAILABLE",
               "HOLD_EXPIRED",
+              "HOTEL_POLICIES_INCOMPLETE",
               "INSUFFICIENT_INVENTORY",
               "INVALID_STATE_TRANSITION",
               "ITINERARY_DAY_LIMIT",
@@ -19511,12 +19646,17 @@
           "fromPricePerNightMinor": {
             "type": "number",
             "example": 8000,
-            "description": "Price per night of the cheapest set of `rooms` free rooms that can hold the guests (all rooms together), minor units of the platform currency (PAY-04)"
+            "description": "Total price per night of the cheapest set of `rooms` free rooms that can hold the guests (all rooms together), minor units of the platform currency (PAY-04). It is not what minPriceMinor/maxPriceMinor or sort=price use: see cheapestRoomPerNight. Equal to cheapestRoomPerNight when rooms=1"
           },
           "fromPriceMinor": {
             "type": "number",
             "example": 24000,
-            "description": "Stay total of that cheapest set of rooms for these dates (nights x price per night)"
+            "description": "Total for the stay of that cheapest set of rooms (nights x fromPricePerNightMinor). Not what the price filter or sort use"
+          },
+          "cheapestRoomPerNight": {
+            "type": "number",
+            "example": 8000,
+            "description": "HTL-12: price per night of the cheapest qualifying room, minor units of the platform currency (PAY-04); the value minPriceMinor/maxPriceMinor and sort=price apply to. A qualifying room is an active room that is free (no Confirmed reservation, unexpired hold or blocked range) for every night of the stay, in a hotel that can satisfy the whole request (rooms and guests); with rooms=1 it must also hold all the guests, with rooms>1 any such free room counts"
           },
           "freeRooms": {
             "type": "number",

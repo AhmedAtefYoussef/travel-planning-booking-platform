@@ -22,6 +22,8 @@ export interface PaymentIntentInfo {
   amountMinor: number;
   /** Upper-case ISO 4217. */
   currency: string;
+  /** When the payment succeeded (the latest charge's creation), when Stripe reported it (PAY-01). */
+  succeededAt?: Date;
 }
 
 /**
