@@ -3199,3 +3199,14 @@ Verify every backend endpoint against the reviewed requirements workbook with pa
 How the output was used:
 An Opus audit subagent found hotel photos and airline logos accepted external URLs that skip the JPG/PNG, 5 MB and stored-on-server checks. A Sonnet subagent restricted new writes to /uploads/<folder>/ URLs; stored legacy links stay readable. I reviewed the diff and ran npm run verify.
 ================================================
+
+================================================
+Date: 2026-12-07
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BLG-02, ITN-21 (TRVL-160; public pages need SEO metadata, brief section 9)
+Prompt:
+Raise the metadataBase PR that the review of #238 recommended.
+How the output was used:
+Claude added a validated server-only SITE_URL (default http://localhost:3001, trailing slashes stripped) with unit tests, set metadataBase in the root layout so relative Open Graph images such as /uploads/... become absolute, and documented SITE_URL in frontend/.env.example. I ran lint, typecheck, the vitest suite and next build.
+================================================

@@ -10,6 +10,15 @@ const serverSchema = z.object({
     .url({ protocol: /^https?$/ })
     .default('http://localhost:3000')
     .transform((url) => url.replace(/\/+$/, '')),
+  /**
+   * The public origin of this app. Next.js resolves relative Open Graph and canonical URLs (such as a
+   * post's `/uploads/...` image) against it through the root layout's `metadataBase`, because social
+   * previews need absolute URLs. Read when metadata is built, so set it for `next build` too.
+   */
+  SITE_URL: z
+    .url({ protocol: /^https?$/ })
+    .default('http://localhost:3001')
+    .transform((url) => url.replace(/\/+$/, '')),
 });
 
 const publicSchema = z.object({
@@ -36,7 +45,10 @@ export type PublicEnv = z.infer<typeof publicSchema>;
 export function readServerEnv(
   source: Record<string, string | undefined> = process.env,
 ): ServerEnv {
-  return serverSchema.parse({ BACKEND_URL: source.BACKEND_URL || undefined });
+  return serverSchema.parse({
+    BACKEND_URL: source.BACKEND_URL || undefined,
+    SITE_URL: source.SITE_URL || undefined,
+  });
 }
 
 /**
