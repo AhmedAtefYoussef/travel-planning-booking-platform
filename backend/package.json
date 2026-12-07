@@ -158,12 +158,16 @@
   },
   "overrides": {
     "multer": "^2.5.0",
-    "glob": "^14.0.6",
+    "glob": {
+      ".": "^14.0.6",
+      "minimatch": "^11.0.10"
+    },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "^11.0.5"
+      "minimatch": "^11.0.10"
     },
     "test-exclude": {
-      "minimatch": "^11.0.5"
-    }
+      "minimatch": "^11.0.10"
+    },
+    "terser": "^5.51.3"
   }
 }
