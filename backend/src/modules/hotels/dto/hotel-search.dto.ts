@@ -134,7 +134,7 @@ export class HotelSearchQueryDto extends PaginationQueryDto {
     example: 5000,
     minimum: 0,
     description:
-      'HTL-12: lowest "from" price per night (fromPricePerNightMinor: the cheapest rooms that hold the guests), inclusive, in minor units (5000 = 50.00)',
+      "HTL-12: lowest price per night of the hotel's cheapest qualifying room (cheapestRoomPerNight, any rooms value), inclusive, in minor units (5000 = 50.00)",
   })
   @Omittable()
   @Transform(toNumber)
@@ -145,7 +145,7 @@ export class HotelSearchQueryDto extends PaginationQueryDto {
     example: 20000,
     minimum: 0,
     description:
-      'HTL-12: highest "from" price per night (fromPricePerNightMinor), inclusive, in minor units; must be >= minPriceMinor',
+      "HTL-12: highest price per night of the hotel's cheapest qualifying room (cheapestRoomPerNight), inclusive, in minor units; must be >= minPriceMinor",
   })
   @Omittable()
   @Transform(toNumber)
@@ -168,7 +168,7 @@ export class HotelSearchQueryDto extends PaginationQueryDto {
     enum: HOTEL_SORTS,
     default: 'price',
     description:
-      'HTL-12: price = cheapest price per night first; rating = highest average rating first (unrated last). Ties go to the cheaper hotel, then the name',
+      'HTL-12: price = cheapest qualifying room per night first (cheapestRoomPerNight); rating = highest average rating first (unrated last). Ties go to the cheaper hotel, then the name',
   })
   @Omittable()
   @IsIn(HOTEL_SORTS, {
@@ -212,16 +212,23 @@ export class HotelSearchResultDto {
   @ApiProperty({
     example: 8000,
     description:
-      'Price per night of the cheapest set of `rooms` free rooms that can hold the guests (all rooms together), minor units of the platform currency (PAY-04)',
+      'Total price per night of the cheapest set of `rooms` free rooms that can hold the guests (all rooms together), minor units of the platform currency (PAY-04). It is not what minPriceMinor/maxPriceMinor or sort=price use: see cheapestRoomPerNight. Equal to cheapestRoomPerNight when rooms=1',
   })
   fromPricePerNightMinor!: number;
 
   @ApiProperty({
     example: 24000,
     description:
-      'Stay total of that cheapest set of rooms for these dates (nights x price per night)',
+      'Total for the stay of that cheapest set of rooms (nights x fromPricePerNightMinor). Not what the price filter or sort use',
   })
   fromPriceMinor!: number;
+
+  @ApiPropertyOptional({
+    example: 8000,
+    description:
+      'HTL-12: price per night of the cheapest qualifying room, minor units of the platform currency (PAY-04); the value minPriceMinor/maxPriceMinor and sort=price apply to. A qualifying room is an active room that is free (no Confirmed reservation, unexpired hold or blocked range) for every night of the stay, in a hotel that can satisfy the whole request (rooms and guests); with rooms=1 it must also hold all the guests, with rooms>1 any such free room counts',
+  })
+  cheapestRoomPerNight?: number;
 
   @ApiProperty({ example: 3, description: 'Rooms free for the whole stay' })
   freeRooms!: number;

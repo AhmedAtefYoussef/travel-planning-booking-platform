@@ -165,8 +165,10 @@ export class FakeStripe implements StripeGateway {
   }
 
   /** What a customer paying in Stripe Elements would cause. */
-  setStatus(id: string, status: IntentStatus): void {
-    this.get(id).status = status;
+  setStatus(id: string, status: IntentStatus, succeededAt?: Date): void {
+    const pi = this.get(id);
+    pi.status = status;
+    if (succeededAt) pi.succeededAt = succeededAt;
   }
 
   private get(id: string) {
@@ -187,7 +189,15 @@ export class FakeStripe implements StripeGateway {
       status,
       amountMinor,
       currency,
+      succeededAt,
     } = this.get(id);
-    return { id: piId, clientSecret, status, amountMinor, currency };
+    return {
+      id: piId,
+      clientSecret,
+      status,
+      amountMinor,
+      currency,
+      ...(succeededAt ? { succeededAt } : {}),
+    };
   }
 }

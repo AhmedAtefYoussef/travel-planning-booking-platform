@@ -18,6 +18,7 @@ import {
   MAX_TAG_LENGTH,
   PostStatus,
 } from '../schemas/post.schema';
+import { UPLOAD_LIMITS } from '../../../common/contracts/services.contract';
 import { PaginationQueryDto } from '../../../common/pagination/pagination';
 import { normalizeTags } from '../blog-rules';
 
@@ -45,9 +46,21 @@ const BodyRules = () =>
       message: `body must be 1-${MAX_POST_BODY} characters`,
     }),
   );
-const TagsRules = () =>
+/**
+ * `single` (BLG-01 multipart): one `tags` form field arrives as a string, and an empty one means no
+ * tags; either is wrapped into a list. A JSON array is untouched.
+ */
+const TagsRules = (single = false) =>
   applyDecorators(
-    Transform(({ value }: { value: unknown }) => normalizeTags(value)),
+    Transform(({ value }: { value: unknown }) =>
+      normalizeTags(
+        single && typeof value === 'string'
+          ? value === ''
+            ? []
+            : [value]
+          : value,
+      ),
+    ),
     IsArray(),
     ArrayMaxSize(MAX_POST_TAGS, {
       message: `a post has at most ${MAX_POST_TAGS} tags`,
@@ -66,6 +79,30 @@ const StatusRules = () =>
   );
 
 const TAGS_DESCRIPTION = `Up to ${MAX_POST_TAGS} tags, each 1-${MAX_TAG_LENGTH} characters (BLG-08). Tags are trimmed and lowercased, and repeats are dropped, so "Cairo" and "cairo " are the same tag.`;
+
+/** The most bytes one multipart text field may carry: a full body of 4-byte characters. */
+export const MAX_MULTIPART_FIELD_BYTES = MAX_POST_BODY * 4;
+
+/** BLG-01: the multipart/form-data form of CreatePostDto, with the image files (GEN-08). */
+export const CREATE_POST_MULTIPART_SCHEMA = {
+  type: 'object',
+  required: ['title', 'body'],
+  properties: {
+    title: { type: 'string', minLength: 1, maxLength: MAX_POST_TITLE },
+    body: { type: 'string', minLength: 1, maxLength: MAX_POST_BODY },
+    status: { type: 'string', enum: Object.values(PostStatus) },
+    tags: {
+      type: 'array',
+      maxItems: MAX_POST_TAGS,
+      items: { type: 'string', maxLength: MAX_TAG_LENGTH },
+    },
+    images: {
+      type: 'array',
+      maxItems: UPLOAD_LIMITS.maxImagesPerEntity,
+      items: { type: 'string', format: 'binary' },
+    },
+  },
+};
 
 /** BLG-01: create a post as a draft or published. */
 export class CreatePostDto {
@@ -93,7 +130,7 @@ export class CreatePostDto {
     description: TAGS_DESCRIPTION,
   })
   @IsOptional()
-  @TagsRules()
+  @TagsRules(true)
   tags?: string[];
 
   @ApiPropertyOptional({

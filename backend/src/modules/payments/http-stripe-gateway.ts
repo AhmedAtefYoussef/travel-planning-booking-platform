@@ -18,6 +18,8 @@ interface StripeIntentBody {
   status: IntentStatus;
   amount: number;
   currency: string;
+  /** Present as an object when requested with expand[]=latest_charge. */
+  latest_charge?: { created?: number } | string | null;
 }
 
 /**
@@ -62,7 +64,7 @@ export class HttpStripeGateway implements StripeGateway {
     return toIntent(
       await this.call<StripeIntentBody>(
         'GET',
-        `/payment_intents/${encodeURIComponent(id)}`,
+        `/payment_intents/${encodeURIComponent(id)}?expand[]=latest_charge`,
       ),
     );
   }
@@ -176,5 +178,9 @@ function toIntent(b: StripeIntentBody): PaymentIntentInfo {
     status: b.status,
     amountMinor: b.amount,
     currency: b.currency.toUpperCase(),
+    ...(typeof b.latest_charge === 'object' &&
+    typeof b.latest_charge?.created === 'number'
+      ? { succeededAt: new Date(b.latest_charge.created * 1000) }
+      : {}),
   };
 }
