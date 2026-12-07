@@ -4,6 +4,7 @@ import { requireUser } from '@/features/auth/server';
 import { serverApi } from '@/shared/api/server';
 import type { Page, Schemas } from '@/shared/api/types';
 import { ROUTES } from '@/shared/config/routes';
+import { addDays, todayIn } from '@/shared/lib/dates';
 
 export type ManagedHotel = Schemas['HotelDto'];
 
@@ -75,4 +76,72 @@ export async function getHotelReservations(
   if (data) return data as Page<HotelReservation>;
   if (response.status === 404) notFound();
   throw new Error(`Reservations request failed with ${response.status}`);
+}
+
+/** A room as the editor shows it; beds, occupancy and price are known for active rooms only. */
+export type ManagedRoom = {
+  id: string;
+  number: string;
+  type: string;
+  isActive: boolean;
+  details: { beds: number; maxOccupancy: number; priceMinor: number } | null;
+};
+
+/**
+ * HTL-03 to HTL-06 the hotel's rooms, 10 per page, inactive ones included. No endpoint lists them
+ * with all their details yet, so this joins the calendar (every room, with its status) to the hotel
+ * page (beds, occupancy and price of active rooms).
+ */
+export async function listManagedRooms(
+  hotelId: string,
+  page: number,
+): Promise<Page<ManagedRoom>> {
+  const today = todayIn();
+  const [calendar, details] = await Promise.all([
+    getRoomCalendar(hotelId, { from: today, to: addDays(today, 1), page }),
+    activeRoomDetails(hotelId),
+  ]);
+  return {
+    ...calendar,
+    items: calendar.items.map((room) => ({
+      id: room.roomId,
+      number: room.number,
+      type: room.type,
+      isActive: room.isActive,
+      details: details.get(room.roomId) ?? null,
+    })),
+  };
+}
+
+/** One room of this hotel, or a 404 for a room that isn't one of its rooms. */
+export async function getManagedRoom(
+  hotelId: string,
+  roomId: string,
+): Promise<ManagedRoom> {
+  if (!/^[a-f0-9]{24}$/i.test(roomId)) notFound();
+  for (let page = 1; page <= 50; page++) {
+    const rooms = await listManagedRooms(hotelId, page);
+    const room = rooms.items.find((r) => r.id === roomId);
+    if (room) return room;
+    if (page >= rooms.totalPages) break;
+  }
+  notFound();
+}
+
+async function activeRoomDetails(hotelId: string) {
+  const hotel = await getHotelPage(hotelId);
+  return new Map(
+    (hotel?.rooms ?? []).map((r) => [
+      r.id,
+      { beds: r.beds, maxOccupancy: r.maxOccupancy, priceMinor: r.priceMinor },
+    ]),
+  );
+}
+
+async function getHotelPage(hotelId: string) {
+  const api = await serverApi();
+  const { data } = await api.GET('/api/hotels/{id}', {
+    params: { path: { id: hotelId } },
+  });
+  return data ?? null;
 }

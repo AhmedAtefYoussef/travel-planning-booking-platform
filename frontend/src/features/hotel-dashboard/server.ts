@@ -12,3 +12,8 @@ export {
   type HotelReservation,
   type RoomCalendar,
 } from './api/dashboard.server';
+export {
+  getManagedRoom,
+  listManagedRooms,
+  type ManagedRoom,
+} from './api/dashboard.server';

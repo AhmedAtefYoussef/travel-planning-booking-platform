@@ -3384,3 +3384,18 @@ filter), their loaders, the calendar grid and reservations list, and the two das
 blocked night, an unpaid hold, the filters and the 375 px layout against the local demo API and ran lint,
 typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-12-07
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-03, HTL-05 (TRVL-153)
+Prompt:
+Build the hotel rooms editor with the endpoints that exist today (no new backend endpoint), starting with
+the rooms list, adding a room and editing an active room.
+How the output was used:
+Claude added the room rules (API limits, prices in minor units), the room loaders (the calendar's room
+list joined to the hotel page's room details), the API calls, the rooms list, the add and edit forms and
+three pages. I checked them as the demo hotel moderator against the local demo API and ran lint,
+typecheck, tests and build.
+================================================

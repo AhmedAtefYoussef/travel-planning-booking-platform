@@ -39,3 +39,22 @@ export const setHotelPolicies = (
   unwrap(
     api.PUT('/api/hotels/{id}/policies', { params: { path: { id } }, body }),
   );
+
+/** HTL-03: a new room, active with no bookable dates yet. */
+export const createRoom = (id: string, body: Schemas['CreateRoomDto']) =>
+  unwrap(
+    api.POST('/api/hotels/{id}/rooms', { params: { path: { id } }, body }),
+  );
+
+/** HTL-05 / HTL-06: beds, occupancy, price, or isActive to deactivate or reactivate. */
+export const updateRoom = (
+  id: string,
+  roomId: string,
+  body: Schemas['UpdateRoomDto'],
+) =>
+  unwrap(
+    api.PATCH('/api/hotels/{id}/rooms/{roomId}', {
+      params: { path: { id, roomId } },
+      body,
+    }),
+  );

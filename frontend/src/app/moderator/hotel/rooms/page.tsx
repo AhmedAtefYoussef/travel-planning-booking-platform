@@ -1,0 +1,37 @@
+import type { Metadata } from 'next';
+import { pageParam, RoomsTable } from '@/features/hotel-dashboard';
+import {
+  assignedHotelId,
+  listManagedRooms,
+} from '@/features/hotel-dashboard/server';
+import { publicEnv } from '@/shared/config/env';
+import { ROUTES } from '@/shared/config/routes';
+import { PageHeader } from '@/shared/ui/page-header';
+
+export const metadata: Metadata = { title: 'Rooms', robots: { index: false } };
+
+const BASE = `${ROUTES.hotelDashboard}/rooms`;
+
+/**
+ * FE-09 rooms (HTL-03 to HTL-06). Rendering: dynamic SSR per request (private, cookie-scoped data,
+ * brief section 9). Inactive rooms are listed too, so they can be reactivated.
+ */
+export default async function HotelRoomsPage({
+  searchParams,
+}: PageProps<'/moderator/hotel/rooms'>) {
+  const hotelId = await assignedHotelId(BASE);
+  const rooms = await listManagedRooms(hotelId, pageParam(await searchParams));
+  return (
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
+      <PageHeader
+        title="Rooms"
+        description="Add rooms and change their beds, guests and price."
+      />
+      <RoomsTable
+        base={BASE}
+        rooms={rooms}
+        currency={publicEnv.NEXT_PUBLIC_PLATFORM_CURRENCY}
+      />
+    </main>
+  );
+}

@@ -11,3 +11,5 @@ export {
   parseReservationFilter,
   parseWindow,
 } from './model/calendar';
+export { RoomsTable } from './ui/rooms-table';
+export { NewRoomForm, RoomDetailsForm } from './ui/room-forms';
