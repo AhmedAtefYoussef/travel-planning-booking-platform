@@ -1311,6 +1311,7 @@ describe('Swagger contract as an evaluator sees it (vv): GEN-02', () => {
     expect(accepted.sort()).toEqual(
       [
         'PATCH /api/flights/{id} [invalid]',
+        'POST /api/flight-bookings [invalid]',
         'POST /api/flight-bookings/hold [invalid]',
         'POST /api/flight-bookings/quote [invalid]',
         'PATCH /api/hotels/{id}/rooms/{roomId}/availability [overlapping]',

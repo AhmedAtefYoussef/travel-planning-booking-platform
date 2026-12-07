@@ -221,6 +221,60 @@ describe('Flight seat hold (e2e): FLT-22, FLT-19, FLT-21', () => {
     });
   });
 
+  describe('POST /api/flight-bookings (brief route, alias of /quote: FLT-19, FLT-21)', () => {
+    // Built once: adult() numbers its documents per call, which would differ between the two calls.
+    let fixed: { outbound: typeof small; passengers: object[] };
+    const body = () =>
+      (fixed ??= {
+        outbound: small,
+        passengers: [adult({ extraBags: 1, extraBagsWeightKg: 20 }), infant],
+      });
+
+    it('returns exactly what /quote returns for the same input and holds nothing', async () => {
+      const quote = await http()
+        .post('/api/flight-bookings/quote')
+        .set('Cookie', traveller.cookie)
+        .send(body())
+        .expect(200);
+      const alias = await http()
+        .post('/api/flight-bookings')
+        .set('Cookie', traveller.cookie)
+        .send(body())
+        .expect(200);
+      expect(alias.body).toEqual(quote.body);
+      expect(alias.body.totalMinor).toBe(FARE + FARE / 10 + BAG);
+      expect(await seatsLeft(small.flightId)).toBe(5);
+    });
+
+    it('answers the same errors as /quote: 400 for a bad body, 401 without a session, 404 for an unknown flight', async () => {
+      const bad = {
+        outbound: small,
+        passengers: [adult({ extraBags: 1, extraBagsWeightKg: 0 })],
+      };
+      const viaQuote = await http()
+        .post('/api/flight-bookings/quote')
+        .set('Cookie', traveller.cookie)
+        .send(bad)
+        .expect(400);
+      const viaAlias = await http()
+        .post('/api/flight-bookings')
+        .set('Cookie', traveller.cookie)
+        .send(bad)
+        .expect(400);
+      expect(fieldsOf(viaAlias.body)).toEqual(fieldsOf(viaQuote.body));
+      await http().post('/api/flight-bookings').send(body()).expect(401);
+      const missing = {
+        outbound: { ...small, flightId: '64b7f0f0f0f0f0f0f0f0f0f0' },
+        passengers: [adult()],
+      };
+      await http()
+        .post('/api/flight-bookings')
+        .set('Cookie', traveller.cookie)
+        .send(missing)
+        .expect(404);
+    });
+  });
+
   describe('extra baggage weight validation (FLT-19)', () => {
     it.each([0, -1, 1.5])(
       'refuses extraBagsWeightKg %p with 400 on that field',
