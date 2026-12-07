@@ -266,6 +266,16 @@ describe('Refunds (e2e): PAY-03, PAY-04', () => {
         .expect(201)
     ).body.id as string;
     const hmod = `HOTEL_MODERATOR:${new Types.ObjectId().toHexString()}:${hotelId}`;
+    // PAY-02/HTL-09: a hotel can only be booked once it has set its check-in/check-out times.
+    await http()
+      .put(`/api/hotels/${hotelId}/policies`)
+      .set('x-dev-user', hmod)
+      .send({
+        checkInTime: '14:00',
+        checkOutTime: '12:00',
+        cancellationTiers: [],
+      })
+      .expect(200);
     roomId = (
       await http()
         .post(`/api/hotels/${hotelId}/rooms`)

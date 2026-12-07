@@ -52,7 +52,13 @@ function setup(
     staleHolders: jest.fn().mockResolvedValue([]),
     bookNights: jest.fn().mockResolvedValue(opts.booked ?? 2),
     releaseNights: jest.fn().mockResolvedValue(2),
-    getHotelPolicy: jest.fn(),
+    getHotelPolicy: jest.fn().mockResolvedValue({
+      hotelId: s?.hotelId ?? '',
+      hotelName: s?.hotelName ?? '',
+      cancellationTiers: [],
+      checkInTime: '14:00',
+      checkOutTime: '12:00',
+    }),
   };
   const moved = [...(opts.moved ?? [1])];
   const model = {
@@ -252,6 +258,33 @@ describe('HotelBookingsService.hold (HTL-16, HTL-18)', () => {
     const err = await failure(setup(s).service.hold(user, request(s), NOW));
     expect(err).toMatchObject({ status: 409, code: 'PROVIDER_INACTIVE' });
   });
+
+  it.each([
+    ['check-in', { checkInTime: null }],
+    ['check-out', { checkOutTime: null }],
+    ['both', { checkInTime: null, checkOutTime: null }],
+  ])(
+    'refuses a hotel without a %s time with 409 HOTEL_POLICIES_INCOMPLETE and holds nothing (PAY-02)',
+    async (_name, missing) => {
+      const s = stay();
+      const { service, inventory, model } = setup(s);
+      inventory.getHotelPolicy.mockResolvedValue({
+        hotelId: s.hotelId,
+        hotelName: s.hotelName,
+        cancellationTiers: [],
+        checkInTime: '14:00',
+        checkOutTime: '12:00',
+        ...missing,
+      });
+      const err = await failure(service.hold(user, request(s), NOW));
+      expect(err).toMatchObject({
+        status: 409,
+        code: 'HOTEL_POLICIES_INCOMPLETE',
+      });
+      expect(inventory.holdNights).not.toHaveBeenCalled();
+      expect(model.create).not.toHaveBeenCalled();
+    },
+  );
 
   it('takes "today" in the hotel zone: Cairo is already on the next day at 23:30 UTC', async () => {
     const s = stay();

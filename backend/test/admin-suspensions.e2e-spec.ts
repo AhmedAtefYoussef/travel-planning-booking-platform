@@ -186,6 +186,16 @@ function suiteHarness() {
     const moderator = await loginAs(ctx.app, Role.HotelModerator, {
       providerId: hotelId,
     });
+    // PAY-02/HTL-09: a hotel can only be booked once it has set its check-in/check-out times.
+    await http()
+      .put(`/api/hotels/${hotelId}/policies`)
+      .set('Cookie', moderator.cookie)
+      .send({
+        checkInTime: '14:00',
+        checkOutTime: '12:00',
+        cancellationTiers: [],
+      })
+      .expect(200);
     const roomRes = await http()
       .post(`/api/hotels/${hotelId}/rooms`)
       .set('Cookie', moderator.cookie)

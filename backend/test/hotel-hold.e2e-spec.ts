@@ -77,6 +77,17 @@ describe('Hotel room hold (e2e): HTL-16, HTL-18', () => {
     return res.body.id as string;
   };
 
+  const setTimes = (hotel: string, as: string) =>
+    http()
+      .put(`/api/hotels/${hotel}/policies`)
+      .set('x-dev-user', as)
+      .send({
+        checkInTime: '14:00',
+        checkOutTime: '12:00',
+        cancellationTiers: [],
+      })
+      .expect(200);
+
   const hold = (who: LoggedIn | null, body: object) => {
     const req = http().post('/api/hotel-bookings');
     if (who) req.set('Cookie', who.cookie);
@@ -110,6 +121,8 @@ describe('Hotel room hold (e2e): HTL-16, HTL-18', () => {
     hotelId = await mk('Hold Test Hotel');
     otherHotelId = await mk('Other Hold Hotel');
     moderator = `HOTEL_MODERATOR:${new Types.ObjectId().toHexString()}:${hotelId}`;
+    // PAY-02/HTL-09: a hotel can only be booked once it has set its check-in/check-out times.
+    await setTimes(hotelId, moderator);
     owner = await newUser();
     other = await newUser();
   });
@@ -324,6 +337,39 @@ describe('Hotel room hold (e2e): HTL-16, HTL-18', () => {
       ).expect(409);
       expect(res.body.code).toBe('CONFLICT');
       expect(await nightsOf(a)).toBe(0);
+    });
+
+    it('refuses a hotel without check-in/check-out times with 409 HOTEL_POLICIES_INCOMPLETE and holds nothing (PAY-02, HTL-09)', async () => {
+      const bare = (
+        await http()
+          .post('/api/hotels')
+          .set('x-dev-user', 'ADMIN')
+          .send({
+            name: 'No Times Hotel',
+            address: '2 Nile street',
+            cityId: 'cairo',
+          })
+          .expect(201)
+      ).body.id as string;
+      const bareMod = `HOTEL_MODERATOR:${new Types.ObjectId().toHexString()}:${bare}`;
+      const a = await room(bare, bareMod, 2, 5_000);
+      const res = await hold(await newUser(), {
+        hotelId: bare,
+        checkIn: '2028-05-10',
+        checkOut: '2028-05-13',
+        rooms: [{ roomId: a, adults: 1 }],
+      }).expect(409);
+      expect(res.body.code).toBe('HOTEL_POLICIES_INCOMPLETE');
+      expect(await nightsOf(a)).toBe(0);
+      expect(await reservations.countDocuments({ hotelId: bare })).toBe(0);
+      // Once the hotel sets both times the same request is held.
+      await setTimes(bare, bareMod);
+      await hold(await newUser(), {
+        hotelId: bare,
+        checkIn: '2028-05-10',
+        checkOut: '2028-05-13',
+        rooms: [{ roomId: a, adults: 1 }],
+      }).expect(201);
     });
 
     it('refuses a deactivated room with 409 (HTL-06)', async () => {

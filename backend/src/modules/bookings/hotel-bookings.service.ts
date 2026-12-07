@@ -48,6 +48,7 @@ import {
   type CancellationReason,
 } from './booking-cancellation';
 import { assertUnpaidHoldsBelowCap, EXPIRY_BATCH } from './hold-limit';
+import { assertHotelTimesSet } from './hotel-policy-times';
 import { HoldGuard } from './schemas/hold-guard.schema';
 import {
   HotelReservation,
@@ -659,6 +660,9 @@ export class HotelBookingsService implements PayableBooking {
         stay.unavailableReason,
       );
     }
+    // PAY-02/HTL-09: the policies shown before payment need the hotel's check-in/check-out times.
+    const policy = await this.inventory.getHotelPolicy(stay.hotelId);
+    if (policy) assertHotelTimesSet(policy);
     if (!stay.timeZone) {
       // Reference data defect (no airport maps the hotel's city to a zone), not the user's fault.
       this.logger.error(
