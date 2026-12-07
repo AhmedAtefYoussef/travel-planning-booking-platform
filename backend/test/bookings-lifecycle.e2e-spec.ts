@@ -236,6 +236,44 @@ describe('Booking lifecycle (e2e): GEN-11, ACC-12', () => {
       ]);
     });
 
+    it('reports whether a flight ever had a booking: cancelled counts, an expired hold does not (FLT-05)', async () => {
+      const lookup = app.get<FlightBookingsLookup>(FLIGHT_BOOKINGS_LOOKUP);
+      const never = oid();
+      const expiredOnly = oid();
+      const cancelledOnly = oid();
+      const roundTripReturn = oid();
+      await flights.create([
+        flightBooking({ flightId: expiredOnly, status: BookingStatus.Expired }),
+        flightBooking({
+          flightId: cancelledOnly,
+          status: BookingStatus.Cancelled,
+        }),
+      ]);
+      const outbound = flightBooking().segments[0];
+      await flights.create(
+        flightBooking({
+          tripType: 'ROUND_TRIP',
+          status: BookingStatus.Completed,
+          segments: [
+            { ...outbound, flightId: oid() },
+            { ...outbound, flightId: roundTripReturn },
+          ],
+        }),
+      );
+      await expect(lookup.hasEverBeenBooked(never.toHexString())).resolves.toBe(
+        false,
+      );
+      await expect(
+        lookup.hasEverBeenBooked(expiredOnly.toHexString()),
+      ).resolves.toBe(false);
+      await expect(
+        lookup.hasEverBeenBooked(cancelledOnly.toHexString()),
+      ).resolves.toBe(true);
+      await expect(
+        lookup.hasEverBeenBooked(roundTripReturn.toHexString()),
+      ).resolves.toBe(true);
+    });
+
     it('moves the copied times of live bookings when the flight is rescheduled', async () => {
       const flightId = oid();
       const [confirmed, pending, cancelled, other] = await flights.create([
