@@ -84,10 +84,47 @@ export class PostsService {
     private readonly itineraries?: PublicItineraries,
   ) {}
 
-  /** BLG-01: a draft by default; publishing stamps publishedAt. */
-  async create(user: AuthUser, dto: CreatePostDto): Promise<PostDto> {
+  /**
+   * BLG-01: a draft by default; publishing stamps publishedAt. Images sent with the post (GEN-08) are
+   * checked and stored first, so a bad image creates nothing; if the post then fails to save, the files go.
+   */
+  async create(
+    user: AuthUser,
+    dto: CreatePostDto,
+    files: UploadedFileLike[] = [],
+  ): Promise<PostDto> {
     const status = dto.status ?? PostStatus.Draft;
-    const post = await this.posts.create({
+    const _id = new Types.ObjectId();
+    const urls =
+      files.length === 0
+        ? []
+        : (
+            await this.uploads.saveImages(files, {
+              entityType: 'POST',
+              entityId: _id.toHexString(),
+              existingCount: 0,
+            })
+          ).map((image) => image.url);
+    let post: PostDocument;
+    try {
+      post = await this.insert(_id, user, dto, status, urls);
+    } catch (err) {
+      await this.discard(urls);
+      throw err;
+    }
+    return this.toPost(post);
+  }
+
+  private insert(
+    _id: Types.ObjectId,
+    user: AuthUser,
+    dto: CreatePostDto,
+    status: PostStatus,
+    images: string[],
+  ): Promise<PostDocument> {
+    return this.posts.create({
+      _id,
+      images,
       authorId: new Types.ObjectId(user.id),
       title: dto.title,
       body: dto.body,
@@ -95,7 +132,6 @@ export class PostsService {
       status,
       publishedAt: status === PostStatus.Published ? new Date() : null,
     });
-    return this.toPost(post);
   }
 
   /** BLG-04 / BLG-08: the author edits their post. Publishing a draft for the first time stamps publishedAt. */
