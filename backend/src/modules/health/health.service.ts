@@ -5,7 +5,7 @@ import { Connection } from 'mongoose';
 export interface HealthReport {
   status: 'ok' | 'degraded';
   db: 'up' | 'down';
-  /** Replica set name; transactions (HTL-18) need one. Null when unknown or standalone. */
+  /** Replica set name; transactions (HTL-18) need one. Null when unknown, standalone, or in production (not disclosed publicly). */
   replicaSet: string | null;
   uptimeSeconds: number;
   timestamp: string;
@@ -33,7 +33,7 @@ export class HealthService {
     return {
       status: db === 'up' ? 'ok' : 'degraded',
       db,
-      replicaSet,
+      replicaSet: process.env.NODE_ENV === 'production' ? null : replicaSet,
       uptimeSeconds: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
     };
