@@ -293,6 +293,20 @@ describe('PublicItinerariesService (ITN-20, ITN-21)', () => {
       );
     });
 
+    it('keeps the original author on a clone of a clone', async () => {
+      const original = {
+        itineraryId: new Types.ObjectId(),
+        authorId: new Types.ObjectId(),
+        authorName: 'Original Author',
+      };
+      const stored = { ...publicItinerary(), clonedFrom: original };
+      const { service, created } = setup(stored);
+      await service.clone(reader, stored.id);
+      expect(
+        (created[0] as { clonedFrom: Record<string, unknown> }).clonedFrom,
+      ).toEqual(original);
+    });
+
     it('copies the itinerary and its activities in one transaction', async () => {
       const stored = publicItinerary();
       const { service, itineraries, activities, session } = setup(stored);
