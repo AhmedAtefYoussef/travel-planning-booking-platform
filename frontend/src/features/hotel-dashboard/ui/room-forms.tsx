@@ -35,7 +35,7 @@ function NumberFields({
   currency: string;
 }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-3">
+    <div className="grid items-start gap-4 sm:grid-cols-3">
       <FormField label="Beds" required error={errors.beds?.message}>
         {(props) => (
           <Input inputMode="numeric" {...props} {...register('beds')} />
