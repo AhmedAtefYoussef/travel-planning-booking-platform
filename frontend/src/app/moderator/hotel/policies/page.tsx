@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { PoliciesForm } from '@/features/hotel-dashboard';
+import { HotelUnavailable, PoliciesForm } from '@/features/hotel-dashboard';
 import {
   assignedHotelId,
   getManagedHotel,
@@ -7,7 +7,6 @@ import {
 import { ROUTES } from '@/shared/config/routes';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { PageHeader } from '@/shared/ui/page-header';
-import { notFound } from 'next/navigation';
 
 export const metadata: Metadata = {
   title: 'Hotel policies',
@@ -21,8 +20,7 @@ export const metadata: Metadata = {
 export default async function HotelPoliciesPage() {
   const hotelId = await assignedHotelId(`${ROUTES.hotelDashboard}/policies`);
   const hotel = await getManagedHotel(hotelId);
-  // A deactivated hotel is explained on the dashboard's first tab.
-  if (!hotel) notFound();
+  if (!hotel) return <HotelUnavailable />;
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
       <PageHeader

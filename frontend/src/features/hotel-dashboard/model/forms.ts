@@ -120,7 +120,8 @@ export function uploadedImageId(url: string): string | null {
 // HTL-09 times and HTL-10 cancellation tiers ------------------------------------------------
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-const DAYS = /^\d{1,4}$/;
+/** Any whole number of days, 0 or more, as the API takes it (no upper limit). */
+const DAYS = /^\d+$/;
 const PERCENT = /^\d{1,3}(\.\d{1,2})?$/;
 export const MAX_TIERS = 20;
 
@@ -135,7 +136,8 @@ export const policiesSchema = z
             .string()
             .trim()
             .regex(DAYS, 'Enter whole days, 0 or more.')
-            .transform(Number),
+            .transform(Number)
+            .refine(Number.isSafeInteger, 'Enter whole days, 0 or more.'),
           refundPercent: z
             .string()
             .trim()

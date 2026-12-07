@@ -38,8 +38,9 @@ type PoliciesFormProps = {
 export function PoliciesForm({ hotelId, current }: PoliciesFormProps) {
   const form = useForm<PoliciesInput, unknown, PoliciesValues>({
     defaultValues: {
-      checkInTime: current.checkInTime ?? '14:00',
-      checkOutTime: current.checkOutTime ?? '12:00',
+      // Unset times start empty: prefilled defaults would look saved while the hotel page shows none.
+      checkInTime: current.checkInTime ?? '',
+      checkOutTime: current.checkOutTime ?? '',
       cancellationTiers: [...current.cancellationTiers]
         .sort((a, b) => b.daysBefore - a.daysBefore)
         .map((t) => ({
@@ -132,7 +133,7 @@ export function PoliciesForm({ hotelId, current }: PoliciesFormProps) {
                   className="grid items-start gap-3 sm:grid-cols-[1fr_1fr_auto]"
                 >
                   <FormField
-                    label="Days before check-in, at least"
+                    label={`Tier ${i + 1}: days before check-in, at least`}
                     required
                     error={errors.cancellationTiers?.[i]?.daysBefore?.message}
                   >
@@ -145,7 +146,7 @@ export function PoliciesForm({ hotelId, current }: PoliciesFormProps) {
                     )}
                   </FormField>
                   <FormField
-                    label="Refund (%)"
+                    label={`Tier ${i + 1}: refund (%)`}
                     required
                     error={
                       errors.cancellationTiers?.[i]?.refundPercent?.message

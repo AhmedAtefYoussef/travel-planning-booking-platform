@@ -159,6 +159,14 @@ describe('hotel policies (HTL-09, HTL-10)', () => {
     );
   });
 
+  it('takes any whole number of days, with no upper limit', () => {
+    const tiers = policiesSchema.parse({
+      ...valid,
+      cancellationTiers: [{ daysBefore: '36500', refundPercent: '100' }],
+    }).cancellationTiers;
+    expect(tiers).toEqual([{ daysBefore: 36500, refundPercent: 100 }]);
+  });
+
   it('flags a repeated threshold on the later tier', () => {
     const result = policiesSchema.safeParse({
       ...valid,

@@ -1,16 +1,17 @@
-import { ShieldOff } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { PhotosManager, ProfileForm } from '@/features/hotel-dashboard';
+import {
+  HotelUnavailable,
+  PhotosManager,
+  ProfileForm,
+} from '@/features/hotel-dashboard';
 import {
   assignedHotelId,
   getManagedHotel,
 } from '@/features/hotel-dashboard/server';
 import { listDestinations } from '@/features/hotels/server';
-import { ROUTES } from '@/shared/config/routes';
 import { buttonVariants } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
-import { EmptyState } from '@/shared/ui/empty-state';
 import { PageHeader } from '@/shared/ui/page-header';
 
 export const metadata: Metadata = {
@@ -29,7 +30,7 @@ export default async function HotelDashboardPage() {
     getManagedHotel(hotelId),
     listDestinations(),
   ]);
-  if (!hotel) return <Deactivated />;
+  if (!hotel) return <HotelUnavailable />;
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
       <PageHeader
@@ -62,27 +63,6 @@ export default async function HotelDashboardPage() {
           </CardContent>
         </Card>
       </div>
-    </main>
-  );
-}
-
-/** ACC-15: an admin deactivated the hotel, so the API hides it and refuses every change. */
-function Deactivated() {
-  return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
-      <EmptyState
-        icon={ShieldOff}
-        title="Your hotel is not available"
-        description="An admin has deactivated it, so travellers cannot find it and it cannot be changed. Contact the platform admin to have it reactivated."
-        action={
-          <Link
-            href={ROUTES.home}
-            className={buttonVariants({ variant: 'outline' })}
-          >
-            Back to the home page
-          </Link>
-        }
-      />
     </main>
   );
 }

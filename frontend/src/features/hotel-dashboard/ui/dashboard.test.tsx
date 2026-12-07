@@ -229,3 +229,55 @@ describe('PoliciesForm (HTL-09, HTL-10)', () => {
     expect(setHotelPolicies).not.toHaveBeenCalled();
   });
 });
+
+describe('PoliciesForm for a hotel without times yet (HTL-09)', () => {
+  it('starts the times empty and saves once they are filled in', async () => {
+    setHotelPolicies.mockResolvedValue({});
+    render(
+      <PoliciesForm
+        hotelId="h1"
+        current={{
+          checkInTime: null,
+          checkOutTime: null,
+          cancellationTiers: [],
+        }}
+      />,
+    );
+    const checkIn = screen.getByLabelText(/check-in from/i) as HTMLInputElement;
+    const checkOut = screen.getByLabelText(/check-out by/i) as HTMLInputElement;
+    expect(checkIn.value).toBe('');
+    expect(checkOut.value).toBe('');
+    const save = screen.getByRole('button', { name: 'Save policies' });
+    expect(save).toBeDisabled();
+    fireEvent.change(checkIn, { target: { value: '15:00' } });
+    fireEvent.change(checkOut, { target: { value: '11:00' } });
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(setHotelPolicies).toHaveBeenCalledWith('h1', {
+        checkInTime: '15:00',
+        checkOutTime: '11:00',
+        cancellationTiers: [],
+      }),
+    );
+  });
+
+  it('numbers each tier row for screen readers', () => {
+    render(
+      <PoliciesForm
+        hotelId="h1"
+        current={{
+          checkInTime: '14:00',
+          checkOutTime: '12:00',
+          cancellationTiers: [
+            { daysBefore: 7, refundPercent: 100 },
+            { daysBefore: 2, refundPercent: 50 },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByLabelText(/tier 2: days before check-in/i)).toHaveValue(
+      '2',
+    );
+  });
+});
