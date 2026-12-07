@@ -1017,9 +1017,7 @@ describe('Backend enforcement and salted hashes (vv): GEN-13', () => {
         'POST /api/payments/webhook',
         'POST /api/diagnostics/validation',
         'GET /api/diagnostics/rows',
-        'POST /api/diagnostics/records',
         'GET /api/diagnostics/records/:id',
-        'POST /api/diagnostics/password-hash',
       ].sort(),
     );
   });
