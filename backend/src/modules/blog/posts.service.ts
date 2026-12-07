@@ -338,7 +338,8 @@ export class PostsService {
    */
   async listPublic(query: ListPostsQueryDto): Promise<Page<PostSummaryDto>> {
     const filter: FilterQuery<Post> = await this.publicFilter();
-    if (query.tag) filter.tags = query.tag;
+    // $eq keeps the tag a literal even if a non-string ever got past the DTO (NoSQL injection).
+    if (query.tag) filter.tags = { $eq: query.tag };
     let sort: Record<string, SortOrder> = { publishedAt: -1 };
     if (query.q) {
       const pattern = keywordPattern(query.q);
