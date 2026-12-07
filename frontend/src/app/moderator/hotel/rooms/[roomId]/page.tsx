@@ -1,7 +1,11 @@
 import { ArrowLeft } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
-import { RoomDetailsForm } from '@/features/hotel-dashboard';
+import {
+  RoomDatesForm,
+  RoomDetailsForm,
+  RoomStatusActions,
+} from '@/features/hotel-dashboard';
 import {
   assignedHotelId,
   getManagedRoom,
@@ -51,7 +55,7 @@ export default async function ManageRoomPage({
           </Link>
         }
       />
-      <div className="grid max-w-3xl gap-6">
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
         <Card>
           <CardHeader>
             <CardTitle>Beds, guests and price</CardTitle>
@@ -70,6 +74,42 @@ export default async function ManageRoomPage({
                 price.
               </p>
             )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Bookable dates</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            <p className="text-sm text-muted-foreground">
+              Add the dates this room can be booked. They can&apos;t overlap
+              dates it&apos;s already bookable for; the calendar shows them.
+            </p>
+            <RoomDatesForm hotelId={hotelId} room={room} mode="add" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Block or unblock nights</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            <p className="text-sm text-muted-foreground">
+              Blocked nights can&apos;t be booked, e.g. for repairs. Booked or
+              held nights can&apos;t be blocked.
+            </p>
+            <RoomDatesForm hotelId={hotelId} room={room} mode="blocks" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Room status</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <RoomStatusActions
+              hotelId={hotelId}
+              room={room}
+              roomsHref={ROOMS}
+            />
           </CardContent>
         </Card>
       </div>

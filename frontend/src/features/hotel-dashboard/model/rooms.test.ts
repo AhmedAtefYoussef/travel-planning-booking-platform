@@ -3,7 +3,9 @@ import {
   newRoomSchema,
   roomDetailsSchema,
   toMajorText,
+  toRange,
   toRoomNumbers,
+  validateRange,
 } from './rooms';
 
 describe('room rules (HTL-03, HTL-05)', () => {
@@ -44,5 +46,34 @@ describe('room rules (HTL-03, HTL-05)', () => {
   it('shows a stored price the way it would be typed', () => {
     expect(toMajorText(12000, 'USD')).toBe('120.00');
     expect(toMajorText(500, 'JPY')).toBe('500');
+  });
+});
+
+describe('date ranges (HTL-04, HTL-06)', () => {
+  const today = '2028-03-01';
+
+  it('accepts a future range and builds the API item', () => {
+    const range = { checkIn: '2028-03-10', checkOut: '2028-03-20' };
+    expect(validateRange(range, today)).toEqual({});
+    expect(toRange(range)).toEqual({ from: '2028-03-10', to: '2028-03-20' });
+  });
+
+  it('refuses missing, backwards, past and too-long ranges', () => {
+    expect(validateRange({ checkIn: '', checkOut: '' }, today)).toEqual({
+      checkIn: expect.any(String),
+      checkOut: expect.any(String),
+    });
+    expect(
+      validateRange({ checkIn: '2028-03-10', checkOut: '2028-03-10' }, today)
+        .checkOut,
+    ).toMatch(/after the first night/);
+    expect(
+      validateRange({ checkIn: '2028-02-01', checkOut: '2028-03-01' }, today)
+        .checkOut,
+    ).toMatch(/after today/);
+    expect(
+      validateRange({ checkIn: '2028-03-02', checkOut: '2029-03-04' }, today)
+        .checkOut,
+    ).toMatch(/at most 366/);
   });
 });

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/api/errors';
+import { RoomStatusActions, roomActionMessage } from './room-actions';
 import { NewRoomForm } from './room-forms';
 
 const push = vi.fn();
@@ -9,9 +10,15 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
 
 const createRoom = vi.fn();
+const deleteRoom = vi.fn();
+const updateRoom = vi.fn();
 vi.mock('../api/mutations', () => ({
   createRoom: (...a: unknown[]) => createRoom(...a),
-  updateRoom: vi.fn(),
+  deleteRoom: (...a: unknown[]) => deleteRoom(...a),
+  updateRoom: (...a: unknown[]) => updateRoom(...a),
+  addRoomRanges: vi.fn(),
+  blockRoomNights: vi.fn(),
+  unblockRoomNights: vi.fn(),
 }));
 
 const conflict = (message: string, fieldErrors = {}) =>
@@ -67,5 +74,62 @@ describe('NewRoomForm (HTL-03)', () => {
       await screen.findByText('number already exists'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/A record with this/)).not.toBeInTheDocument();
+  });
+});
+
+describe('room refusals (HTL-05, HTL-06)', () => {
+  it("gives a 409's own reason, as a sentence, without the refresh hint", () => {
+    expect(
+      roomActionMessage(
+        conflict(
+          'A range overlaps dates this room is already bookable for. Nothing was added',
+        ),
+      ),
+    ).toBe(
+      'A range overlaps dates this room is already bookable for. Nothing was added.',
+    );
+  });
+
+  it('explains why a reserved room cannot be deleted, after asking', async () => {
+    deleteRoom.mockRejectedValue(
+      conflict(
+        'Room 102 has been reserved, so it cannot be deleted. Deactivate it instead (isActive: false)',
+      ),
+    );
+    render(
+      <RoomStatusActions
+        hotelId="h1"
+        room={{ id: 'r2', number: '102', isActive: true }}
+        roomsHref="/rooms"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Delete room' }));
+    expect(deleteRoom).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      dialog.querySelector('button[data-variant="destructive"]') as HTMLElement,
+    );
+    expect(
+      await screen.findByText(
+        "Room 102 has been reserved before, so it can't be deleted. Deactivate it instead.",
+      ),
+    ).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('deactivates after asking', async () => {
+    updateRoom.mockResolvedValue({});
+    render(
+      <RoomStatusActions
+        hotelId="h1"
+        room={{ id: 'r2', number: '102', isActive: true }}
+        roomsHref="/rooms"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate room' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Deactivate' }));
+    await waitFor(() =>
+      expect(updateRoom).toHaveBeenCalledWith('h1', 'r2', { isActive: false }),
+    );
   });
 });

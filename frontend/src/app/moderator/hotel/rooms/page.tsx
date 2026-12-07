@@ -25,7 +25,7 @@ export default async function HotelRoomsPage({
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
       <PageHeader
         title="Rooms"
-        description="Add rooms and change their beds, guests and price."
+        description="Add rooms, set the dates they can be booked, block nights, and deactivate or delete rooms."
       />
       <RoomsTable
         base={BASE}

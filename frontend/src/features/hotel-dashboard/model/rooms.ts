@@ -3,6 +3,7 @@
  * the moderator sees problems before saving (GEN-16). The API stays the authority (GEN-13). Pure.
  */
 import { z } from 'zod';
+import { addDays, isIsoDate, nightsBetween } from '@/shared/lib/dates';
 import { minorDigits, toMinorUnits } from '@/shared/lib/format';
 
 const PRICE = /^\d{1,9}(\.\d{1,3})?$/;
@@ -61,6 +62,42 @@ export function toRoomNumbers(
 export function toMajorText(minor: number, currency: string): string {
   const digits = minorDigits(currency);
   return (minor / 10 ** digits).toFixed(digits);
+}
+
+/** The API's range limit: a range covers at most 366 nights. */
+export const MAX_RANGE_NIGHTS = 366;
+
+export type RangeErrors = Partial<Record<'checkIn' | 'checkOut', string>>;
+
+/**
+ * A date range {from, to} as the room endpoints take it: `from` the first night, `to` the first night
+ * not included, after today, at most 366 nights. (Keys follow DateRangeFields: checkIn/checkOut.)
+ */
+export function validateRange(
+  range: { checkIn: string; checkOut: string },
+  today: string,
+): RangeErrors {
+  const errors: RangeErrors = {};
+  if (!isIsoDate(range.checkIn)) errors.checkIn = 'Choose the first night.';
+  if (!isIsoDate(range.checkOut)) errors.checkOut = 'Choose the end date.';
+  if (Object.keys(errors).length) return errors;
+  const nights = nightsBetween(range.checkIn, range.checkOut);
+  if (nights < 1) errors.checkOut = 'The end must be after the first night.';
+  else if (range.checkOut <= today)
+    errors.checkOut = 'The range must end after today.';
+  else if (nights > MAX_RANGE_NIGHTS)
+    errors.checkOut = `A range covers at most ${MAX_RANGE_NIGHTS} nights.`;
+  return errors;
+}
+
+/** The {from, to} body item for a validated range. */
+export function toRange(range: { checkIn: string; checkOut: string }) {
+  return { from: range.checkIn, to: range.checkOut };
+}
+
+/** A sensible starting range: the next 30 nights from today. */
+export function defaultRange(today: string) {
+  return { checkIn: today, checkOut: addDays(today, 30) };
 }
 
 export type RoomDetailsValues = z.output<typeof roomDetailsSchema>;

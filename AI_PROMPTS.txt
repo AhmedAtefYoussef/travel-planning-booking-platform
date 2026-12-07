@@ -3399,3 +3399,18 @@ list joined to the hotel page's room details), the API calls, the rooms list, th
 three pages. I checked them as the demo hotel moderator against the local demo API and ran lint,
 typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-12-07
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-04, HTL-06 (TRVL-153)
+Prompt:
+Finish the rooms editor: add bookable dates, block and unblock nights, deactivate, reactivate and delete a
+room, each behind the API's rules.
+How the output was used:
+Claude added the date-range rules (after today, up to 366 nights), the range and status API calls, the
+dates and status actions on the room page, and plain wording for refusals (overlaps, held nights, a room
+that was reserved). I walked through every action as the demo hotel moderator against the local demo API
+and ran lint, typecheck, tests and build.
+================================================

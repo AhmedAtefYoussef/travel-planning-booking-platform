@@ -58,3 +58,40 @@ export const updateRoom = (
       body,
     }),
   );
+
+/** HTL-06: only a room that was never reserved (409 otherwise: deactivate it instead). */
+export const deleteRoom = (id: string, roomId: string) =>
+  unwrap(
+    api.DELETE('/api/hotels/{id}/rooms/{roomId}', {
+      params: { path: { id, roomId } },
+    }),
+  );
+
+type Ranges = { ranges: { from: string; to: string }[] };
+
+/** HTL-04: more bookable dates (409 if they overlap dates already bookable). */
+export const addRoomRanges = (id: string, roomId: string, body: Ranges) =>
+  unwrap(
+    api.POST('/api/hotels/{id}/rooms/{roomId}/availability', {
+      params: { path: { id, roomId } },
+      body,
+    }),
+  );
+
+/** HTL-06: block nights; booked or held nights are refused (409). */
+export const blockRoomNights = (id: string, roomId: string, body: Ranges) =>
+  unwrap(
+    api.POST('/api/hotels/{id}/rooms/{roomId}/blocks', {
+      params: { path: { id, roomId } },
+      body,
+    }),
+  );
+
+/** HTL-06: unblock nights; nights that aren't blocked are left alone. */
+export const unblockRoomNights = (id: string, roomId: string, body: Ranges) =>
+  unwrap(
+    api.DELETE('/api/hotels/{id}/rooms/{roomId}/blocks', {
+      params: { path: { id, roomId } },
+      body,
+    }),
+  );
