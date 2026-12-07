@@ -9,7 +9,11 @@ import { isApiError } from '@/shared/api/errors';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Spinner } from '@/shared/ui/spinner';
-import { deleteHotelImage, uploadHotelImages } from '../api/mutations';
+import {
+  deleteHotelImage,
+  updateHotel,
+  uploadHotelImages,
+} from '../api/mutations';
 import { MAX_PHOTOS, photosProblem, uploadedImageId } from '../model/forms';
 
 type PhotosManagerProps = {
@@ -50,11 +54,18 @@ export function PhotosManager({ hotel }: PhotosManagerProps) {
     }
   }
 
+  /**
+   * An uploaded photo is deleted with its file. An outside link (older data; new photos can only be
+   * uploaded) is dropped from the hotel's photo list, the only way to free its slot.
+   */
   async function remove(url: string) {
     const imageId = uploadedImageId(url);
-    if (!imageId) return;
-    await deleteHotelImage(hotel.id, imageId);
-    toast.success('Photo deleted');
+    if (imageId) await deleteHotelImage(hotel.id, imageId);
+    else
+      await updateHotel(hotel.id, {
+        photos: hotel.photos.filter((p) => p !== url),
+      });
+    toast.success(imageId ? 'Photo deleted' : 'Photo link removed');
     router.refresh();
   }
 
@@ -74,26 +85,28 @@ export function PhotosManager({ hotel }: PhotosManagerProps) {
                 alt={`Photo ${i + 1} of ${hotel.name}`}
                 className="aspect-video w-full rounded-lg object-cover"
               />
-              {uploadedImageId(src) ? (
-                <ConfirmDialog
-                  trigger={
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Delete photo ${i + 1}`}
-                    >
-                      <Trash2 aria-hidden="true" />
-                      Delete
-                    </Button>
-                  }
-                  title={`Delete photo ${i + 1}?`}
-                  description="Travellers will no longer see it, and the file is removed from the server. This cannot be undone."
-                  confirmLabel="Delete photo"
-                  destructive
-                  onConfirm={() => remove(src)}
-                />
-              ) : null}
+              <ConfirmDialog
+                trigger={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Delete photo ${i + 1}`}
+                  >
+                    <Trash2 aria-hidden="true" />
+                    Delete
+                  </Button>
+                }
+                title={`Delete photo ${i + 1}?`}
+                description={
+                  uploadedImageId(src)
+                    ? 'Travellers will no longer see it, and the file is removed from the server. This cannot be undone.'
+                    : 'This photo is a link to another website. Travellers will no longer see it; to show it again, upload the image.'
+                }
+                confirmLabel="Delete photo"
+                destructive
+                onConfirm={() => remove(src)}
+              />
             </li>
           ))}
         </ul>
@@ -106,13 +119,15 @@ export function PhotosManager({ hotel }: PhotosManagerProps) {
           multiple
           accept="image/jpeg,image/png"
           className="sr-only"
-          aria-describedby="hotel-photos-hint"
+          tabIndex={-1}
+          aria-hidden="true"
           onChange={onChange}
         />
         <div>
           <Button
             type="button"
             variant="outline"
+            aria-describedby="hotel-photos-hint"
             disabled={busy || full}
             onClick={() => input.current?.click()}
           >

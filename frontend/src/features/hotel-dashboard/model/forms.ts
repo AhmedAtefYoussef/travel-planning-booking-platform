@@ -11,17 +11,56 @@ export const MAX_PHOTOS = 5;
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const PHOTO_TYPES = ['image/jpeg', 'image/png'];
 
+/** The API's UpdateHotelDto limits. */
+export const PROFILE_LIMITS = {
+  name: 100,
+  address: 200,
+  description: 2000,
+  amenities: 30,
+  amenity: 50,
+} as const;
+
 export const profileSchema = z.object({
-  name: z.string().trim().min(2, 'Enter at least 2 characters.'),
-  address: z.string().trim().min(5, 'Enter at least 5 characters.'),
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Enter at least 2 characters.')
+    .max(PROFILE_LIMITS.name, `Use at most ${PROFILE_LIMITS.name} characters.`),
+  address: z
+    .string()
+    .trim()
+    .min(5, 'Enter at least 5 characters.')
+    .max(
+      PROFILE_LIMITS.address,
+      `Use at most ${PROFILE_LIMITS.address} characters.`,
+    ),
   cityId: z.string().min(1, 'Choose the city.'),
-  description: z.string().trim(),
-  /** '' means no star class; otherwise 1 to 5. */
+  description: z
+    .string()
+    .trim()
+    .max(
+      PROFILE_LIMITS.description,
+      `Use at most ${PROFILE_LIMITS.description} characters.`,
+    ),
+  /** '' means no star class (only offered while the hotel has none); otherwise 1 to 5. */
   starClass: z.enum(['', '1', '2', '3', '4', '5'], {
     error: 'Choose 1 to 5 stars.',
   }),
   /** One amenity per line or separated by commas, as typed. */
-  amenities: z.string(),
+  amenities: z.string().superRefine((text, ctx) => {
+    const list = parseAmenities(text);
+    if (list.length > PROFILE_LIMITS.amenities)
+      ctx.addIssue({
+        code: 'custom',
+        message: `List at most ${PROFILE_LIMITS.amenities} amenities.`,
+      });
+    const long = list.find((a) => a.length > PROFILE_LIMITS.amenity);
+    if (long)
+      ctx.addIssue({
+        code: 'custom',
+        message: `"${long.slice(0, 20)}…" is longer than ${PROFILE_LIMITS.amenity} characters.`,
+      });
+  }),
 });
 export type ProfileInput = z.input<typeof profileSchema>;
 

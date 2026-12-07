@@ -39,6 +39,25 @@ describe('hotel profile form (HTL-01)', () => {
     ).not.toHaveProperty('starClass');
   });
 
+  it('checks the API maxima: name, address, description and amenities', () => {
+    const issues = (values: Record<string, string>) =>
+      profileSchema
+        .safeParse({ ...valid, ...values })
+        .error?.issues.map((i) => i.path[0]);
+    expect(issues({ name: 'n'.repeat(101) })).toEqual(['name']);
+    expect(issues({ address: 'a'.repeat(201) })).toEqual(['address']);
+    expect(issues({ description: 'd'.repeat(2001) })).toEqual(['description']);
+    expect(
+      issues({
+        amenities: Array.from({ length: 31 }, (_, i) => `A${i}`).join(','),
+      }),
+    ).toEqual(['amenities']);
+    expect(issues({ amenities: 'x'.repeat(51) })).toEqual(['amenities']);
+    expect(
+      issues({ name: 'n'.repeat(100), amenities: 'x'.repeat(50) }),
+    ).toBeUndefined();
+  });
+
   it('checks the API limits before saving', () => {
     const errors = profileSchema.safeParse({
       ...valid,

@@ -85,10 +85,19 @@ export function ProfileForm({ hotel, destinations }: ProfileFormProps) {
               />
             )}
           </FormField>
-          <FormField label="Stars" error={errors.starClass?.message}>
+          <FormField
+            label="Stars"
+            hint={
+              hotel.starClass
+                ? 'Stars can be changed but not removed.'
+                : undefined
+            }
+            error={errors.starClass?.message}
+          >
             {(props) => (
               <NativeSelect {...props} {...register('starClass')}>
-                <option value="">Not rated</option>
+                {/* The API can't clear a star class, so "Not rated" only exists until one is set. */}
+                {hotel.starClass ? null : <option value="">Not rated</option>}
                 {[1, 2, 3, 4, 5].map((n) => (
                   <option key={n} value={String(n)}>
                     {n} star{n === 1 ? '' : 's'}

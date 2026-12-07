@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/shared/api/errors';
 import { PhotosManager } from './photos-manager';
+import { ProfileForm } from './profile-form';
 
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
@@ -8,9 +10,11 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
 
 const uploadHotelImages = vi.fn();
 const deleteHotelImage = vi.fn();
+const updateHotel = vi.fn();
 vi.mock('../api/mutations', () => ({
   uploadHotelImages: (...a: unknown[]) => uploadHotelImages(...a),
   deleteHotelImage: (...a: unknown[]) => deleteHotelImage(...a),
+  updateHotel: (...a: unknown[]) => updateHotel(...a),
 }));
 
 const HOTEL = { id: 'h1', name: 'Nile View', photos: [] as string[] };
@@ -77,5 +81,90 @@ describe('PhotosManager (GEN-08, HTL-01)', () => {
     await waitFor(() =>
       expect(deleteHotelImage).toHaveBeenCalledWith('h1', id),
     );
+  });
+
+  it('removes an outside-link photo from the list, after asking', async () => {
+    updateHotel.mockResolvedValue({});
+    const kept = '/uploads/hotels/3f2b8c1e-5d4a-4b7f-9e2a-1c3d5e7f9a0b.png';
+    const link = 'https://example.com/old.jpg';
+    render(<PhotosManager hotel={{ ...HOTEL, photos: [link, kept] }} />);
+    fireEvent.click(screen.getByRole('button', { name: /delete photo 1/i }));
+    expect(
+      await screen.findByText(/link to another website/),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete photo' }));
+    await waitFor(() =>
+      expect(updateHotel).toHaveBeenCalledWith('h1', { photos: [kept] }),
+    );
+    expect(deleteHotelImage).not.toHaveBeenCalled();
+  });
+});
+
+describe('ProfileForm (HTL-01, GEN-02)', () => {
+  const hotel = {
+    id: 'h1',
+    name: 'Nile View',
+    address: '12 Corniche El Nil',
+    cityId: 'cairo',
+    description: 'Riverside.',
+    starClass: 4,
+    amenities: ['WiFi'],
+  };
+  const destinations = [
+    {
+      code: 'EG',
+      name: 'Egypt',
+      cities: [{ cityId: 'cairo', name: 'Cairo' }],
+    },
+  ];
+
+  it('keeps Save disabled until something changes', () => {
+    render(<ProfileForm hotel={hotel} destinations={destinations} />);
+    const save = screen.getByRole('button', { name: 'Save details' });
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/hotel name/i), {
+      target: { value: 'Nile View Hotel' },
+    });
+    expect(save).toBeEnabled();
+  });
+
+  it("puts the API's field errors on their inputs", async () => {
+    updateHotel.mockRejectedValue(
+      new ApiError({
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        message: 'Validation failed',
+        fieldErrors: { address: 'address is too long' },
+      }),
+    );
+    render(<ProfileForm hotel={hotel} destinations={destinations} />);
+    fireEvent.change(screen.getByLabelText(/hotel name/i), {
+      target: { value: 'Nile View Hotel' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save details' }));
+    expect(await screen.findByText('address is too long')).toBeInTheDocument();
+    expect(screen.getByLabelText(/address/i)).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+  });
+
+  it('offers "Not rated" only while the hotel has no stars', () => {
+    const { unmount } = render(
+      <ProfileForm hotel={hotel} destinations={destinations} />,
+    );
+    expect(
+      screen.queryByRole('option', { name: 'Not rated' }),
+    ).not.toBeInTheDocument();
+    unmount();
+    render(
+      <ProfileForm
+        hotel={{ ...hotel, starClass: null }}
+        destinations={destinations}
+      />,
+    );
+    expect(
+      screen.getByRole('option', { name: 'Not rated' }),
+    ).toBeInTheDocument();
   });
 });
