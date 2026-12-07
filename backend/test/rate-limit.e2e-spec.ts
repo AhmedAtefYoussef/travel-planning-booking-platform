@@ -75,3 +75,61 @@ describe('Rate limiting (e2e): per-IP limits on credentials, payments and the AP
     await request(server).get('/api/health').expect(200);
   });
 });
+
+/** ACC-05 / GEN-13: the password-confirming routes share login's stricter limit, so a hijacked session cannot guess the password. */
+describe('Rate limiting (e2e): password-confirming routes use the credentials limit', () => {
+  let app: INestApplication<App>;
+  const previous = process.env.RATE_LIMIT_ENABLED;
+  let cookie: string;
+
+  beforeAll(async () => {
+    process.env.RATE_LIMIT_ENABLED = 'true';
+    app = await createTestApp();
+    const server = app.getHttpServer();
+    const email = 'limit.user@example.com';
+    await request(server)
+      .post('/api/auth/register')
+      .send({ name: 'Lim', email, password: 'Travel2026', acceptTerms: true })
+      .expect(201);
+    const res = await request(server)
+      .post('/api/auth/login')
+      .send({ email, password: 'Travel2026' })
+      .expect(200);
+    cookie = (res.headers['set-cookie'] as unknown as string[])
+      .map((c) => c.split(';')[0])
+      .join('; ');
+  });
+
+  afterAll(async () => {
+    await app.close();
+    if (previous === undefined) delete process.env.RATE_LIMIT_ENABLED;
+    else process.env.RATE_LIMIT_ENABLED = previous;
+  });
+
+  it('refuses the 11th PATCH /auth/change-password in a minute with 429 and a Retry-After', async () => {
+    const attempt = () =>
+      request(app.getHttpServer())
+        .patch('/api/auth/change-password')
+        .set('Cookie', cookie)
+        .send({ currentPassword: 'WrongPass1', newPassword: 'Journey2027' });
+    for (let i = 0; i < CREDENTIALS_RATE_LIMIT; i += 1) {
+      await attempt().expect(400);
+    }
+    const res = await attempt().expect(429);
+    expect(res.body).toMatchObject({ code: 'TOO_MANY_REQUESTS' });
+    expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
+  });
+
+  it('refuses the 11th DELETE /users/me in a minute, counted apart from change-password', async () => {
+    const attempt = () =>
+      request(app.getHttpServer())
+        .delete('/api/users/me')
+        .set('Cookie', cookie)
+        .send({ password: 'WrongPass1' });
+    for (let i = 0; i < CREDENTIALS_RATE_LIMIT; i += 1) {
+      await attempt().expect(400);
+    }
+    const res = await attempt().expect(429);
+    expect(res.body).toMatchObject({ code: 'TOO_MANY_REQUESTS' });
+  });
+});

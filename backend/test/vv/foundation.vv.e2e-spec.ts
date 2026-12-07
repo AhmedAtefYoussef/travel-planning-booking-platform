@@ -606,6 +606,12 @@ describe('Fixed page size of 10 on every list (vv): GEN-05', () => {
       url: '/api/posts/mine?',
       headers: { 'x-dev-user': 'USER:6af0f1c2c77901aa9f228701' },
     },
+    {
+      // GEN-10: the signed-in reader's view of a post's comments (own hidden ones included).
+      url: `/api/posts/mine/${VV_COMMENTED_POST}/comments?`,
+      docPath: '/api/posts/mine/{id}/comments',
+      headers: { 'x-dev-user': 'USER:6af0f1c2c77901aa9f228701' },
+    },
     // BLG-08: the posts behind a tag link.
     { url: '/api/tags/egypt/posts?', docPath: '/api/tags/{tag}/posts' },
     {
@@ -634,6 +640,18 @@ describe('Fixed page size of 10 on every list (vv): GEN-05', () => {
       docPath: '/api/itineraries/{id}/flights',
       headers: { 'x-dev-user': `USER:${ITN_USER}` },
       envelope: (body) => body.outbound as Record<string, unknown>,
+    },
+    {
+      // ITN-14: the itinerary's budget entries.
+      url: `/api/itineraries/${ITN_ID}/budgets?`,
+      docPath: '/api/itineraries/{id}/budgets',
+      headers: { 'x-dev-user': `USER:${ITN_USER}` },
+    },
+    {
+      // ITN-16: the itinerary's intercity transport costs.
+      url: `/api/itineraries/${ITN_ID}/transport-costs?`,
+      docPath: '/api/itineraries/{id}/transport-costs',
+      headers: { 'x-dev-user': `USER:${ITN_USER}` },
     },
   ];
   /**
@@ -995,13 +1013,12 @@ describe('Backend enforcement and salted hashes (vv): GEN-13', () => {
         // ITN-21: guests search and view public itineraries (read-only).
         'GET /api/itineraries/public/search',
         'GET /api/itineraries/public/:id',
+        'GET /api/itineraries/public/:id/budget-summary',
         // PAY-01: Stripe calls it without a session; the Stripe-Signature check is its authentication.
         'POST /api/payments/webhook',
         'POST /api/diagnostics/validation',
         'GET /api/diagnostics/rows',
-        'POST /api/diagnostics/records',
         'GET /api/diagnostics/records/:id',
-        'POST /api/diagnostics/password-hash',
       ].sort(),
     );
   });
@@ -1294,6 +1311,7 @@ describe('Swagger contract as an evaluator sees it (vv): GEN-02', () => {
     expect(accepted.sort()).toEqual(
       [
         'PATCH /api/flights/{id} [invalid]',
+        'POST /api/flight-bookings [invalid]',
         'POST /api/flight-bookings/hold [invalid]',
         'POST /api/flight-bookings/quote [invalid]',
         'PATCH /api/hotels/{id}/rooms/{roomId}/availability [overlapping]',

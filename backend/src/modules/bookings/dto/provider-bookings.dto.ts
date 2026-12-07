@@ -81,6 +81,13 @@ export class ManagedFlightDto {
   @ApiProperty({ example: 'CAI' }) from!: string;
   @ApiProperty({ example: 'DXB' }) to!: string;
   @ApiProperty() departureUtc!: Date;
+  @ApiPropertyOptional({
+    example: '2027-12-01T14:30:00.000+02:00',
+    description:
+      'GEN-06: departure in the departure airport local time; absent when the airport time zone is unknown',
+  })
+  departureLocal?: string;
+  @ApiPropertyOptional({ example: 'Africa/Cairo' }) departureTimeZone?: string;
   @ApiProperty({ example: '2027-12-01', description: 'Departure airport date' })
   departureLocalDate!: string;
   @ApiProperty({ example: 'SCHEDULED' }) status!: string;

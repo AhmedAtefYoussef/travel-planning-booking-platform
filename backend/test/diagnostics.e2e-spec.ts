@@ -103,8 +103,10 @@ describe('Diagnostics (dev-only Swagger demos, e2e): GEN-02, GEN-05, GEN-13', ()
   describe('GEN-02 persistence errors', () => {
     it('maps a duplicate key to 409 and reads records back', async () => {
       const key = `TRVL-E2E-${Date.now()}`;
+      await http().post('/api/diagnostics/records').send({ key }).expect(401);
       const created = await http()
         .post('/api/diagnostics/records')
+        .set('x-dev-user', 'USER')
         .send({ key })
         .expect(201);
       await http()
@@ -112,6 +114,7 @@ describe('Diagnostics (dev-only Swagger demos, e2e): GEN-02, GEN-05, GEN-13', ()
         .expect(200, created.body);
       const dup = await http()
         .post('/api/diagnostics/records')
+        .set('x-dev-user', 'USER')
         .send({ key })
         .expect(409);
       expect(dup.body).toMatchObject({
@@ -132,8 +135,13 @@ describe('Diagnostics (dev-only Swagger demos, e2e): GEN-02, GEN-05, GEN-13', ()
 
   describe('GEN-13 passwords and authorisation', () => {
     it('shows salted hashes that verify and never contain the password', async () => {
+      await http()
+        .post('/api/diagnostics/password-hash')
+        .send({ password: 'Sup3r$ecret!' })
+        .expect(401);
       const res = await http()
         .post('/api/diagnostics/password-hash')
+        .set('x-dev-user', 'USER')
         .send({ password: 'Sup3r$ecret!' })
         .expect(200);
       expect(res.body).toMatchObject({

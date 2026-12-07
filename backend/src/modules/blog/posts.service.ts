@@ -45,9 +45,6 @@ import {
   PostStatus,
 } from './schemas/post.schema';
 
-/** Upper bound on authors matched by name in one search, so a one-letter query stays cheap. */
-const MAX_AUTHOR_MATCHES = 500;
-
 /** A post image this backend stored (GEN-08); group 2 is its image id. */
 const POST_UPLOAD_URL = localUploadUrlPattern(['posts']);
 const IMAGE_ID =
@@ -341,13 +338,16 @@ export class PostsService {
    */
   async listPublic(query: ListPostsQueryDto): Promise<Page<PostSummaryDto>> {
     const filter: FilterQuery<Post> = await this.publicFilter();
-    if (query.tag) filter.tags = query.tag;
+    // $eq keeps the tag a literal even if a non-string ever got past the DTO (NoSQL injection).
+    if (query.tag) filter.tags = { $eq: query.tag };
     let sort: Record<string, SortOrder> = { publishedAt: -1 };
     if (query.q) {
       const pattern = keywordPattern(query.q);
+      // Only accounts that author a visible post can matter, so match names among those (no cap).
+      const candidates = await this.posts.distinct('authorId', filter).exec();
       const authorIds = await this.users.findIdsByName(
         pattern,
-        MAX_AUTHOR_MATCHES,
+        candidates.map((id: Types.ObjectId) => id.toHexString()),
       );
       filter.$or = [
         { title: pattern },

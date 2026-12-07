@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import { AuthProvider } from '@/features/auth';
 import { SiteFooter, SiteHeader } from '@/features/navigation';
+import { readServerEnv } from '@/shared/config/env';
 import { cn } from '@/shared/lib/utils';
 import { Toaster } from '@/shared/ui/sonner';
 import { ThemeProvider } from '@/shared/ui/theme-provider';
@@ -11,6 +12,8 @@ const sans = Geist({ subsets: ['latin'], variable: '--font-sans' });
 const mono = Geist_Mono({ subsets: ['latin'], variable: '--font-mono' });
 
 export const metadata: Metadata = {
+  // Absolute base for relative Open Graph and canonical URLs (e.g. a post's /uploads/... image).
+  metadataBase: new URL(readServerEnv().SITE_URL),
   title: { default: 'Travel Platform', template: '%s | Travel Platform' },
   description:
     'Search and book flights and hotels, plan itineraries and share travel stories.',

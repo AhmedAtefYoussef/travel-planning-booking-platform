@@ -29,10 +29,26 @@ export interface ModeratableContent {
   isPublic: boolean;
 }
 
+/**
+ * What an admin may read about one piece of content, hidden or not (GEN-10): a small snapshot, never
+ * the rest of the record. `title` is only set for types that have one (post, itinerary).
+ */
+export interface ModeratableContentView {
+  id: string;
+  authorId: string;
+  isHidden: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  title?: string;
+  text: string;
+}
+
 export interface ModeratableContentAdapter {
   readonly type: ModeratableContentType;
   /** The content whatever its visibility, or null when none has this id (also for a malformed id). */
   find(id: string, session?: ClientSession): Promise<ModeratableContent | null>;
+  /** The admin snapshot of the content, hidden or not; null when none has this id (also for a malformed id). */
+  view(id: string): Promise<ModeratableContentView | null>;
   /**
    * Sets `isHidden`; false, changing nothing, when the content does not exist (also for a malformed id)
    * or already had it.

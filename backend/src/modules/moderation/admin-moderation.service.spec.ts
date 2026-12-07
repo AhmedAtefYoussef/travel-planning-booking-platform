@@ -37,6 +37,16 @@ function adapter(
         ...content,
       },
     ),
+    view: jest.fn().mockResolvedValue(
+      content && {
+        id: TARGET,
+        authorId: AUTHOR,
+        isHidden: true,
+        createdAt: new Date('2026-11-18T10:00:00Z'),
+        updatedAt: new Date('2026-11-19T10:00:00Z'),
+        text: 'x'.repeat(600),
+      },
+    ),
     setHidden: jest.fn().mockResolvedValue(true),
     remove: jest.fn().mockResolvedValue({
       afterCommit: jest.fn().mockResolvedValue(undefined),
@@ -300,6 +310,52 @@ describe('AdminModerationService: GEN-10 direct hide and delete', () => {
       service.hide(ADMIN, ModeratableContentType.Itinerary, TARGET),
       service.remove(ADMIN, ModeratableContentType.Itinerary, TARGET),
       service.remove(ADMIN, ModeratableContentType.Review, TARGET),
+    ]) {
+      expect((await failure(p)).getStatus()).toBe(404);
+    }
+  });
+});
+
+describe('AdminModerationService: GEN-10 view content', () => {
+  it('GEN-10 returns hidden content with its hidden flag and a text snapshot cut to 500 characters', async () => {
+    const a = adapter({});
+    const { service } = setup(a);
+    const view = await service.view(ModeratableContentType.Itinerary, TARGET);
+    expect(a.view).toHaveBeenCalledWith(TARGET);
+    expect(view).toEqual({
+      type: ModeratableContentType.Itinerary,
+      id: TARGET,
+      hidden: true,
+      authorId: AUTHOR,
+      createdAt: new Date('2026-11-18T10:00:00Z'),
+      updatedAt: new Date('2026-11-19T10:00:00Z'),
+      text: 'x'.repeat(500),
+    });
+    expect(view).not.toHaveProperty('title');
+  });
+
+  it('GEN-10 includes the title when the type has one', async () => {
+    const a = adapter({}, ModeratableContentType.Post);
+    a.view.mockResolvedValueOnce({
+      id: TARGET,
+      authorId: AUTHOR,
+      isHidden: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      title: 'Cairo',
+      text: 'Body',
+    });
+    const { service } = setup(a);
+    await expect(
+      service.view(ModeratableContentType.Post, TARGET),
+    ).resolves.toMatchObject({ title: 'Cairo', hidden: false, text: 'Body' });
+  });
+
+  it('GEN-10 unknown content and a type with no adapter are 404', async () => {
+    const { service } = setup(adapter(null));
+    for (const p of [
+      service.view(ModeratableContentType.Itinerary, TARGET),
+      service.view(ModeratableContentType.Review, TARGET),
     ]) {
       expect((await failure(p)).getStatus()).toBe(404);
     }

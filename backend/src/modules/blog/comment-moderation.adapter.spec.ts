@@ -154,4 +154,29 @@ describe('CommentModerationAdapter: GEN-09, GEN-10 comments as moderatable conte
     await expect(adapter.remove(ID.toHexString(), SESSION)).resolves.toBeNull();
     expect(posts.updateOne).not.toHaveBeenCalled();
   });
+
+  it('GEN-10 view returns a hidden comment with its body and no title, without looking at its post', async () => {
+    const at = new Date('2026-11-18T10:00:00Z');
+    const { adapter, posts } = setup({
+      ...stored(true),
+      body: 'Nice',
+      createdAt: at,
+      updatedAt: at,
+    });
+    await expect(adapter.view(ID.toHexString())).resolves.toEqual({
+      id: ID.toHexString(),
+      authorId: AUTHOR.toHexString(),
+      isHidden: true,
+      createdAt: at,
+      updatedAt: at,
+      text: 'Nice',
+    });
+    expect(posts.findById).not.toHaveBeenCalled();
+  });
+
+  it('GEN-10 view is null for an unknown or malformed id', async () => {
+    const { adapter } = setup(null);
+    await expect(adapter.view(ID.toHexString())).resolves.toBeNull();
+    await expect(adapter.view('nope')).resolves.toBeNull();
+  });
 });

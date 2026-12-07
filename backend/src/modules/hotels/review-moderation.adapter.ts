@@ -7,6 +7,7 @@ import {
   type ContentModeration,
   type ModeratableContent,
   type ModeratableContentAdapter,
+  type ModeratableContentView,
   type RemovedContent,
 } from '../../common/contracts';
 import { ReviewsService } from './reviews.service';
@@ -52,6 +53,29 @@ export class ReviewModerationAdapter
       authorId: review.userId.toHexString(),
       isHidden: review.isHidden === true,
       isPublic: true,
+    };
+  }
+
+  async view(id: string): Promise<ModeratableContentView | null> {
+    if (!Types.ObjectId.isValid(id)) return null;
+    const review = await this.reviews
+      .findById(id, {
+        userId: 1,
+        text: 1,
+        isHidden: 1,
+        createdAt: 1,
+        updatedAt: 1,
+      })
+      .lean()
+      .exec();
+    if (!review) return null;
+    return {
+      id: review._id.toHexString(),
+      authorId: review.userId.toHexString(),
+      isHidden: review.isHidden === true,
+      createdAt: review.createdAt,
+      updatedAt: review.updatedAt,
+      text: review.text ?? '',
     };
   }
 
