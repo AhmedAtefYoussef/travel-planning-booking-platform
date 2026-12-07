@@ -32,3 +32,9 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# e2e server uploads
+/backend/uploads-e2e/
+
+# Local Claude Code state (worktrees, settings)
+.claude/

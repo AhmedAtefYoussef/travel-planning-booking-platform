@@ -39,7 +39,7 @@ jobs:
       issues: write
     steps:
       - name: Check out the base repository only (never PR code)
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # On pull_request the default ref is the PR's merge commit, which does not exist when the PR
           # conflicts (the case this job reports); check out the base branch instead.

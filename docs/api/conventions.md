@@ -56,7 +56,7 @@ The `architecture` CI job fails on `@IsInt(` or `Number.isInteger(` under `backe
 - Ownership and provider scope are checked in **services** after loading the resource, using `common/auth/access.ts`:
   - `assertOwner(user, booking.userId, { bypassRoles: [Role.Admin] })` for private bookings and itineraries
   - `assertProviderScope(user, ProviderType.Hotel, room.hotelId)` so moderators manage only their assigned provider
-- **Temporary stub (until ACC-11):** with `AUTH_STUB=true` (never in production), send the header `x-dev-user: ROLE[:userId[:providerId]]` from localhost (other hosts get 401), for example `ADMIN`, `USER:<userId>` or `HOTEL_MODERATOR:<userId>:<hotelId>`. In Swagger, click **Authorize** and fill in `dev-user`. Module code does not change when the real cookie guard replaces the stub.
+- **Temporary stub (until ACC-11):** with `AUTH_STUB=true` (never in production), send the header `x-dev-user: ROLE[:userId[:providerId]]` directly from localhost (other hosts, and requests forwarded by a proxy such as the Next.js frontend, get 401), for example `ADMIN`, `USER:<userId>` or `HOTEL_MODERATOR:<userId>:<hotelId>`. In Swagger, click **Authorize** and fill in `dev-user`. Module code does not change when the real cookie guard replaces the stub.
 - Passwords: inject `PasswordService` and call `hash()` / `verify()`. It uses bcrypt (cost 12) with a per-hash salt and rejects passwords over 72 bytes. Never store or log plain passwords.
 
 ## Checking your Atlas connection (TRVL-128)
