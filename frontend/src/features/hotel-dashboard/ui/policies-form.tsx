@@ -99,7 +99,7 @@ export function PoliciesForm({ hotelId, current }: PoliciesFormProps) {
           <FormField
             label="Check-in from"
             required
-            hint="The hotel's local time, 24-hour."
+            hint="The hotel's local time."
             error={errors.checkInTime?.message}
           >
             {(props) => (
