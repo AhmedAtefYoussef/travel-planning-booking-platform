@@ -3232,3 +3232,14 @@ Resolve the four audit risks left for a decision (late payment webhook, hotels w
 How the output was used:
 Claude decided each case from the requirement text and four Sonnet subagents implemented them in separate worktrees: a payment that succeeded inside the hold is confirmed by the Stripe success time in one atomic Pending Payment update (refunded only if the hold was already released); hotels without check-in/out times cannot be held or have their policies accepted (409 HOTEL_POLICIES_INCOMPLETE); hotel search filters and sorts by the cheapest qualifying room with a new cheapestRoomPerNight field; POST /api/posts also takes up to 5 images as multipart under GEN-08 and creates nothing if one is invalid. I reviewed every diff and ran npm run verify on all of them together.
 ================================================
+
+================================================
+Date: 2026-12-07
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ACC-19, GEN-13 (TRVL-112, TRVL-111)
+Prompt:
+Audit the repository end to end against the brief and the workbook, upgrade the CI/CD verification, remediate security vulnerabilities and remove obsolete files.
+How the output was used:
+The audit found that the x-dev-user stub guard trusted every loopback peer, and the Next.js /api rewrite is one, so with AUTH_STUB=true any visitor of the frontend could act as ADMIN. Claude made the stub refuse requests that carry proxy headers (Forwarded, X-Forwarded-For/Host, X-Real-IP) with unit and e2e tests, defaulted AUTH_STUB to false in .env.example, added nosniff, frame, referrer, permissions and production HSTS headers to the Next.js pages, and pinned patched terser and minimatch through scoped npm overrides (npm audit now reports 0 in both apps). Mongoose sanitizeFilter was considered and left off because it would rewrite every legitimate $-operator filter; whitelisted DTOs already block operator injection. I reviewed the diff and ran the backend unit and e2e suites, lint, typecheck and the frontend lint, typecheck, tests and build.
+================================================
