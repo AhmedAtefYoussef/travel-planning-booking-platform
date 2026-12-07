@@ -384,6 +384,45 @@ describe('BudgetsService budget entries and summary (ITN-14, ITN-18)', () => {
     ).toBe(HttpStatus.NOT_FOUND);
   });
 
+  it('ITN-21 lets a guest (no user) read a public itinerary’s summary, in the platform currency, and nothing else', async () => {
+    const id = itinerary._id.toHexString();
+    // Private: 404.
+    expect(await statusOf(service.summary(null, id))).toBe(
+      HttpStatus.NOT_FOUND,
+    );
+    // Public and visible: allowed, platform currency, no profile lookup.
+    users.findProfile.mockClear();
+    itineraries.findById.mockReturnValueOnce(
+      q({ ...itinerary, visibility: ItineraryVisibility.Public }),
+    );
+    await expect(service.summary(null, id)).resolves.toMatchObject({
+      currency: 'EGP',
+      totalMinor: 0,
+    });
+    expect(users.findProfile).not.toHaveBeenCalled();
+    // Hidden by an admin: 404.
+    itineraries.findById.mockReturnValueOnce(
+      q({
+        ...itinerary,
+        visibility: ItineraryVisibility.Public,
+        isHidden: true,
+      }),
+    );
+    expect(await statusOf(service.summary(null, id))).toBe(
+      HttpStatus.NOT_FOUND,
+    );
+    // Owner deactivated: 404.
+    itineraries.findById.mockReturnValueOnce(
+      q({ ...itinerary, visibility: ItineraryVisibility.Public }),
+    );
+    users.deactivatedIds.mockResolvedValueOnce([
+      itinerary.ownerId.toHexString(),
+    ]);
+    expect(await statusOf(service.summary(null, id))).toBe(
+      HttpStatus.NOT_FOUND,
+    );
+  });
+
   it('ITN-18 converts to ?currency=, else the preferred currency, else the platform currency, and lists the rates used', async () => {
     const id = itinerary._id.toHexString();
     // No converting needed: no rate date.

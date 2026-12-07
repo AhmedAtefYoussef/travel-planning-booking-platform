@@ -132,6 +132,16 @@ export class BookingQueriesService
     }));
   }
 
+  async hasEverBeenBooked(flightId: string): Promise<boolean> {
+    const found = await this.flights
+      .exists({
+        'segments.flightId': objectId(flightId, 'flight'),
+        status: { $ne: BookingStatus.Expired },
+      })
+      .exec();
+    return found !== null;
+  }
+
   /**
    * One pipeline update per booking, so each document changes atomically. Only bookings with a stale
    * copy match, which makes a repeat a no-op. startsAt/endsAt are re-derived from the segments in

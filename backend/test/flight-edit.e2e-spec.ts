@@ -28,10 +28,13 @@ const DATA_DIR = join(__dirname, '..', 'seed', 'data');
  */
 const confirmed = new Map<string, ConfirmedFlightBooking[]>();
 const sent: NotificationInput[] = [];
+/** Flights that had a booking at some point (even a cancelled one), FLT-05. */
+const everBooked = new Set<string>();
 const lookup: FlightBookingsLookup = {
   confirmedBookings: (flightId) =>
     Promise.resolve(confirmed.get(flightId) ?? []),
   syncFlightTimes: () => Promise.resolve(0),
+  hasEverBeenBooked: (flightId) => Promise.resolve(everBooked.has(flightId)),
 };
 const notifications: NotificationsService = {
   notify: (input) => {
@@ -163,6 +166,25 @@ describe('Edit flights (e2e): FLT-05', () => {
     );
     // Times can still change.
     await edit(id, { departureLocal: '2027-12-01T09:30' }).expect(200);
+  });
+
+  it('airports stay locked after every booking was cancelled (all seats free), times stay editable', async () => {
+    const id = await newFlight('FE350');
+    everBooked.add(id);
+    const res = await edit(id, { to: 'LHR' }).expect(409);
+    expect(res.body.code).toBe('CONFLICT');
+    expect(res.body.message).toBe(
+      'Airports cannot be changed once the flight has had a booking, even a cancelled one (FLT-05)',
+    );
+    const unchanged = await http().get(`/api/flights/${id}`).expect(200);
+    expect(unchanged.body.arrival.airport).toBe('FRA');
+    // Same airports sent again is not an airport change.
+    await edit(id, { to: 'FRA', departureLocal: '2027-12-01T09:30' }).expect(
+      200,
+    );
+    // A flight without any booking history is unaffected.
+    const other = await newFlight('FE351');
+    await edit(other, { to: 'LHR' }).expect(200);
   });
 
   it('seat counts cannot go below booked or held seats; price changes leave the seats alone', async () => {

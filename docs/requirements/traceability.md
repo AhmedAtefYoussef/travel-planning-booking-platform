@@ -29,8 +29,8 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 |---|---|---|---|---|---|---|
 | ACC-01 | Mandatory | POST /api/auth/register | Abdelrahman | TRVL-13 | #42 | Done |
 | ACC-04 | Mandatory | POST /api/auth/login; GET /api/auth/me | Abdelrahman | TRVL-14 | #43 | Done |
-| ACC-05 | Mandatory | POST /api/auth/login | Abdelrahman | TRVL-15 | #45, #55 | Done |
-| ACC-06 | Mandatory | POST /api/auth/logout; POST /api/auth/refresh; idle check in the global AuthGuard | Abdelrahman | TRVL-16 | #44 | Done |
+| ACC-05 | Mandatory | POST /api/auth/login | Abdelrahman | TRVL-15 | #45, #55, #242 | Done |
+| ACC-06 | Mandatory | POST /api/auth/logout; POST /api/auth/refresh; idle check in the global AuthGuard | Abdelrahman | TRVL-16 | #44, #242 | Done |
 | ACC-07a | Mandatory | POST /api/admin/users/:id/reset-password; forced change in the global AuthGuard | Abdelrahman | TRVL-17 | #52 | Done |
 | ACC-08 | Mandatory | PATCH /api/auth/change-password | Abdelrahman | TRVL-18 | #47 | Done |
 | ACC-09 | Mandatory | GET /api/users/me; PATCH /api/users/me | Abdelrahman | TRVL-19 | #48 | Done |
@@ -55,7 +55,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | FLT-02 | Mandatory | GET /api/airports | Joudy | TRVL-29 | #7 | Done |
 | FLT-03 | Mandatory | POST /api/flights; GET /api/airports; GET /api/airlines/:id/flights (FE-07 list) | Joudy | TRVL-30 | #10, #55, #177 | Done |
 | FLT-04 | Mandatory | POST /api/flights/:id/cabins; PATCH /api/flights/:id/cabins/:cabinId; PUT /api/airlines/:id/baggage-policy | Joudy | TRVL-31 | #11, #12 | Done |
-| FLT-05 | Mandatory | PATCH /api/flights/:id; PATCH /api/flights/:id/cabins/:cabinId | Joudy | TRVL-32 | #18, #57, #65, #224 | Done |
+| FLT-05 | Mandatory | PATCH /api/flights/:id; PATCH /api/flights/:id/cabins/:cabinId | Joudy | TRVL-32 | #18, #57, #65, #224, #242 | Done |
 | FLT-06 | Mandatory | POST /api/flights/:id/cancel | Karim | TRVL-33 | #111 | Done |
 | FLT-08 | Mandatory | PUT /api/airlines/:id/baggage-policy | Joudy | TRVL-34 | #12 | Done |
 | FLT-09 | Mandatory | PUT /api/airlines/:id/cancellation-policy; GET /api/airlines/:id/cancellation-policy/refund-preview | Joudy | TRVL-35 | #4, #15 | Done |
@@ -63,8 +63,8 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | FLT-12 | Mandatory | GET /api/flights/search; GET /api/flights/search/round-trip; POST /api/flight-bookings/:id/cancel | Ahmed | TRVL-37 | #58, #59, #72, #85, #196 | Done |
 | FLT-15 | Mandatory | GET /api/flights/search?minPriceMinor&maxPriceMinor&sort | Joudy | TRVL-38 | #17, #196 | Done |
 | FLT-17 | Mandatory | GET /api/flights/:id | Joudy | TRVL-39 | #16, #196 | Done |
-| FLT-19 | Mandatory | POST /api/flight-bookings/quote; POST /api/flight-bookings/hold | Ahmed | TRVL-40 | #59, #63, #172 | Done |
-| FLT-21 | Mandatory | POST /api/flight-bookings/quote | Ahmed | TRVL-41 | #59, #64, #172 | Done |
+| FLT-19 | Mandatory | POST /api/flight-bookings/quote; POST /api/flight-bookings/hold; POST /api/flight-bookings (alias of /quote) | Ahmed | TRVL-40 | #59, #63, #172, #242 | Done |
+| FLT-21 | Mandatory | POST /api/flight-bookings/quote; POST /api/flight-bookings (alias of /quote) | Ahmed | TRVL-41 | #59, #64, #172, #242 | Done |
 | FLT-22 | Mandatory | POST /api/flight-bookings/hold; GET /api/flight-bookings/:id; hold-expiry job | Ahmed | TRVL-42 | #59, #136, #171, #172 | Done |
 | FLT-23 | Mandatory | GET /api/flight-bookings/:id/e-ticket; payment webhook | Ahmed | TRVL-43 | #62, #70, #171 | Done |
 | FLT-25 | Mandatory | GET /api/flight-bookings?group=UPCOMING\|PAST\|CANCELLED; GET /api/flight-bookings/:id | Karim | TRVL-44 | #108 | Done |
@@ -87,7 +87,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | HTL-08 | Mandatory | GET /api/hotels/:id/availability | Sandra | TRVL-53 | #122 | Done |
 | HTL-09 | Mandatory | PUT /api/hotels/:id/policies (brief maps it to HTL-08); check-in/out times in GET /api/hotel-bookings/:id | Ahmed | TRVL-54 | #86, #89, #240 | Done |
 | HTL-10 | Mandatory | PUT /api/hotels/:id/policies | Ahmed | TRVL-55 | #4, #86 | Done |
-| HTL-11 | Mandatory | GET /api/hotels/search | Sandra | TRVL-56 | #102 | Done |
+| HTL-11 | Mandatory | GET /api/hotels/search | Sandra | TRVL-56 | #102, #242 | Done |
 | HTL-12 | Mandatory | GET /api/hotels/search | Sandra | TRVL-57 | #115 | Done |
 | HTL-15 | Mandatory | GET /api/hotels/:id/rooms/available | Sandra | TRVL-58 | #121 | Done |
 | HTL-16 | Mandatory | POST /api/hotel-bookings | Ahmed | TRVL-59 | #60, #173, #174 | Done |
@@ -125,9 +125,9 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | ITN-16 | Mandatory | POST /api/itineraries/:id/transport-costs; PATCH\|DELETE /api/transport-costs/:id (counted in the itinerary totals, #114); GET /api/itineraries/:id/transport-costs | Malak | TRVL-79 | #92, #114, #240 | Done |
 | ITN-18 | Mandatory | GET /api/itineraries/:id/budget-summary; GET /api/currencies/rates; GET /api/currencies/convert | Malak | TRVL-80 | #68, #125, #240 | Done |
 | ITN-20 | Mandatory | PATCH /api/itineraries/:id; GET /api/itineraries/public/search | Sarah | TRVL-81 | #88, #129 | Done |
-| ITN-21 | Mandatory | GET /api/itineraries/public/search; GET /api/itineraries/public/:id; POST /api/itineraries/:id/clone | Sarah | TRVL-82 | #129 | Done |
+| ITN-21 | Mandatory | GET /api/itineraries/public/search; GET /api/itineraries/public/:id; POST /api/itineraries/:id/clone; GET /api/itineraries/public/:id/budget-summary | Sarah | TRVL-82 | #129, #242 | Done |
 | ITN-25 | Mandatory | GET /api/itineraries/:id/hotels (brief maps it to ITN-09) | Sarah | TRVL-83 | #132 | Done |
-| ITN-26 | Mandatory | GET /api/itineraries/:id/flights | Sarah | TRVL-84 | #132 | Done |
+| ITN-26 | Mandatory | GET /api/itineraries/:id/flights | Sarah | TRVL-84 | #132, #242 | Done |
 | ITN-27 | Bonus | POST /api/itineraries/:id/bookings | Team | TRVL-123 | - | Not started |
 | ITN-28 | Bonus | GET /api/itineraries/:id/pdf | Team | TRVL-124 | - | Not started |
 
@@ -143,7 +143,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | BLG-06 | Mandatory | POST\|DELETE /api/posts/:id/like | Malak | TRVL-90 | #98 | Done |
 | BLG-07 | Mandatory | PATCH\|DELETE /api/comments/:id | Malak | TRVL-91 | #126 | Done |
 | BLG-08 | Mandatory | PATCH /api/posts/:id; GET /api/tags/:tag/posts | Malak | TRVL-92 | #93, #95, #99, #124 | Done |
-| BLG-09 | Mandatory | GET /api/posts?q= | Malak | TRVL-93 | #124 | Done |
+| BLG-09 | Mandatory | GET /api/posts?q= | Malak | TRVL-93 | #124, #242 | Done |
 | BLG-10 | Mandatory | POST /api/posts/:id/images; DELETE /api/posts/:id/images/:imageId | Malak | TRVL-94 | #100 | Done |
 | BLG-12 | Mandatory | GET /api/authors/:id (posts; public itineraries through PUBLIC_ITINERARIES) | Malak | TRVL-95 | #101 | Done |
 | BLG-13 | Bonus | PATCH /api/posts/:id/itinerary | Team | TRVL-125 | - | Not started |
@@ -153,7 +153,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | ID | Type | Endpoint(s) | Owner | Jira | PR | Status |
 |---|---|---|---|---|---|---|
 | GEN-01 | Mandatory | GET /api/notifications; GET /api/notifications/unread-count; PATCH /api/notifications/:id/read; PATCH /api/notifications/read-all | Ahmed | TRVL-96 | #65 | Done |
-| GEN-02 | Mandatory | global ValidationPipe + AllExceptionsFilter (all endpoints); demo: POST /api/diagnostics/validation, /api/diagnostics/records | Ahmed | TRVL-97 | #2, #3, #55 | Done |
+| GEN-02 | Mandatory | global ValidationPipe + AllExceptionsFilter (all endpoints); demo: POST /api/diagnostics/validation, /api/diagnostics/records | Ahmed | TRVL-97 | #2, #3, #55, #242 | Done |
 | GEN-03 | Mandatory | (frontend, Milestone 2) | Karim | TRVL-98 | #193 | Not started |
 | GEN-04 | Mandatory | (frontend, Milestone 2) | Sarah | TRVL-99 | #204 | Partial: empty states on my itineraries (list, past-the-end page, an itinerary without days); public itinerary search follows with FE-12 |
 | GEN-05 | Mandatory | PaginationQueryDto + global page-size middleware (all lists); demo: GET /api/diagnostics/rows | Ahmed | TRVL-100 | #2, #3 | Done |

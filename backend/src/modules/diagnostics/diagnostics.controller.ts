@@ -98,9 +98,11 @@ export class DiagnosticsController {
   }
 
   @Post('records')
-  @Public()
+  @Roles()
   @ApiOperation({
     summary: 'GEN-02 Create a record with a unique key (duplicate key -> 409)',
+    description:
+      'Requires a signed-in account: it writes to the shared database. Without a session the answer is 401.',
   })
   @ApiCreatedResponse({ type: DemoUniqueResultDto })
   @ApiErrorResponses(400, 409)
@@ -123,12 +125,12 @@ export class DiagnosticsController {
   }
 
   @Post('password-hash')
-  @Public()
+  @Roles()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'GEN-13 Passwords are stored only as salted bcrypt hashes',
     description:
-      'Hashes the same password twice: the hashes differ (random salt per hash), both verify, a wrong password does not, and neither contains the plain text.',
+      'Requires a signed-in account: bcrypt hashing is CPU-heavy. Without a session the answer is 401. Hashes the same password twice: the hashes differ (random salt per hash), both verify, a wrong password does not, and neither contains the plain text.',
   })
   @ApiOkResponse({ type: DemoPasswordResultDto })
   @ApiErrorResponses(400)

@@ -117,8 +117,8 @@ describe('SessionsService.rotate (ACC-06 refresh)', () => {
       refreshTokenHash: hashRefreshToken(result.refreshToken),
       previousRefreshTokenHash: hashRefreshToken('old-token'),
       rotatedAt: NOW,
-      lastActivityAt: NOW,
     });
+    expect(update.$set).not.toHaveProperty('lastActivityAt');
     expect(result).toMatchObject({
       sessionId: SESSION.toHexString(),
       userId: USER.toHexString(),

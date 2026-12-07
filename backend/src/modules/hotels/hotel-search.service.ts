@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { ACTIVE_PROVIDER_FILTER } from '../../common/contracts';
@@ -42,6 +42,8 @@ type HotelLean = Pick<
  */
 @Injectable()
 export class HotelSearchService implements HotelsSearch {
+  private readonly logger = new Logger(HotelSearchService.name);
+
   constructor(
     @InjectModel(Hotel.name) private readonly hotelModel: Model<Hotel>,
     private readonly details: HotelDetailsService,
@@ -69,9 +71,24 @@ export class HotelSearchService implements HotelsSearch {
       )
       .lean<HotelLean[]>()
       .exec();
-    const startsOk = await this.checkInNotPast(hotels, query.checkIn);
-    const open = hotels.filter((h) => startsOk.has(h.cityId));
-    if (where.cityId && hotels.length > 0 && open.length === 0) {
+    // A hotel whose city has no time zone cannot be held (503), so it is not offered at all.
+    const zones = await this.hotels.timeZonesOf([
+      ...new Set(hotels.map((h) => h.cityId)),
+    ]);
+    const zoned = hotels.filter((h) => zones.has(h.cityId));
+    if (zoned.length < hotels.length) {
+      const cityIds = [
+        ...new Set(
+          hotels.filter((h) => !zones.has(h.cityId)).map((h) => h.cityId),
+        ),
+      ];
+      this.logger.warn(
+        `Hotel search skipped ${hotels.length - zoned.length} hotel(s) in cities without a time zone: ${cityIds.join(', ')}`,
+      );
+    }
+    const startsOk = checkInNotPast(zoned, zones, query.checkIn);
+    const open = zoned.filter((h) => startsOk.has(h.cityId));
+    if (where.cityId && zoned.length > 0 && open.length === 0) {
       throw pastCheckIn();
     }
 
@@ -124,20 +141,18 @@ export class HotelSearchService implements HotelsSearch {
       totalPages: Math.ceil(results.length / PAGE_SIZE),
     };
   }
+}
 
-  /** The city ids whose local "today" is on or before checkIn. */
-  private async checkInNotPast(
-    hotels: HotelLean[],
-    checkIn: string,
-  ): Promise<Set<string>> {
-    const cityIds = [...new Set(hotels.map((h) => h.cityId))];
-    const zones = await this.hotels.timeZonesOf(cityIds);
-    return new Set(
-      cityIds.filter(
-        (cityId) => checkIn >= todayIn(zones.get(cityId) ?? 'UTC'),
-      ),
-    );
-  }
+/** The city ids (all with a known zone) whose local "today" is on or before checkIn. */
+function checkInNotPast(
+  hotels: HotelLean[],
+  zones: Map<string, string>,
+  checkIn: string,
+): Set<string> {
+  const cityIds = [...new Set(hotels.map((h) => h.cityId))];
+  return new Set(
+    cityIds.filter((cityId) => checkIn >= todayIn(zones.get(cityId) as string)),
+  );
 }
 
 /**

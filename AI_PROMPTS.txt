@@ -3210,3 +3210,14 @@ Raise the metadataBase PR that the review of #238 recommended.
 How the output was used:
 Claude added a validated server-only SITE_URL (default http://localhost:3001, trailing slashes stripped) with unit tests, set metadataBase in the root layout so relative Open Graph images such as /uploads/... become absolute, and documented SITE_URL in frontend/.env.example. I ran lint, typecheck, the vitest suite and next build.
 ================================================
+
+================================================
+Date: 2026-12-07
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5 lead, Sonnet 5.5 fix subagents)
+Related Requirement: ACC-05, ACC-06, BLG-09, GEN-02, HTL-11, ITN-21, ITN-26, FLT-05, FLT-19, FLT-21
+Prompt:
+Fix the low-severity risks found by the December 2026 workbook endpoint audit.
+How the output was used:
+Four Sonnet subagents fixed nine low-severity risks in separate worktrees: a stricter rate limit on change-password and account deletion, refresh no longer renewing the 30-minute idle window, author search without the 500-user cap, the health check hiding the replica set in production, sign-in for the diagnostics write and hash demos, hotels without a time zone left out of search, clone-of-clone attribution kept on the original author, a guest budget summary route for public itineraries, a truncated flag on itinerary flights, airports locked once a flight has had any booking, and POST /api/flight-bookings as the brief's summary route. I reviewed every diff, kept four risks open for a decision (late webhook after hold expiry, hotels without check-in/out times, the multi-room price reading, images at post creation) and ran npm run verify on all fixes together.
+================================================

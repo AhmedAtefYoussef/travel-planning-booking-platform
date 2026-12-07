@@ -106,6 +106,28 @@ describe('Blog search (e2e): BLG-09', () => {
     expect(none.body).toMatchObject({ total: 0, items: [] });
   });
 
+  it('BLG-09 finds a real author even when more than 500 non-authors share the name match', async () => {
+    const token = `Crowd${new Types.ObjectId().toHexString().slice(-8)}`;
+    const authorOfPost = await loginAs(ctx.app, Role.User);
+    await ctx.connection.collection('users').insertMany(
+      Array.from({ length: 520 }, (_, i) => ({
+        name: `${token} filler ${i}`,
+        email: `${token.toLowerCase()}-${i}@example.test`,
+        role: Role.User,
+        status: 'ACTIVE',
+      })),
+    );
+    await ctx.connection
+      .collection('users')
+      .updateOne(
+        { _id: new Types.ObjectId(authorOfPost.userId) },
+        { $set: { name: `${token} Author` } },
+      );
+    const post = await publish(authorOfPost, 'Crowded search');
+    const res = await http().get(`/api/posts?q=${token}`).expect(200);
+    expect((res.body.items as PostBody[]).map((p) => p.id)).toEqual([post.id]);
+  });
+
   it("ACC-12 a deactivated author's posts are never found, by title, tag or name", async () => {
     const leaver = await loginAs(ctx.app, Role.User);
     const unique = `Leaver${new Types.ObjectId().toHexString().slice(-8)}`;

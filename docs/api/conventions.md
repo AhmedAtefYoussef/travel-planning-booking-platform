@@ -72,6 +72,8 @@ With `NODE_ENV=development`, Swagger shows a **Diagnostics (dev only)** tag that
 - salted password hashes
 - 401 and 403 from the guards
 
+The read and validation demos are public. Creating a record and the password-hash demo write to the shared database or use CPU, so they need a signed-in account (401 otherwise).
+
 The module is never registered in production (`diagnosticsEnabled`).
 
 ## Unique indexes are ready before the first request

@@ -1013,13 +1013,12 @@ describe('Backend enforcement and salted hashes (vv): GEN-13', () => {
         // ITN-21: guests search and view public itineraries (read-only).
         'GET /api/itineraries/public/search',
         'GET /api/itineraries/public/:id',
+        'GET /api/itineraries/public/:id/budget-summary',
         // PAY-01: Stripe calls it without a session; the Stripe-Signature check is its authentication.
         'POST /api/payments/webhook',
         'POST /api/diagnostics/validation',
         'GET /api/diagnostics/rows',
-        'POST /api/diagnostics/records',
         'GET /api/diagnostics/records/:id',
-        'POST /api/diagnostics/password-hash',
       ].sort(),
     );
   });
@@ -1312,6 +1311,7 @@ describe('Swagger contract as an evaluator sees it (vv): GEN-02', () => {
     expect(accepted.sort()).toEqual(
       [
         'PATCH /api/flights/{id} [invalid]',
+        'POST /api/flight-bookings [invalid]',
         'POST /api/flight-bookings/hold [invalid]',
         'POST /api/flight-bookings/quote [invalid]',
         'PATCH /api/hotels/{id}/rooms/{roomId}/availability [overlapping]',

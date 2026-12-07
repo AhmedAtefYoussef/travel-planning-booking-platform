@@ -203,6 +203,55 @@ describe('ItinerarySearchService (ITN-25, ITN-26)', () => {
       ]);
     });
 
+    it('reports truncated=false when nothing was cut, for one or several airports', async () => {
+      const one = await setup(['cairo']).service.flightsToStart(user, 'id', {
+        origin: 'RUH',
+        page: 1,
+      });
+      expect(one.truncated).toBe(false);
+      const { service } = setup(['cairo'], {
+        airports: [
+          { iataCode: 'RUH', cityId: 'riyadh' },
+          { iataCode: 'CAI', cityId: 'cairo' },
+          { iataCode: 'SPX', cityId: 'cairo' },
+        ],
+      });
+      const many = await service.flightsToStart(user, 'id', {
+        origin: 'RUH',
+        tripType: 'ROUND_TRIP',
+        page: 1,
+      });
+      expect(many.truncated).toBe(false);
+    });
+
+    it('reports truncated=true when an airport has more pages than the merge reads', async () => {
+      const { service, flights } = setup(['cairo'], {
+        airports: [
+          { iataCode: 'RUH', cityId: 'riyadh' },
+          { iataCode: 'CAI', cityId: 'cairo' },
+          { iataCode: 'SPX', cityId: 'cairo' },
+        ],
+      });
+      // CAI claims 50 pages; the merge stops after 20 of them.
+      flights.search.mockImplementation((q: FlightSearchQuery) =>
+        Promise.resolve({
+          items: [flightResult(`${q.to}${q.page}`, '2027-05-01T10:00:00Z')],
+          total: 500,
+          page: q.page,
+          limit: 10,
+          totalPages: q.to === 'CAI' ? 50 : 1,
+        }),
+      );
+      const res = await service.flightsToStart(user, 'id', {
+        origin: 'RUH',
+        page: 1,
+      });
+      expect(res.truncated).toBe(true);
+      expect(
+        flights.search.mock.calls.filter(([q]) => q.to === 'CAI'),
+      ).toHaveLength(20);
+    });
+
     it('rejects an empty itinerary, unknown or same-city origins and bad dates', async () => {
       await expect(
         setup([]).service.flightsToStart(user, 'id', {

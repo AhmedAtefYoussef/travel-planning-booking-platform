@@ -3,7 +3,7 @@
   "paths": {
     "/api/health": {
       "get": {
-        "description": "Used to confirm each team member’s backend reaches the shared Atlas cluster.",
+        "description": "Used to confirm each team member’s backend reaches the shared Atlas cluster. The replica set name is reported outside production only; in production replicaSet is null.",
         "operationId": "HealthController_check",
         "parameters": [],
         "responses": {
@@ -37,7 +37,7 @@
     },
     "/api/users/me": {
       "delete": {
-        "description": "Registered users only (admins and moderators get 403). The current `password` is the confirmation (400 field error when wrong). Refused with 409 UPCOMING_BOOKINGS_EXIST while the user has a Confirmed booking whose trip has not finished, or a booking still Pending Payment within its hold (the payment may be confirmed at any moment). On success the account becomes DEACTIVATED, every session is revoked and the auth cookies are cleared; a deactivated account can no longer log in (generic 401 \"Invalid email or password\").",
+        "description": "Registered users only (admins and moderators get 403). The current `password` is the confirmation (400 field error when wrong). Refused with 409 UPCOMING_BOOKINGS_EXIST while the user has a Confirmed booking whose trip has not finished, or a booking still Pending Payment within its hold (the payment may be confirmed at any moment). On success the account becomes DEACTIVATED, every session is revoked and the auth cookies are cleared; a deactivated account can no longer log in (generic 401 \"Invalid email or password\"). One IP may call this at most 10 times a minute (429 with Retry-After), like login.",
         "operationId": "UsersController_deactivate",
         "parameters": [],
         "requestBody": {
@@ -94,6 +94,16 @@
           },
           "409": {
             "description": "Conflict with current state (duplicate, inventory or lifecycle rule)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (the per-IP rate limit, or simultaneous requests for one resource); retry after the Retry-After seconds",
             "content": {
               "application/json": {
                 "schema": {
@@ -873,7 +883,7 @@
     },
     "/api/auth/change-password": {
       "patch": {
-        "description": "Any logged-in account. Needs the current password and a new one that meets the ACC-01 rules (8+ characters with a letter and a digit). A wrong current password returns 400 with a `currentPassword` field error; a weak new password, or one equal to the current password, returns 400 with a `newPassword` field error. On success every other session of the account is logged out, this one stays logged in, and `mustChangePassword` is cleared (ACC-07a, ACC-13).",
+        "description": "Any logged-in account. Needs the current password and a new one that meets the ACC-01 rules (8+ characters with a letter and a digit). A wrong current password returns 400 with a `currentPassword` field error; a weak new password, or one equal to the current password, returns 400 with a `newPassword` field error. On success every other session of the account is logged out, this one stays logged in, and `mustChangePassword` is cleared (ACC-07a, ACC-13). One IP may call this at most 10 times a minute (429 with Retry-After), like login.",
         "operationId": "AuthController_changePassword",
         "parameters": [],
         "requestBody": {
@@ -928,6 +938,16 @@
           },
           "403": {
             "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (the per-IP rate limit, or simultaneous requests for one resource); retry after the Retry-After seconds",
             "content": {
               "application/json": {
                 "schema": {
@@ -1822,6 +1842,280 @@
           }
         ],
         "summary": "FLT-21, FLT-19 Booking summary before payment (holds nothing)",
+        "tags": [
+          "flight-bookings"
+        ]
+      }
+    },
+    "/api/flight-bookings": {
+      "post": {
+        "description": "The route the project brief lists for flight booking. It is an alias of POST /api/flight-bookings/quote: same body, same guards, same response and same errors. It only returns the booking summary and creates no booking: the booking itself is created by POST /api/flight-bookings/hold and then paid (PAY-01). Passenger types follow FLT-12: adults 12+, children 2-11, infants under 2 on the departure date (local date at the departure airport); the declared type must match the date of birth (FLT-19). At least one adult, no more infants than adults. Adults and children pay the fare and take a seat; infants pay 10% and take no seat. Extra bags (FLT-08) are limited per passenger by the airline and charged on each flight. A round trip must be the reverse route and leave after the outbound lands. All amounts are minor units of the platform currency (PAY-04).",
+        "operationId": "FlightBookingsController_summary",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlightBookingRequestDto"
+              },
+              "examples": {
+                "oneWay": {
+                  "summary": "One way: an adult with an extra bag and an infant (paste flightId and cabinId from a search row)",
+                  "value": {
+                    "outbound": {
+                      "flightId": "6af0eaaec77901aa9f228658",
+                      "cabinId": "6af0ee7e65bf089ae34c728d"
+                    },
+                    "passengers": [
+                      {
+                        "type": "ADULT",
+                        "firstName": "Mona",
+                        "lastName": "Adel",
+                        "dateOfBirth": "1990-05-01",
+                        "documentNumber": "A1234567",
+                        "extraBags": 1,
+                        "extraBagsWeightKg": 20
+                      },
+                      {
+                        "type": "INFANT",
+                        "firstName": "Lina",
+                        "lastName": "Adel",
+                        "dateOfBirth": "2025-12-01",
+                        "documentNumber": "B7654321"
+                      }
+                    ]
+                  }
+                },
+                "roundTrip": {
+                  "summary": "Round trip (FLT-12): add the return flight from GET /api/flights/search/round-trip",
+                  "value": {
+                    "outbound": {
+                      "flightId": "6af0eaaec77901aa9f228658",
+                      "cabinId": "6af0ee7e65bf089ae34c728d"
+                    },
+                    "passengers": [
+                      {
+                        "type": "ADULT",
+                        "firstName": "Mona",
+                        "lastName": "Adel",
+                        "dateOfBirth": "1990-05-01",
+                        "documentNumber": "A1234567",
+                        "extraBags": 1,
+                        "extraBagsWeightKg": 20
+                      },
+                      {
+                        "type": "INFANT",
+                        "firstName": "Lina",
+                        "lastName": "Adel",
+                        "dateOfBirth": "2025-12-01",
+                        "documentNumber": "B7654321"
+                      }
+                    ],
+                    "return": {
+                      "flightId": "6af0eaaec77901aa9f228659",
+                      "cabinId": "6af0ee7e65bf089ae34c728e"
+                    }
+                  }
+                },
+                "invalid": {
+                  "summary": "Invalid: an \"adult\" born in 2020 and no real adult",
+                  "value": {
+                    "outbound": {
+                      "flightId": "6af0eaaec77901aa9f228658",
+                      "cabinId": "6af0ee7e65bf089ae34c728d"
+                    },
+                    "passengers": [
+                      {
+                        "type": "ADULT",
+                        "firstName": "Mona",
+                        "lastName": "Adel",
+                        "dateOfBirth": "2020-01-01",
+                        "documentNumber": "A1234567",
+                        "extraBags": 1,
+                        "extraBagsWeightKg": 20
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlightQuoteDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state (duplicate, inventory or lifecycle rule)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "FLT-19 FLT-21 Booking summary before payment (alias of POST /quote, holds nothing)",
+        "tags": [
+          "flight-bookings"
+        ]
+      },
+      "get": {
+        "description": "Each row shows the reference, the flight(s) with departure and arrival in each airport local time (GEN-06), the cabin, the passengers and the status. Open one with GET /api/flight-bookings/{id} for the full details, refund and e-ticket. Pick one group with ?group= (default UPCOMING). UPCOMING: confirmed and not finished yet (a trip in progress counts), soonest first, plus an unpaid hold still within its 10 minutes (holdExpiresAt) so it can be paid. PAST: completed, most recent first; a confirmed trip that has just ended is already PAST and reads COMPLETED, even before the minute job records it (GEN-11). CANCELLED: cancelled by you or by the provider, latest first. An unpaid hold that expired was never a booking and is not listed. Only your own bookings are ever read (ACC-11). 10 per page (GEN-05).",
+        "operationId": "MyFlightBookingsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (page size is fixed at 10, GEN-05)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "group",
+            "required": false,
+            "in": "query",
+            "description": "UPCOMING: confirmed and not finished (a trip in progress counts), or an unpaid hold still within its 10 minutes. PAST: completed, including a confirmed trip that has just ended. CANCELLED: cancelled by you or by the provider. An expired unpaid hold is in no group.",
+            "schema": {
+              "default": "UPCOMING",
+              "example": "UPCOMING",
+              "type": "string",
+              "enum": [
+                "UPCOMING",
+                "PAST",
+                "CANCELLED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of MyFlightBookingDto (page size 10, GEN-05)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/PaginatedResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/MyFlightBookingDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "FLT-25 My flight bookings grouped as Upcoming, Past or Cancelled",
         "tags": [
           "flight-bookings"
         ]
@@ -3803,111 +4097,6 @@
         ]
       }
     },
-    "/api/flight-bookings": {
-      "get": {
-        "description": "Each row shows the reference, the flight(s) with departure and arrival in each airport local time (GEN-06), the cabin, the passengers and the status. Open one with GET /api/flight-bookings/{id} for the full details, refund and e-ticket. Pick one group with ?group= (default UPCOMING). UPCOMING: confirmed and not finished yet (a trip in progress counts), soonest first, plus an unpaid hold still within its 10 minutes (holdExpiresAt) so it can be paid. PAST: completed, most recent first; a confirmed trip that has just ended is already PAST and reads COMPLETED, even before the minute job records it (GEN-11). CANCELLED: cancelled by you or by the provider, latest first. An unpaid hold that expired was never a booking and is not listed. Only your own bookings are ever read (ACC-11). 10 per page (GEN-05).",
-        "operationId": "MyFlightBookingsController_list",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "description": "Page number (page size is fixed at 10, GEN-05)",
-            "schema": {
-              "minimum": 1,
-              "maximum": 100000,
-              "default": 1,
-              "example": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "group",
-            "required": false,
-            "in": "query",
-            "description": "UPCOMING: confirmed and not finished (a trip in progress counts), or an unpaid hold still within its 10 minutes. PAST: completed, including a confirmed trip that has just ended. CANCELLED: cancelled by you or by the provider. An expired unpaid hold is in no group.",
-            "schema": {
-              "default": "UPCOMING",
-              "example": "UPCOMING",
-              "type": "string",
-              "enum": [
-                "UPCOMING",
-                "PAST",
-                "CANCELLED"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A page of MyFlightBookingDto (page size 10, GEN-05)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/PaginatedResponseDto"
-                    },
-                    {
-                      "properties": {
-                        "items": {
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/MyFlightBookingDto"
-                          }
-                        }
-                      }
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated or session expired",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Authenticated but not allowed (role, ownership or provider scope)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "access_token": []
-          },
-          {
-            "dev-user": []
-          }
-        ],
-        "summary": "FLT-25 My flight bookings grouped as Upcoming, Past or Cancelled",
-        "tags": [
-          "flight-bookings"
-        ]
-      }
-    },
     "/api/airlines": {
       "post": {
         "description": "Name 2-100 characters; code 2-3 letters or digits, unique (409 if taken), stored in capitals; optional http(s) logo URL. New airlines are active with an empty cancellation policy.",
@@ -5169,7 +5358,7 @@
         "x-public": true
       },
       "patch": {
-        "description": "Only the moderator of the flight's airline, only while the flight is Scheduled and has not departed (409 otherwise). Send any of departureLocal, arrivalLocal (airport-local \"YYYY-MM-DDTHH:mm\"), from, to; a time you do not send keeps its current local time. Same rules as creating: seeded and different airports, real local times, future departure, arrival after departure. Airports cannot be changed once any seat is booked or held (409). A time change sends an in-app notification to users with Confirmed bookings (GEN-01, once the bookings and notifications modules are available). Cabin prices and seat counts are edited with PATCH /api/flights/:id/cabins/:cabinId; price changes never affect existing bookings, which keep the price they paid.",
+        "description": "Only the moderator of the flight's airline, only while the flight is Scheduled and has not departed (409 otherwise). Send any of departureLocal, arrivalLocal (airport-local \"YYYY-MM-DDTHH:mm\"), from, to; a time you do not send keeps its current local time. Same rules as creating: seeded and different airports, real local times, future departure, arrival after departure. Airports cannot be changed once the flight has had any booking, including a cancelled one, or while any seat is booked or held (409). An expired unpaid hold never became a booking and does not count. A time change sends an in-app notification to users with Confirmed bookings (GEN-01, once the bookings and notifications modules are available). Cabin prices and seat counts are edited with PATCH /api/flights/:id/cabins/:cabinId; price changes never affect existing bookings, which keep the price they paid.",
         "operationId": "FlightsController_update",
         "parameters": [
           {
@@ -9803,7 +9992,7 @@
     },
     "/api/itineraries/{id}/flights": {
       "get": {
-        "description": "One-way (default) or round-trip flights from `origin` (an airport from GET /api/airports, 400 otherwise, and not in the first day's city) to any airport in the city of the itinerary's first day. The outbound date defaults to the start date and the return date to the last day's date; both can be overridden. The search reuses FLT-11/FLT-12 (passenger types adults, children, infants with no more infants than adults; optional cabin class), earliest departure first. `page` pages the outbound list and `returnPage` the return list, 10 per page. An itinerary without days is 400. Only for the owner of the itinerary; another user gets the same 404 as for an unknown itinerary (ACC-11). Admins and moderators get 403.",
+        "description": "One-way (default) or round-trip flights from `origin` (an airport from GET /api/airports, 400 otherwise, and not in the first day's city) to any airport in the city of the itinerary's first day. The outbound date defaults to the start date and the return date to the last day's date; both can be overridden. The search reuses FLT-11/FLT-12 (passenger types adults, children, infants with no more infants than adults; optional cabin class), earliest departure first. `page` pages the outbound list and `returnPage` the return list, 10 per page. An itinerary without days is 400. `truncated` is true when a city with several airports had more flights on a route than the merge reads (20 pages of 10 per route), so some are missing. Only for the owner of the itinerary; another user gets the same 404 as for an unknown itinerary (ACC-11). Admins and moderators get 403.",
         "operationId": "ItinerarySearchController_flights",
         "parameters": [
           {
@@ -14382,6 +14571,118 @@
         ]
       }
     },
+    "/api/itineraries/public/{id}/budget-summary": {
+      "get": {
+        "description": "The same totals as GET /itineraries/:id/budget-summary, for guests viewing a public itinerary. Converted to ?currency=, else the platform currency. Only a public itinerary that an admin has not hidden and whose owner has not deactivated their account is returned; a private, hidden or unknown itinerary is 404. Signed-in users use the route without /public to also see their own private itineraries.",
+        "operationId": "BudgetsController_publicSummary",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Itinerary id",
+            "examples": {
+              "valid": {
+                "summary": "An itinerary id",
+                "value": "6af0f1c2c77901aa9f228700"
+              },
+              "invalid": {
+                "summary": "Invalid: 400 (not an id)",
+                "value": "not-an-id"
+              }
+            },
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "currency",
+            "required": false,
+            "in": "query",
+            "description": "Convert to this currency instead of the caller's preferred currency (ACC-09), which defaults to the platform currency.",
+            "schema": {
+              "example": "EUR",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetSummaryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "ITN-21 Budget summary of a public itinerary (guests allowed)",
+        "tags": [
+          "Budgets"
+        ],
+        "x-public": true
+      }
+    },
     "/api/reports": {
       "post": {
         "description": "Registered users only (admins and moderators get 403). The report starts OPEN and waits for an admin (GEN-10). A second report of the same item by the same user is 409 REPORT_ALREADY_FILED, also when both arrive at once; another user may report the same item. You may report your own content. An unknown id, content you cannot see (a hidden item or someone else’s PRIVATE itinerary) and a content type whose module is not available yet (posts, comments and reviews until their modules register with moderation) all answer the same 404. The reason is trimmed and must be 1-500 characters.",
@@ -15237,6 +15538,7 @@
     },
     "/api/diagnostics/records": {
       "post": {
+        "description": "Requires a signed-in account: it writes to the shared database. Without a session the answer is 401.",
         "operationId": "DiagnosticsController_createRecord",
         "parameters": [],
         "requestBody": {
@@ -15270,6 +15572,26 @@
               }
             }
           },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Conflict with current state (duplicate, inventory or lifecycle rule)",
             "content": {
@@ -15281,11 +15603,18 @@
             }
           }
         },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
         "summary": "GEN-02 Create a record with a unique key (duplicate key -> 409)",
         "tags": [
           "Diagnostics (dev only)"
-        ],
-        "x-public": true
+        ]
       }
     },
     "/api/diagnostics/records/{id}": {
@@ -15342,7 +15671,7 @@
     },
     "/api/diagnostics/password-hash": {
       "post": {
-        "description": "Hashes the same password twice: the hashes differ (random salt per hash), both verify, a wrong password does not, and neither contains the plain text.",
+        "description": "Requires a signed-in account: bcrypt hashing is CPU-heavy. Without a session the answer is 401. Hashes the same password twice: the hashes differ (random salt per hash), both verify, a wrong password does not, and neither contains the plain text.",
         "operationId": "DiagnosticsController_hash",
         "parameters": [],
         "requestBody": {
@@ -15375,13 +15704,40 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
           }
         },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
         "summary": "GEN-13 Passwords are stored only as salted bcrypt hashes",
         "tags": [
           "Diagnostics (dev only)"
-        ],
-        "x-public": true
+        ]
       }
     },
     "/api/diagnostics/whoami": {
@@ -20939,6 +21295,11 @@
                 "$ref": "#/components/schemas/FlightResultPageDto"
               }
             ]
+          },
+          "truncated": {
+            "type": "boolean",
+            "example": false,
+            "description": "true when a city with several airports had more flights on a route than the merge reads (20 pages of 10 per route), so some flights are missing from the lists; narrow the search (dates, cabin, party) to see them. Always false for a one-airport city."
           }
         },
         "required": [
