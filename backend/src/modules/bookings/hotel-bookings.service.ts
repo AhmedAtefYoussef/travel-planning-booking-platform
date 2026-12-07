@@ -397,10 +397,11 @@ export class HotelBookingsService implements PayableBooking {
    */
   async markConfirmed(
     bookingId: string,
-    input: { paymentId: string },
+    input: { paymentId: string; paidAt?: Date },
     session?: ClientSession,
     now: Date = new Date(),
   ): Promise<void> {
+    const paidAt = input.paidAt ?? now;
     if (!Types.ObjectId.isValid(input.paymentId)) {
       throw new Error(
         `markConfirmed for hotel reservation ${bookingId}: "${input.paymentId}" is not a payment id`,
@@ -408,12 +409,24 @@ export class HotelBookingsService implements PayableBooking {
     }
     let moved = false;
     if (session) {
-      moved = await this.confirmIn(bookingId, input.paymentId, now, session);
+      moved = await this.confirmIn(
+        bookingId,
+        input.paymentId,
+        now,
+        paidAt,
+        session,
+      );
     } else {
       for (let attempt = 1; attempt <= REFERENCE_ATTEMPTS; attempt++) {
         try {
           await runInTransaction(this.connection, async (own) => {
-            moved = await this.confirmIn(bookingId, input.paymentId, now, own);
+            moved = await this.confirmIn(
+              bookingId,
+              input.paymentId,
+              now,
+              paidAt,
+              own,
+            );
           });
           break;
         } catch (e) {
@@ -442,7 +455,7 @@ export class HotelBookingsService implements PayableBooking {
     const holdOver =
       current.status === BookingStatus.Expired ||
       (current.status === BookingStatus.PendingPayment &&
-        current.holdExpiresAt <= now);
+        current.holdExpiresAt <= paidAt);
     throw new AppException(
       HttpStatus.CONFLICT,
       holdOver ? ErrorCode.HOLD_EXPIRED : ErrorCode.INVALID_STATE_TRANSITION,
@@ -472,6 +485,7 @@ export class HotelBookingsService implements PayableBooking {
     bookingId: string,
     paymentId: string,
     now: Date,
+    paidAt: Date,
     session: ClientSession,
   ): Promise<boolean> {
     const reference = generateBookingReference('HOTEL');
@@ -481,7 +495,7 @@ export class HotelBookingsService implements PayableBooking {
       BookingStatus.PendingPayment,
       BookingStatus.Confirmed,
       {
-        where: { holdExpiresAt: { $gt: now } },
+        where: { holdExpiresAt: { $gt: paidAt } },
         set: {
           paymentId: new Types.ObjectId(paymentId),
           reference,

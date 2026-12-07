@@ -740,6 +740,88 @@ describe('Payments (e2e): PAY-01, PAY-02, FLT-23, HTL-17', () => {
     });
   });
 
+  describe('paid inside the hold, processed after it (PAY-01, ADR-0003)', () => {
+    /** The hold ended a minute ago, but the expiry job has not run: still Pending Payment. */
+    const endHoldQuietly = async (bookingId: string, paymentId: string) => {
+      const ended = new Date(Date.now() - 60_000);
+      await flightBookings.updateOne(
+        { _id: bookingId },
+        { $set: { holdExpiresAt: ended } },
+      );
+      await payments.updateOne(
+        { _id: paymentId },
+        { $set: { holdEndsAt: ended } },
+      );
+      return ended;
+    };
+    const succeededAt = (pi: string, at: Date, id?: string) => {
+      stripe.setStatus(pi, 'succeeded', at);
+      return webhook(
+        'payment_intent.succeeded',
+        { id: pi, object: 'payment_intent', status: 'succeeded' },
+        { id, created: Math.floor(at.getTime() / 1000) },
+      );
+    };
+
+    it('confirms when the payment succeeded before the hold end and the booking is still Pending Payment', async () => {
+      const { bookingId, paymentId, pi } = await readyFlight(owner);
+      const ended = await endHoldQuietly(bookingId, paymentId);
+      await succeededAt(pi, new Date(ended.getTime() - 30_000)).expect(200);
+      expect((await flightBookings.findById(bookingId).lean())?.status).toBe(
+        BookingStatus.Confirmed,
+      );
+      const stored = await payments.findById(paymentId).lean();
+      expect(stored?.status).toBe('SUCCEEDED');
+      expect(stored?.paidAt).toBeInstanceOf(Date);
+      expect(
+        await refunds.findOne({ paymentId: new Types.ObjectId(paymentId) }),
+      ).toBeNull();
+    });
+
+    it('refunds when the booking was already expired and released, even if paid inside the hold', async () => {
+      const { bookingId, paymentId, pi } = await readyFlight(owner);
+      const ended = await endHoldQuietly(bookingId, paymentId);
+      await app.get(BookingLifecycleService).expireFlightHolds(new Date());
+      await succeededAt(pi, new Date(ended.getTime() - 30_000)).expect(200);
+      expect((await flightBookings.findById(bookingId).lean())?.status).toBe(
+        BookingStatus.Expired,
+      );
+      expect(
+        await refunds.findOne({ paymentId: new Types.ObjectId(paymentId) }),
+      ).toMatchObject({ reason: 'HOLD_EXPIRED' });
+    });
+
+    it('refunds a payment that succeeded after the hold end, though the booking is still Pending Payment', async () => {
+      const { bookingId, paymentId, pi } = await readyFlight(owner);
+      const ended = await endHoldQuietly(bookingId, paymentId);
+      await succeededAt(pi, new Date(ended.getTime() + 20_000)).expect(200);
+      expect((await flightBookings.findById(bookingId).lean())?.status).toBe(
+        BookingStatus.PendingPayment,
+      );
+      expect(
+        await refunds.findOne({ paymentId: new Types.ObjectId(paymentId) }),
+      ).toMatchObject({ reason: 'HOLD_EXPIRED' });
+    });
+
+    it('the expiry job finds a PaymentIntent that succeeded inside the hold and confirms it instead of expiring it', async () => {
+      const { bookingId, paymentId, pi } = await readyFlight(owner);
+      const ended = await endHoldQuietly(bookingId, paymentId);
+      stripe.setStatus(pi, 'succeeded', new Date(ended.getTime() - 30_000));
+      await app.get(PaymentsService).cancelExpiredIntents(new Date());
+      expect((await flightBookings.findById(bookingId).lean())?.status).toBe(
+        BookingStatus.Confirmed,
+      );
+      expect((await payments.findById(paymentId).lean())?.status).toBe(
+        'SUCCEEDED',
+      );
+      // The expiry job that runs next finds nothing to expire (confirm won the race).
+      await app.get(BookingLifecycleService).expireFlightHolds(new Date());
+      expect((await flightBookings.findById(bookingId).lean())?.status).toBe(
+        BookingStatus.Confirmed,
+      );
+    });
+  });
+
   describe('hold expiry (PAY-01, ADR-0003)', () => {
     it('cancels the PaymentIntent when the hold expires', async () => {
       const { bookingId, paymentId, pi } = await readyFlight(owner);

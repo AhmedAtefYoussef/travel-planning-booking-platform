@@ -373,6 +373,31 @@ describe('HotelBookingsService payable contract (PAY-01, HTL-17)', () => {
     expect(late.notifications.notify).not.toHaveBeenCalled();
   });
 
+  it('PAY-01: confirms a hold that ended after the payment time, and refuses a payment at or after the hold end', async () => {
+    const holdExpiresAt = new Date(NOW.getTime() - 60_000);
+    const inside = setup(stay(), { moved: [1] });
+    await inside.service.markConfirmed(
+      id,
+      { paymentId, paidAt: new Date(holdExpiresAt.getTime() - 1000) },
+      undefined,
+      NOW,
+    );
+    expect(inside.inventory.bookNights).toHaveBeenCalled();
+
+    const late = setup(stay(), {
+      moved: [0],
+      found: { status: BookingStatus.PendingPayment, holdExpiresAt },
+    });
+    await expect(
+      late.service.markConfirmed(
+        id,
+        { paymentId, paidAt: holdExpiresAt },
+        undefined,
+        NOW,
+      ),
+    ).rejects.toMatchObject({ code: 'HOLD_EXPIRED' });
+  });
+
   it('refuses to confirm unless every held night (rooms x nights) is booked, and logs it', async () => {
     for (const booked of [0, 1, 3]) {
       const { service } = setup(stay(), { booked });

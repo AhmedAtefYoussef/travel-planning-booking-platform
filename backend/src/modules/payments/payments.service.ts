@@ -362,6 +362,12 @@ export class PaymentsService implements PaymentIntents {
    */
   private async onSucceeded(event: StripeWebhookEvent): Promise<void> {
     const intentId = event.data.object.id!;
+    // PAY-01: the booking is confirmed when the payment succeeded inside the hold, however late this
+    // event is processed. The signature is verified, so Stripe's `created` (seconds) is trusted.
+    const paidAt =
+      typeof event.created === 'number'
+        ? new Date(event.created * 1000)
+        : undefined;
     let refundFor: Types.ObjectId | null = null;
     for (let attempt = 1; ; attempt++) {
       try {
@@ -393,7 +399,10 @@ export class PaymentsService implements PaymentIntents {
               .updateOne(
                 { _id: payment._id },
                 {
-                  $set: { status: PaymentStatus.Succeeded },
+                  $set: {
+                    status: PaymentStatus.Succeeded,
+                    paidAt: paidAt ?? new Date(),
+                  },
                   $unset: { lastError: 1 },
                 },
                 { session },
@@ -411,7 +420,7 @@ export class PaymentsService implements PaymentIntents {
           try {
             await this.payable(payment.bookingType).markConfirmed(
               payment.bookingId.toHexString(),
-              { paymentId: payment.id as string },
+              { paymentId: payment.id as string, paidAt },
               session,
             );
             return null;
@@ -525,7 +534,7 @@ export class PaymentsService implements PaymentIntents {
     let cancelled = 0;
     for (const payment of due) {
       try {
-        const status = await this.cancelOrInspect(payment);
+        const { status, paidAt } = await this.cancelOrInspect(payment);
         if (status === 'canceled' || status === 'missing') {
           const res = await this.payments
             .updateOne(
@@ -540,7 +549,7 @@ export class PaymentsService implements PaymentIntents {
             );
           }
         } else if (status === 'succeeded') {
-          await this.onSucceeded(reconcileEvent(payment));
+          await this.onSucceeded(reconcileEvent(payment, paidAt));
         } else {
           await this.backOff(payment, now, `Stripe reports ${status}`);
         }
@@ -570,18 +579,23 @@ export class PaymentsService implements PaymentIntents {
 
   private async cancelOrInspect(
     payment: PaymentDocument,
-  ): Promise<IntentStatus | 'missing'> {
+  ): Promise<{ status: IntentStatus | 'missing'; paidAt?: Date }> {
     try {
-      return (
-        await this.stripe.cancelPaymentIntent(payment.stripePaymentIntentId)
-      ).status;
+      return {
+        status: (
+          await this.stripe.cancelPaymentIntent(payment.stripePaymentIntentId)
+        ).status,
+      };
     } catch (e) {
       if (!(e instanceof StripeApiError)) throw e;
-      if (e.code === 'resource_missing') return 'missing';
+      if (e.code === 'resource_missing') return { status: 'missing' };
       if (e.code !== 'payment_intent_unexpected_state') throw e;
-      return (
-        await this.stripe.retrievePaymentIntent(payment.stripePaymentIntentId)
-      ).status;
+      // Already settled (PAY-01: a payment inside the hold must be confirmed, not expired): the
+      // retrieve says whether it succeeded and when.
+      const intent = await this.stripe.retrievePaymentIntent(
+        payment.stripePaymentIntentId,
+      );
+      return { status: intent.status, paidAt: intent.succeededAt };
     }
   }
 
@@ -626,7 +640,7 @@ export class PaymentsService implements PaymentIntents {
         })
         .exec();
       for (const payment of open) {
-        const status = await this.cancelOrInspect(payment);
+        const { status, paidAt } = await this.cancelOrInspect(payment);
         if (status === 'canceled' || status === 'missing') {
           await this.payments
             .updateOne(
@@ -635,7 +649,7 @@ export class PaymentsService implements PaymentIntents {
             )
             .exec();
         } else if (status === 'succeeded') {
-          await this.onSucceeded(reconcileEvent(payment)).catch(
+          await this.onSucceeded(reconcileEvent(payment, paidAt)).catch(
             (e: unknown) => {
               if (!(e instanceof EventReplay)) throw e;
             },
@@ -799,10 +813,14 @@ function isRetryable(e: StripeApiError): boolean {
 }
 
 /** A synthetic succeeded event for a capture the cancel job found before its webhook (stable id). */
-function reconcileEvent(payment: PaymentDocument): StripeWebhookEvent {
+function reconcileEvent(
+  payment: PaymentDocument,
+  paidAt?: Date,
+): StripeWebhookEvent {
   return {
     id: `evt_reconcile_${payment.stripePaymentIntentId}`,
     type: 'payment_intent.succeeded',
+    ...(paidAt ? { created: Math.floor(paidAt.getTime() / 1000) } : {}),
     data: {
       object: { id: payment.stripePaymentIntentId, object: 'payment_intent' },
     },
