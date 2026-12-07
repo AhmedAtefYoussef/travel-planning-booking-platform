@@ -3370,3 +3370,17 @@ Claude added the policies rules (HH:mm times, unique whole-day thresholds, 0-100
 refund preview, the policies form and the /moderator/hotel/policies page. I checked saving and the
 repeated-threshold error against the local demo API and ran lint, typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-12-07
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-08, HTL-22 (TRVL-153)
+Prompt:
+Add the room calendar (each room's status per night) and the reservations list to the hotel dashboard.
+How the output was used:
+Claude added the calendar and reservations helpers (window in the URL, status words and letters, status
+filter), their loaders, the calendar grid and reservations list, and the two dashboard tabs. I checked a
+blocked night, an unpaid hold, the filters and the 375 px layout against the local demo API and ran lint,
+typecheck, tests and build.
+================================================

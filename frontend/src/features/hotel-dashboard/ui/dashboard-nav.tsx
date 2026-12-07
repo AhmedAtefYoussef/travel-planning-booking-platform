@@ -7,10 +7,12 @@ import { ROUTES } from '@/shared/config/routes';
 import { cn } from '@/shared/lib/utils';
 
 const BASE = ROUTES.hotelDashboard;
-/** Rooms, calendar and reservations join these tabs in the next FE-09 PRs. */
+/** Rooms join these tabs in the next FE-09 PR. */
 const TABS = [
   { href: BASE, label: 'Hotel', exact: true },
   { href: `${BASE}/policies`, label: 'Policies', exact: false },
+  { href: `${BASE}/calendar`, label: 'Calendar', exact: false },
+  { href: `${BASE}/reservations`, label: 'Reservations', exact: false },
 ] as const;
 
 /** The areas of the hotel dashboard, always one click away (GEN-15). */

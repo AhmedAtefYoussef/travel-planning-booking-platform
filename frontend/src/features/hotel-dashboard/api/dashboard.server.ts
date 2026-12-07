@@ -2,7 +2,7 @@ import 'server-only';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/features/auth/server';
 import { serverApi } from '@/shared/api/server';
-import type { Schemas } from '@/shared/api/types';
+import type { Page, Schemas } from '@/shared/api/types';
 import { ROUTES } from '@/shared/config/routes';
 
 export type ManagedHotel = Schemas['HotelDto'];
@@ -36,4 +36,43 @@ export async function getManagedHotel(
   if (data) return data.hotel;
   if (response.status === 404) return null;
   throw new Error(`Hotel dashboard request failed with ${response.status}`);
+}
+
+export type RoomCalendar = Schemas['RoomCalendarDto'];
+export type HotelReservation = Schemas['HotelReservationForHotelDto'];
+
+/**
+ * HTL-08 each room's status per night for [from, to), 10 rooms per page. Readable even while an
+ * admin has deactivated the hotel. Per request: nights are booked and released all the time.
+ */
+export async function getRoomCalendar(
+  hotelId: string,
+  window: { from: string; to: string; page: number },
+): Promise<Page<RoomCalendar>> {
+  const api = await serverApi();
+  const { data, response } = await api.GET('/api/hotels/{id}/availability', {
+    params: {
+      path: { id: hotelId },
+      // Only what the API takes: it refuses unknown query fields (400).
+      query: { from: window.from, to: window.to, page: window.page },
+    },
+  });
+  if (data) return data as Page<RoomCalendar>;
+  if (response.status === 404) notFound();
+  throw new Error(`Room calendar request failed with ${response.status}`);
+}
+
+/** HTL-22 the hotel's reservations, latest check-in first, 10 per page, optionally one status. */
+export async function getHotelReservations(
+  hotelId: string,
+  page: number,
+  status?: Exclude<HotelReservation['status'], 'EXPIRED'>,
+): Promise<Page<HotelReservation>> {
+  const api = await serverApi();
+  const { data, response } = await api.GET('/api/hotels/{id}/reservations', {
+    params: { path: { id: hotelId }, query: { page, status } },
+  });
+  if (data) return data as Page<HotelReservation>;
+  if (response.status === 404) notFound();
+  throw new Error(`Reservations request failed with ${response.status}`);
 }
