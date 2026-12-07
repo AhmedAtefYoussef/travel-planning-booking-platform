@@ -3243,3 +3243,14 @@ Audit the repository end to end against the brief and the workbook, upgrade the 
 How the output was used:
 The audit found that the x-dev-user stub guard trusted every loopback peer, and the Next.js /api rewrite is one, so with AUTH_STUB=true any visitor of the frontend could act as ADMIN. Claude made the stub refuse requests that carry proxy headers (Forwarded, X-Forwarded-For/Host, X-Real-IP) with unit and e2e tests, defaulted AUTH_STUB to false in .env.example, added nosniff, frame, referrer, permissions and production HSTS headers to the Next.js pages, and pinned patched terser and minimatch through scoped npm overrides (npm audit now reports 0 in both apps). Mongoose sanitizeFilter was considered and left off because it would rewrite every legitimate $-operator filter; whitelisted DTOs already block operator injection. I reviewed the diff and ran the backend unit and e2e suites, lint, typecheck and the frontend lint, typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-12-07
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-13, ACC-19, ACC-10, ACC-11, FLT-11, HTL-11, GEN-04, GEN-17 (TRVL-136)
+Prompt:
+Upgrade the CI/CD workflows to run rigorous automated verification and validation across the backend and frontend against the API specification and the requirements, and remove obsolete files and configuration.
+How the output was used:
+Claude added a check that the committed docs/api/openapi.json (the frontend's typed contract) matches the code, re-ran the frontend job when only that file changes, added Prettier and Vitest coverage thresholds to the frontend job and dropped its obsolete Milestone 2 detection step, and added a fullstack-e2e job: Playwright drives the built Next.js app against the real API on a seeded in-memory MongoDB (search, route protection, httpOnly cookie sessions, the stub-through-proxy regression, page security headers). Test traceability is now blocking and counts frontend and browser tests; GEN-04 and GEN-17 are cited by existing tests. Every action is pinned to a commit SHA with a CI check, Node comes from .nvmrc, the dev-dependency audit is reported in the job summary, frontend/AGENTS.md is no longer tracked and SECURITY.md was added. I reviewed the diff and ran the script tests, both apps' lint, typecheck and tests, the drift check in both directions and the Playwright suite.
+================================================

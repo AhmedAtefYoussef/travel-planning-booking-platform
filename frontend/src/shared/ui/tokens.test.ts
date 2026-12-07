@@ -85,14 +85,17 @@ describe('colour maths', () => {
 describe.each([
   ['light', ':root'],
   ['dark', '.dark'],
-])('%s theme contrast (WCAG AA 4.5:1)', (_theme, selector) => {
-  const tokens = readBlock(selector);
+])(
+  '%s theme contrast (WCAG AA 4.5:1, GEN-17 shared design tokens)',
+  (_theme, selector) => {
+    const tokens = readBlock(selector);
 
-  it.each(PAIRS)('%s on %s', (fg, bg) => {
-    const fgValue = tokens[fg];
-    const bgValue = tokens[bg];
-    expect(fgValue, `--${fg} is defined`).toBeDefined();
-    expect(bgValue, `--${bg} is defined`).toBeDefined();
-    expect(contrast(fgValue!, bgValue!)).toBeGreaterThanOrEqual(4.5);
-  });
-});
+    it.each(PAIRS)('%s on %s', (fg, bg) => {
+      const fgValue = tokens[fg];
+      const bgValue = tokens[bg];
+      expect(fgValue, `--${fg} is defined`).toBeDefined();
+      expect(bgValue, `--${bg} is defined`).toBeDefined();
+      expect(contrast(fgValue!, bgValue!)).toBeGreaterThanOrEqual(4.5);
+    });
+  },
+);

@@ -5,7 +5,7 @@ The team leader (@AhmedAtefYoussef) is the only reviewer and the only person who
 ## 1. Shape of the PR
 1. **One requirement or one task.** Under about 800 changed lines, excluding `package-lock.json`.
 2. **Based on the latest `develop` and targeting `develop`.** It isn't stacked on another feature branch, and it doesn't repeat commits that belong to another open PR.
-3. **All 12 required checks are green.** Don't review a red PR; ask the author to fix CI first.
+3. **All 13 required checks are green** (including `fullstack-e2e`). Don't review a red PR; ask the author to fix CI first.
 4. **The PR updates its own bookkeeping:**
    - the template is filled in
    - `AI_PROMPTS.txt` has the entry, appended at the bottom

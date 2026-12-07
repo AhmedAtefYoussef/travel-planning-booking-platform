@@ -65,3 +65,18 @@ test('Not started rows are never reported', () => {
   const rows = testTraceability(matrix, []);
   assert.ok(!rows.some((r) => r.id === 'ACC-15'));
 });
+
+test('isEndToEnd counts API e2e specs and the browser suite, not unit tests', async () => {
+  const { isEndToEnd } = await import('./check-test-traceability.mjs');
+  assert.ok(isEndToEnd('backend/test/auth.e2e-spec.ts'));
+  assert.ok(isEndToEnd('frontend/e2e/auth-security.spec.ts'));
+  assert.ok(!isEndToEnd('backend/src/common/auth/auth.spec.ts'));
+  assert.ok(!isEndToEnd('frontend/src/shared/ui/pagination.test.tsx'));
+});
+
+test('citedIds reads Playwright test.describe titles', () => {
+  const ids = citedIds(
+    "test.describe('FLT-11 guest flight search', () => {});",
+  );
+  assert.ok(ids.has('FLT-11'));
+});

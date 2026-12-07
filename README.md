@@ -174,7 +174,18 @@ Run this in `backend/` before opening a pull request. CI runs the same checks:
 
 ```bash
 npm run verify    # prettier, eslint (0 warnings), tsc, unit + e2e tests, build, Swagger contract, architecture rules
+npm run openapi:export   # after an endpoint or DTO change: CI fails when docs/api/openapi.json is stale
 ```
+
+And in `frontend/`:
+
+```bash
+npm run format:check && npm run lint && npm run typecheck && npm run test:cov
+BACKEND_URL=http://127.0.0.1:3100 npm run build && npm run test:e2e   # browser tests against the real API
+```
+
+`npm run test:e2e` starts the API itself (`backend/`: `npm run e2e:server`, an in-memory MongoDB seeded with the
+reference and demo data) and `next start`; run `npx playwright install chromium` once first.
 
 ## Workflow
 
