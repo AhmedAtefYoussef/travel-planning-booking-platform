@@ -64,10 +64,21 @@ describe('room picker (HTL-15)', () => {
     expect(screen.getByText(/Choose one or more rooms/)).toBeInTheDocument();
   });
 
-  it('warns when the picked rooms sleep fewer than the searched guests', () => {
-    render(<Picker rooms={[room(1, 2)]} />);
+  it('blocks checkout until the picked rooms sleep every searched guest', () => {
+    render(<Picker rooms={[room(1, 2), room(2, 2)]} />);
     pick('101');
-    expect(screen.getByText(/You searched for 3 guests/)).toBeInTheDocument();
+    expect(screen.getByText(/you searched for 3/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Continue to checkout' }),
+    ).toBeDisabled();
+    expect(
+      screen.queryByRole('link', { name: 'Continue to checkout' }),
+    ).not.toBeInTheDocument();
+    pick('102');
+    expect(screen.queryByText(/you searched for 3/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Continue to checkout' }),
+    ).toHaveAttribute('href', expect.stringContaining('/checkout/hotel?'));
   });
 
   it('allows at most 10 rooms', () => {

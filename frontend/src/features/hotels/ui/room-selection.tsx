@@ -84,6 +84,8 @@ export function SelectionBar({ hotelId, stay, currency }: SelectionBarProps) {
     );
   const total = picked.reduce((sum, r) => sum + r.stayTotalMinor, 0);
   const sleeps = capacity(picked);
+  // Every searched guest needs a bed: checkout gets the full count, so it can't go on short.
+  const tooSmall = sleeps < stay.guests;
   return (
     <div
       role="region"
@@ -97,22 +99,31 @@ export function SelectionBar({ hotelId, stay, currency }: SelectionBarProps) {
         </p>
         <p className="text-sm text-muted-foreground">
           Rooms {picked.map((r) => r.number).join(', ')} · sleep {sleeps}
-          {sleeps < stay.guests
-            ? `. You searched for ${stay.guests} guests; choose more rooms or adjust guests at checkout.`
-            : ''}
           {picked.length >= MAX_ROOMS ? ` · at most ${MAX_ROOMS} rooms` : ''}
         </p>
+        {tooSmall ? (
+          <p id="rooms-too-small" className="text-sm text-destructive">
+            These rooms sleep {sleeps}, but you searched for {stay.guests}{' '}
+            guests. Choose more or larger rooms, or change the guests above.
+          </p>
+        ) : null}
       </div>
       <div className="flex gap-2">
         <Button type="button" variant="ghost" onClick={clear}>
           Clear
         </Button>
-        <Link
-          href={`/checkout/hotel?${checkoutQuery(hotelId, stay, picked)}`}
-          className={buttonVariants()}
-        >
-          Continue to checkout
-        </Link>
+        {tooSmall ? (
+          <Button type="button" disabled aria-describedby="rooms-too-small">
+            Continue to checkout
+          </Button>
+        ) : (
+          <Link
+            href={`/checkout/hotel?${checkoutQuery(hotelId, stay, picked)}`}
+            className={buttonVariants()}
+          >
+            Continue to checkout
+          </Link>
+        )}
       </div>
     </div>
   );

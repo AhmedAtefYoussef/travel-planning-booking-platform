@@ -157,7 +157,7 @@ async function Rooms({
     return (
       <FormAlert
         message={
-          Object.values(outcome.errors).join(' ') ||
+          Object.values(outcome.errors).filter(Boolean).join(' ') ||
           `${outcome.message} Please choose other dates.`
         }
       />

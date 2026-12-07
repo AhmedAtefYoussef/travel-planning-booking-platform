@@ -67,7 +67,7 @@ describe('splitting guests across picked rooms', () => {
     expect(splitGuests(1, [room(1, 2), room(2, 2)])).toEqual([1, 1]);
   });
 
-  it('leaves guests who do not fit for checkout to flag', () => {
+  it('never puts more guests in a room than it sleeps', () => {
     expect(splitGuests(9, [room(1, 2), room(2, 2)])).toEqual([2, 2]);
     expect(capacity([room(1, 2), room(2, 2)])).toBe(4);
   });

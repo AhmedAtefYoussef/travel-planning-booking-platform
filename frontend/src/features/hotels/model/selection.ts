@@ -95,8 +95,8 @@ export { MAX_ROOMS };
 
 /**
  * A starting split of the searched guests as adults per room, in pick order: every room gets one,
- * then the rest fill each room up to its capacity. Guests that do not fit are left for checkout,
- * where the traveller sees the capacity error and can pick another room.
+ * then the rest fill each room up to its capacity. The picker only offers checkout once the rooms
+ * sleep every searched guest, so in practice everyone fits.
  */
 export function splitGuests(
   guests: number,

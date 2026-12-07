@@ -1,5 +1,6 @@
 import 'server-only';
 import { connection } from 'next/server';
+import { toApiError } from '@/shared/api/errors';
 import { serverApi } from '@/shared/api/server';
 import type { Page, Schemas } from '@/shared/api/types';
 import type { Stay, StayErrorsWithGuests } from '../model/selection';
@@ -8,15 +9,10 @@ export type FreeRoom = Schemas['HotelRoomSummaryDto'];
 
 export type FreeRoomsOutcome =
   | { ok: true; page: Page<FreeRoom> }
-  /** The API refused the stay (e.g. a check-in already past at the hotel): shown on the stay form. */
+  /** The API refused the stay (e.g. a check-in already past at the hotel): shown in a FormAlert under the stay form. */
   | { ok: false; message: string; errors: StayErrorsWithGuests }
   /** Unknown or deactivated hotel (404, ACC-15). */
   | { ok: false; notFound: true };
-
-type ApiErrorBody = {
-  message?: string;
-  fieldErrors?: { field: string; message: string }[];
-};
 
 /**
  * HTL-15 rooms free for every night of the stay, cheapest first, with each room's stay total,
@@ -43,15 +39,11 @@ export async function getFreeRooms(
   if (data) return { ok: true, page: data as Page<FreeRoom> };
   if (response.status === 404) return { ok: false, notFound: true };
   if (response.status === 400) {
-    const body = (error ?? {}) as ApiErrorBody;
-    const errors: StayErrorsWithGuests = {};
-    for (const { field, message } of body.fieldErrors ?? [])
-      if (field === 'checkIn' || field === 'checkOut')
-        errors[field] ??= message;
+    const { message, fieldErrors } = toApiError(response, error);
     return {
       ok: false,
-      message: body.message ?? 'These dates cannot be booked.',
-      errors,
+      message,
+      errors: { checkIn: fieldErrors.checkIn, checkOut: fieldErrors.checkOut },
     };
   }
   throw new Error('Could not load the free rooms. Please try again.');
