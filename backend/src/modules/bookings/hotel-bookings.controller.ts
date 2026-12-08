@@ -45,7 +45,7 @@ const EXAMPLE_BODY = {
 const BODY_EXAMPLES = {
   twoRooms: {
     summary:
-      'Two rooms, same dates: paste the hotel id and room ids from GET /api/hotels/{id}/rooms/available?checkIn=…&checkOut=…',
+      'Two rooms, same dates: paste the hotel id and room ids from GET /api/hotels/{id}/rooms/available?checkIn=YYYY-MM-DD&checkOut=YYYY-MM-DD',
     value: EXAMPLE_BODY,
   },
   invalid: {

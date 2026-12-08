@@ -3085,7 +3085,7 @@
               },
               "examples": {
                 "twoRooms": {
-                  "summary": "Two rooms, same dates: paste the hotel id and room ids from GET /api/hotels/{id}/rooms/available?checkIn=…&checkOut=…",
+                  "summary": "Two rooms, same dates: paste the hotel id and room ids from GET /api/hotels/{id}/rooms/available?checkIn=YYYY-MM-DD&checkOut=YYYY-MM-DD",
                   "value": {
                     "hotelId": "6af0f0b1c77901aa9f2286f0",
                     "checkIn": "2027-12-10",
