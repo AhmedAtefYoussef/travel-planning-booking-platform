@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 import { readServerEnv } from './src/shared/config/env';
+import { MAX_PROXY_BODY_BYTES } from './src/shared/config/upload-limits';
 
 const { BACKEND_URL } = readServerEnv();
 
@@ -14,7 +15,8 @@ const nextConfig: NextConfig = {
     // Requests to /api are proxied through Next.js, which buffers bodies up to 10 MB by default.
     // GEN-08 allows a batch of 5 images of up to 5 MB each (posts, activities, hotels), so allow
     // 25 MB plus multipart overhead; the API still enforces the per-file and per-batch limits.
-    proxyClientMaxBodySize: '26mb',
+    // proxy.ts answers 413 above this size instead of letting Next.js truncate the body.
+    proxyClientMaxBodySize: MAX_PROXY_BODY_BYTES,
   },
   // The repo root has its own package-lock.json (git hooks); pin the app root so Next.js does not
   // mistake the repository for a monorepo workspace.

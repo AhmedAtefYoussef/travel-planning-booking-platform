@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Connection, Model, Types } from 'mongoose';
+import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { assertProviderScope } from '../../common/auth/access';
 import { AuthUser, ProviderType, Role } from '../../common/auth/auth.types';
 import { ACTIVE_PROVIDER_FILTER } from '../../common/contracts';
@@ -261,19 +261,28 @@ export class HotelsService {
     const urls = stored.map((image) => image.url);
     let updated: HotelDocument | null;
     try {
-      updated = await this.hotels
-        .findOneAndUpdate(
-          {
-            _id: id,
-            ...this.writableFilter(user),
-            $expr: {
-              $lte: [{ $size: '$photos' }, MAX_HOTEL_PHOTOS - urls.length],
-            },
-          },
-          { $push: { photos: { $each: urls } } },
-          { new: true },
-        )
-        .exec();
+      updated = await this.writeAudited(
+        user,
+        (session) =>
+          this.hotels
+            .findOneAndUpdate(
+              {
+                _id: id,
+                ...this.writableFilter(user),
+                $expr: {
+                  $lte: [{ $size: '$photos' }, MAX_HOTEL_PHOTOS - urls.length],
+                },
+              },
+              { $push: { photos: { $each: urls } } },
+              { new: true, session },
+            )
+            .exec(),
+        {
+          action: AuditAction.AddHotelImages,
+          targetId: id,
+          metadata: { imageIds: stored.map((image) => image.imageId) },
+        },
+      );
     } catch (err) {
       await this.discard(urls);
       throw err;
@@ -312,13 +321,22 @@ export class HotelsService {
       (photo) => HOTEL_UPLOAD_URL.exec(photo)?.[2] === imageId,
     );
     const updated = url
-      ? await this.hotels
-          .findOneAndUpdate(
-            { _id: id, ...this.writableFilter(user), photos: url },
-            { $pull: { photos: url } },
-            { new: true },
-          )
-          .exec()
+      ? await this.writeAudited(
+          user,
+          (session) =>
+            this.hotels
+              .findOneAndUpdate(
+                { _id: id, ...this.writableFilter(user), photos: url },
+                { $pull: { photos: url } },
+                { new: true, session },
+              )
+              .exec(),
+          {
+            action: AuditAction.RemoveHotelImage,
+            targetId: id,
+            metadata: { imageId },
+          },
+        )
       : null;
     if (!url || !updated) {
       throw new AppException(
@@ -337,6 +355,37 @@ export class HotelsService {
     return user.role === Role.Admin
       ? this.load(id)
       : this.loadManaged(user, id);
+  }
+
+  /**
+   * GEN-07: an admin's image change and its audit entry are written in one transaction, so neither exists
+   * without the other. The hotel's own moderator is not an admin action: no entry, no transaction. A write
+   * that matches nothing (null) records nothing.
+   */
+  private async writeAudited(
+    user: AuthUser,
+    write: (session?: ClientSession) => Promise<HotelDocument | null>,
+    entry: {
+      action: AuditAction;
+      targetId: string;
+      metadata: Record<string, unknown>;
+    },
+  ): Promise<HotelDocument | null> {
+    if (user.role !== Role.Admin) return write();
+    return this.connection.transaction(async (session) => {
+      const row = await write(session);
+      if (row) {
+        await this.audit.record(
+          {
+            actor: { id: user.id, role: user.role },
+            targetType: AuditTargetType.Hotel,
+            ...entry,
+          },
+          session,
+        );
+      }
+      return row;
+    });
   }
 
   private writableFilter(user: AuthUser): Record<string, unknown> {

@@ -6,6 +6,7 @@ import { UPLOADS_SERVICE } from '../../common/contracts/tokens';
 import { UsersService } from '../users';
 import type { CreatePostDto } from './dto/post.dto';
 import { PostsService } from './posts.service';
+import { Like } from './schemas/like.schema';
 import { Post, PostStatus } from './schemas/post.schema';
 
 /** BLG-01: what PostsService.create stores and returns, without a database. */
@@ -149,5 +150,51 @@ describe('PostsService.create (BLG-01)', () => {
     } as never);
     const post = await service.create(author, dto());
     expect(post.author).toEqual({ id: author.id, name: 'Deleted user' });
+  });
+});
+
+/** BLG-06: likedByMe for a page costs one batched query, and none for a guest. */
+describe('PostsService.likedBy (BLG-06)', () => {
+  const viewer = new Types.ObjectId();
+  const ids = [
+    new Types.ObjectId(),
+    new Types.ObjectId(),
+    new Types.ObjectId(),
+  ];
+  const exec = jest.fn();
+  const lean = jest.fn(() => ({ exec }));
+  const find = jest.fn(() => ({ lean }));
+  let service: PostsService;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        PostsService,
+        { provide: getModelToken(Like.name), useValue: { find } },
+      ],
+    })
+      .useMocker(() => ({}))
+      .compile();
+    service = moduleRef.get(PostsService);
+  });
+  beforeEach(() => jest.clearAllMocks());
+
+  it('asks for the whole page in ONE find on userId and postId $in', async () => {
+    exec.mockResolvedValueOnce([{ postId: ids[0] }, { postId: ids[2] }]);
+    const liked = await service.likedBy(viewer.toHexString(), ids);
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(find).toHaveBeenCalledWith(
+      { userId: viewer, postId: { $in: ids } },
+      { postId: 1 },
+    );
+    expect([...liked].sort()).toEqual(
+      [ids[0].toHexString(), ids[2].toHexString()].sort(),
+    );
+  });
+
+  it('runs no query for a guest or an empty page', async () => {
+    expect((await service.likedBy(undefined, ids)).size).toBe(0);
+    expect((await service.likedBy(viewer.toHexString(), [])).size).toBe(0);
+    expect(find).not.toHaveBeenCalled();
   });
 });

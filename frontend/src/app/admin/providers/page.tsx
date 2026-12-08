@@ -1,8 +1,9 @@
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { AdminListSkeleton } from '@/features/admin';
+import { AdminListSkeleton, CreateProviderActions } from '@/features/admin';
 import { AdminProvidersSection } from '@/features/admin/server';
+import { listDestinations } from '@/features/hotels/server';
 import { ROUTES } from '@/shared/config/routes';
 import { Button } from '@/shared/ui/button';
 import { PageHeader } from '@/shared/ui/page-header';
@@ -14,7 +15,8 @@ export const metadata: Metadata = {
 
 /**
  * Admin providers (ACC-15): airlines and hotels filtered by the URL (GET form), 10 per page;
- * deactivate and reactivate are client islands that refresh the list.
+ * deactivate, reactivate and the create airline / hotel dialogs (FLT-01, HTL-01) are client islands
+ * that refresh the list.
  * Rendering: Dynamic SSR, admin-only and per request; the list is read with the visitor's session.
  */
 export default async function AdminProvidersPage({
@@ -27,9 +29,14 @@ export default async function AdminProvidersPage({
         title="Providers"
         description="Airlines and hotels. A deactivated provider is hidden from search and takes no new bookings."
         actions={
-          <Button asChild variant="outline">
-            <Link href={ROUTES.admin as Route}>Admin console</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Suspense>
+              <CreateProviderButtons />
+            </Suspense>
+            <Button asChild variant="outline">
+              <Link href={ROUTES.admin as Route}>Admin console</Link>
+            </Button>
+          </div>
         }
       />
       <Suspense fallback={<AdminListSkeleton />}>
@@ -37,4 +44,10 @@ export default async function AdminProvidersPage({
       </Suspense>
     </main>
   );
+}
+
+/** The country and city lists are cached reference data; if they fail to load the hotel form says so. */
+async function CreateProviderButtons() {
+  const destinations = await listDestinations().catch(() => null);
+  return <CreateProviderActions destinations={destinations} />;
 }
