@@ -1,9 +1,9 @@
-import { ExternalLink, Heart, MessageSquare } from 'lucide-react';
+import { ExternalLink, Heart, MessageSquare, Pencil } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { Button } from '@/shared/ui/button';
 import { isPublic, postDateLabel, type MyPostSummary } from '../model/editor';
-import { postPath } from '../model/paths';
+import { editPostPath, postPath } from '../model/paths';
 import { DeletePostButton } from './delete-post-button';
 import { PostStatusBadges } from './post-status-badge';
 
@@ -13,7 +13,7 @@ function plural(n: number, one: string, many: string): string {
 
 /**
  * BLG-03: the author's posts with title, status, date, like count and comment count, and the actions
- * for each: view the public page when readers can see it, and delete (asks first, BLG-04).
+ * for each: edit (BLG-04), view the public page when readers can see it, and delete (asks first).
  */
 export function MyPostList({ posts }: { posts: readonly MyPostSummary[] }) {
   return (
@@ -26,7 +26,12 @@ export function MyPostList({ posts }: { posts: readonly MyPostSummary[] }) {
           <div className="grid min-w-0 gap-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="min-w-0 text-base font-semibold break-words">
-                {post.title}
+                <Link
+                  href={editPostPath(post.id) as Route}
+                  className="underline-offset-4 hover:underline"
+                >
+                  {post.title}
+                </Link>
               </h2>
               <PostStatusBadges post={post} />
             </div>
@@ -49,6 +54,15 @@ export function MyPostList({ posts }: { posts: readonly MyPostSummary[] }) {
             ) : null}
           </div>
           <div className="flex flex-wrap gap-1">
+            <Button asChild variant="outline" size="sm">
+              <Link
+                href={editPostPath(post.id) as Route}
+                aria-label={`Edit post "${post.title}"`}
+              >
+                <Pencil aria-hidden="true" />
+                Edit
+              </Link>
+            </Button>
             {isPublic(post) ? (
               <Button asChild variant="ghost" size="sm">
                 <Link

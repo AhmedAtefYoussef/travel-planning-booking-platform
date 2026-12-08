@@ -14,6 +14,11 @@ export function myPostsHref(page = 1): string {
   return page > 1 ? `${MY_POSTS_PATH}?page=${page}` : MY_POSTS_PATH;
 }
 
+/** The editor for one of the author's posts (BLG-04). */
+export function editPostPath(id: string): string {
+  return `${MY_POSTS_PATH}/${encodeURIComponent(id)}/edit`;
+}
+
 /** The public page of a published post (BLG-02). */
 export function postPath(id: string): string {
   return `${ROUTES.blog}/${encodeURIComponent(id)}`;

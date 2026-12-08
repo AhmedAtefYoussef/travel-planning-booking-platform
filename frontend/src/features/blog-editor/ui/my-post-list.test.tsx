@@ -72,7 +72,7 @@ describe('MyPostList (BLG-03)', () => {
     expect(within(draft).getByText('0 likes')).toBeInTheDocument();
   });
 
-  it('links each post to its public page only when readers can see it', () => {
+  it('links each post to its editor, and to its public page only when readers can see it', () => {
     render(
       <MyPostList
         posts={[
@@ -90,6 +90,9 @@ describe('MyPostList (BLG-03)', () => {
         ]}
       />,
     );
+    expect(
+      screen.getByRole('link', { name: 'Edit post "A week in Cairo"' }),
+    ).toHaveAttribute('href', '/blog/mine/64b7f0c2a1b2c3d4e5f60718/edit');
     expect(
       screen.getByRole('link', { name: 'View post "A week in Cairo"' }),
     ).toHaveAttribute('href', '/blog/64b7f0c2a1b2c3d4e5f60718');

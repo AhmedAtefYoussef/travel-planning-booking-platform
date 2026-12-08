@@ -3375,3 +3375,14 @@ Second editor PR, on top of the My posts page: let the author write a new post a
 How the output was used:
 Claude added /blog/mine/new with a react-hook-form and zod form: title up to 150 and body up to 20,000 characters with live counters, and a tag input (Enter, comma or the Add button; lowercased, no repeats, at most 5 of 30 characters). Publish and Save draft send the post to POST /api/posts, then open My posts with a confirmation. The My posts page gained the "Write a post" button. Claude wrote unit and component tests and checked the flow in a browser against the local throwaway stack. I reviewed the diff before committing the changes.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Malak Hussein
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BLG-04, BLG-08 (TRVL-158)
+Prompt:
+Third editor PR, on top of writing a post: let the author edit one of their posts (title, body, tags), publish a draft or move a published post back to drafts, and delete it from the edit page, sending only what changed.
+How the output was used:
+Claude added /blog/mine/[id]/edit, which loads the post from GET /api/posts/mine/{id} (another user's post shows the not-found page). The form now also edits a post: a draft offers Publish and Save draft, a published post Save changes and Move to drafts; only the changed fields go to PATCH /api/posts/{id}, an unchanged form says so instead of saving, and the cached public post page is refreshed. The page shows a notice when an admin has hidden the post, and has a Delete section. The My posts list gained Edit links. Claude wrote unit and component tests and checked the flows in a browser against the local throwaway stack. I reviewed the diff before committing the changes.
+================================================

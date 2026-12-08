@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { api } = vi.hoisted(() => ({
-  api: { POST: vi.fn(), DELETE: vi.fn() },
+  api: { POST: vi.fn(), PATCH: vi.fn(), DELETE: vi.fn() },
 }));
 vi.mock('@/shared/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/api/client')>()),
@@ -9,7 +9,7 @@ vi.mock('@/shared/api/client', async (importOriginal) => ({
 }));
 
 import { ApiError } from '@/shared/api/errors';
-import { createPost, deletePost } from './editor-api';
+import { createPost, deletePost, updatePost } from './editor-api';
 
 const ok = (data: unknown, status = 200) => ({
   data,
@@ -66,7 +66,16 @@ describe('BLG-01 createPost', () => {
   });
 });
 
-describe('BLG-04 deletePost', () => {
+describe('BLG-04 changes to an existing post', () => {
+  it('patches only the given fields', async () => {
+    api.PATCH.mockResolvedValue(ok({ id: ID }));
+    await updatePost(ID, { tags: ['nile'], status: 'PUBLISHED' });
+    expect(api.PATCH).toHaveBeenCalledWith('/api/posts/{id}', {
+      params: { path: { id: ID } },
+      body: { tags: ['nile'], status: 'PUBLISHED' },
+    });
+  });
+
   it('deletes the post', async () => {
     api.DELETE.mockResolvedValue(ok(undefined, 204));
     await deletePost(ID);

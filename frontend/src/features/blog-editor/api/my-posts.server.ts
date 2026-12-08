@@ -1,7 +1,8 @@
 import 'server-only';
+import { cache } from 'react';
 import { serverApi } from '@/shared/api/server';
 import type { Page } from '@/shared/api/types';
-import type { MyPostSummary } from '../model/editor';
+import type { MyPost, MyPostSummary } from '../model/editor';
 
 /*
  * The author's own posts, read per request with the visitor's cookies and never cached (BLG-03):
@@ -46,3 +47,28 @@ export async function loadMyPosts(
     return { ok: false, reason: UNREACHABLE };
   }
 }
+
+export type MyPostResult =
+  { ok: true; data: MyPost } | { ok: false; notFound: boolean; reason: string };
+
+/**
+ * BLG-04: one of the author's posts with its body and photos, whatever its status. Another user's
+ * post and an unknown id are "not found". Memoised per request, so the metadata and the page share
+ * one API call.
+ */
+export const loadMyPost = cache(async (id: string): Promise<MyPostResult> => {
+  try {
+    const api = await serverApi();
+    const { data, error, response } = await api.GET('/api/posts/mine/{id}', {
+      params: { path: { id } },
+    });
+    if (data) return { ok: true, data };
+    return {
+      ok: false,
+      notFound: [400, 403, 404].includes(response.status),
+      reason: reasonOf(error),
+    };
+  } catch {
+    return { ok: false, notFound: false, reason: UNREACHABLE };
+  }
+});

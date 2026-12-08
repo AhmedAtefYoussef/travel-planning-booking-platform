@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  editPostPath,
   isPostId,
   MY_POSTS_PATH,
   myPostsHref,
@@ -11,10 +12,11 @@ import {
 
 const ID = '64b7f0c2a1b2c3d4e5f60718';
 
-describe('BLG-01 / BLG-03 author paths', () => {
+describe('BLG-03 / BLG-04 author paths', () => {
   it('keeps the author pages under /blog/mine', () => {
     expect(MY_POSTS_PATH).toBe('/blog/mine');
     expect(NEW_POST_PATH).toBe('/blog/mine/new');
+    expect(editPostPath(ID)).toBe(`/blog/mine/${ID}/edit`);
   });
 
   it('links pages of the list, keeping page 1 as the bare path', () => {
