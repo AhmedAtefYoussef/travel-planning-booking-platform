@@ -3508,3 +3508,39 @@ a prerendered shell). On a local in-memory stack I checked that a direct API cha
 60 s, a make-private hides the page at once, the canonical and og:url are set, and a JPY cost is
 stored in whole yen. I reviewed the diff and ran format, lint, typecheck, tests and the build.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-25, ITN-26, GEN-04, GEN-06 (TRVL-156, TRVL-99)
+Prompt:
+Build the last itinerary slice: find hotels for a city group's dates and flights to the first
+day's city from a chosen airport, reusing the hotel and flight search, with empty states and
+local flight times.
+How the output was used:
+Claude used the itinerary-scoped endpoints (they apply the ITN-25/26 rules), wrote the loaders,
+plain GET forms, compact result lists and the two dynamic SSR pages, and added "Find hotels" on
+each city group and "Find flights" in the planner. The teammates' result cards could not be reused
+because these endpoints return slimmer items, so the lists link to their hotel and flight pages with
+the stay or passengers prefilled; local times come from their airport list. A subagent wrote the
+query model and its tests. Browser testing with the demo flights and hotel checked results, empty
+states, validation, not-found and 375 px layouts. I reviewed the code and ran all checks.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-25, GEN-04, GEN-16 (TRVL-156)
+Prompt:
+Address Ahmed's review of #222: split it into a hotels PR (ITN-25) and a flights PR (ITN-26), show
+an unexpected-field 400 on the hotels page like the flights page does, use path helpers instead of
+.split('?')[0] for the form actions, and set GEN-04 back to Partial because the other features'
+empty states are not done yet. Rebase onto the reworked #220.
+How the output was used:
+Claude rebuilt #222 on the new #220, applied the fixes, then derived the hotel half by removing the
+flight declarations, exports, tests and the "Find flights" button with small scripts, so the two
+PRs together equal the reviewed code. It added itineraryHotelsPath with tests and the otherProblem
+alert. I reviewed the diff and ran format, lint, typecheck, tests and the build.
+================================================

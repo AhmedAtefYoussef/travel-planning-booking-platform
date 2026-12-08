@@ -20,3 +20,7 @@ export {
   type PublicItinerarySummary,
 } from './api/public-itineraries.server';
 export { publicItineraryTag } from './model/public-search';
+export {
+  loadItineraryHotels,
+  type ItineraryHotels,
+} from './api/itinerary-search.server';

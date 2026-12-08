@@ -1,6 +1,8 @@
 'use client';
 
 import { startTransition, useId, useState } from 'react';
+import type { Route } from 'next';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   closestCenter,
@@ -21,6 +23,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import {
   ArrowDown,
+  BedDouble,
   ArrowUp,
   CalendarPlus,
   GripVertical,
@@ -73,6 +76,7 @@ import {
 } from '../model/days';
 import { errorText, withErrorText } from '../model/error-text';
 import { ActivityDialog, type ActivityDialogState } from './activity-dialog';
+import { itineraryHotelsHref } from '../model/itinerary-search';
 import { DayForm } from './day-form';
 import { CityGroupSection, DayCard } from './itinerary-days-view';
 
@@ -245,6 +249,20 @@ export function DayPlanner({
                   key={`${index}-${group.cityId}`}
                   group={group}
                   pending={moving}
+                  actions={
+                    <Button asChild variant="outline" size="sm">
+                      <Link
+                        href={
+                          itineraryHotelsHref(plan.id, {
+                            group: index,
+                          }) as Route
+                        }
+                      >
+                        <BedDouble aria-hidden="true" />
+                        Find hotels
+                      </Link>
+                    </Button>
+                  }
                 >
                   {days.map((day) => (
                     <SortableDay

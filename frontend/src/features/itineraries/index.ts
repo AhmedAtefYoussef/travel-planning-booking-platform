@@ -31,3 +31,12 @@ export { NewItinerary } from './ui/new-itinerary';
 export { PublicItineraryList } from './ui/public-itinerary-list';
 export { PublicSearchForm } from './ui/public-search-form';
 export { VisibilityBadge } from './ui/visibility-badge';
+export {
+  itineraryHotelsHref,
+  itineraryHotelsPath,
+  nightsBetween,
+  parseHotelsQuery,
+  type HotelsQuery,
+} from './model/itinerary-search';
+export { ItineraryHotelList } from './ui/itinerary-hotel-list';
+export { ItineraryHotelsForm } from './ui/itinerary-search-forms';
