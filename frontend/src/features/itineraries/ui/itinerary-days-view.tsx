@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode, Ref } from 'react';
 import { CalendarRange, Clock, MapPin } from 'lucide-react';
 import { formatCalendarDate, formatMoney } from '@/shared/lib/format';
+import { cn } from '@/shared/lib/utils';
 import { EmptyState } from '@/shared/ui/empty-state';
 import {
   cityLabel,
@@ -54,41 +55,59 @@ export function CityGroupSection({
   group,
   actions,
   children,
+  pending,
 }: {
   group: CityGroup;
   actions?: ReactNode;
   children: ReactNode;
+  /** True while a change is being saved: the subtotal is recalculated by the API. */
+  pending?: boolean;
 }) {
   return (
     <section
       aria-label={`${cityLabel(group)}, ${dayRangeLabel(group)}`}
       className="grid gap-3 rounded-xl border bg-muted/30 p-3 sm:p-4"
     >
-      <header className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div className="grid min-w-0 gap-0.5">
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
-            <MapPin
-              aria-hidden="true"
-              className="size-4 text-muted-foreground"
-            />
-            {cityLabel(group)}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {dayRangeLabel(group)} · {pluralDays(group.dayCount)} ·{' '}
-            {formatCalendarDate(group.startDate)}
-            {group.endDate !== group.startDate
-              ? ` – ${formatCalendarDate(group.endDate)}`
-              : ''}
-          </p>
-          <p className="text-sm">
-            <span className="text-muted-foreground">Subtotal: </span>
-            <MoneyList amounts={group.subtotals} />
-          </p>
-        </div>
-        {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
-      </header>
+      <CityGroupHeader group={group} actions={actions} pending={pending} />
       <ol className="grid gap-3">{children}</ol>
     </section>
+  );
+}
+
+/** ITN-09: a city group's name, day range, dates and budget subtotal (shared with the editor). */
+export function CityGroupHeader({
+  group,
+  actions,
+  pending,
+}: {
+  group: CityGroup;
+  actions?: ReactNode;
+  pending?: boolean;
+}) {
+  return (
+    <header className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+      <div className="grid min-w-0 gap-0.5">
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <MapPin aria-hidden="true" className="size-4 text-muted-foreground" />
+          {cityLabel(group)}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {dayRangeLabel(group)} · {pluralDays(group.dayCount)} ·{' '}
+          {formatCalendarDate(group.startDate)}
+          {group.endDate !== group.startDate
+            ? ` – ${formatCalendarDate(group.endDate)}`
+            : ''}
+        </p>
+        <p className="text-sm">
+          <span className="text-muted-foreground">Subtotal: </span>
+          <MoneyList
+            amounts={group.subtotals}
+            empty={pending ? 'Recalculating…' : undefined}
+          />
+        </p>
+      </div>
+      {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+    </header>
   );
 }
 
@@ -98,28 +117,47 @@ export function DayCard({
   actions,
   children,
   activityActions,
+  handle,
+  ref,
+  style,
+  className,
 }: {
   day: ItineraryDay;
   actions?: ReactNode;
   children?: ReactNode;
   activityActions?: (activity: Activity) => ReactNode;
+  /** A drag handle shown before the day title (ITN-08 editor). */
+  handle?: ReactNode;
+  ref?: Ref<HTMLLIElement>;
+  style?: CSSProperties;
+  className?: string;
 }) {
   return (
-    <li className="grid gap-3 rounded-lg border bg-card p-3 text-card-foreground sm:p-4">
+    <li
+      ref={ref}
+      style={style}
+      className={cn(
+        'grid gap-3 rounded-lg border bg-card p-3 text-card-foreground sm:p-4',
+        className,
+      )}
+    >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div className="grid min-w-0 gap-0.5">
-          <h3 className="font-medium">
-            Day {day.dayNumber}
-            <span className="font-normal text-muted-foreground">
-              {' '}
-              · {formatCalendarDate(day.date)}
-            </span>
-          </h3>
-          {day.notes ? (
-            <p className="text-sm wrap-anywhere whitespace-pre-line text-muted-foreground">
-              {day.notes}
-            </p>
-          ) : null}
+        <div className="flex min-w-0 items-start gap-2">
+          {handle}
+          <div className="grid min-w-0 gap-0.5">
+            <h3 className="font-medium">
+              Day {day.dayNumber}
+              <span className="font-normal text-muted-foreground">
+                {' '}
+                · {formatCalendarDate(day.date)}
+              </span>
+            </h3>
+            {day.notes ? (
+              <p className="text-sm wrap-anywhere whitespace-pre-line text-muted-foreground">
+                {day.notes}
+              </p>
+            ) : null}
+          </div>
         </div>
         {actions ? <div className="flex flex-wrap gap-1">{actions}</div> : null}
       </div>

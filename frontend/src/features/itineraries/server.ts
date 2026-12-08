@@ -1,5 +1,6 @@
 /** Server-only public API of the itineraries feature (loaders that forward the visitor's cookies). */
 export {
+  loadCitiesFor,
   loadCountries,
   loadMyItineraries,
   loadMyItinerary,
