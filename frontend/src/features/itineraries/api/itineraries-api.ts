@@ -131,8 +131,10 @@ export function uploadActivityImages(
   return unwrap(
     api.POST('/api/activities/{id}/images', {
       params: { path: { id: activityId } },
+      // openapi-fetch types `body` from the schema (images: binary[]) and would JSON-encode it.
+      // The placeholder satisfies the type; bodySerializer then sends the real FormData instead,
+      // and the browser sets the multipart Content-Type with its boundary.
       body: { images: [] },
-      // The browser sets the multipart Content-Type with its boundary for FormData.
       bodySerializer: () => form,
     }),
   );

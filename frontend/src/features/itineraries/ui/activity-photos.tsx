@@ -5,6 +5,7 @@ import { ImagePlus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { isApiError } from '@/shared/api/errors';
 import { Button } from '@/shared/ui/button';
+import { FormAlert } from '@/shared/ui/form-alert';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Spinner } from '@/shared/ui/spinner';
@@ -13,6 +14,7 @@ import {
   uploadActivityImages,
 } from '../api/itineraries-api';
 import type { Activity } from '../model/days';
+import { errorText, withErrorText } from '../model/error-text';
 import {
   checkImages,
   IMAGE_ACCEPT,
@@ -60,10 +62,11 @@ export function ActivityPhotos({
           : `${check.files.length} photos added.`,
       );
     } catch (err) {
+      // The API names the file problem on `images`; anything else (session, network) gets the
+      // shared description with its recovery hint (GEN-16).
       setError(
-        isApiError(err)
-          ? (err.fieldErrors.images ?? err.message)
-          : 'The photos could not be uploaded.',
+        (isApiError(err) ? err.fieldErrors.images : undefined) ??
+          errorText(err),
       );
     } finally {
       setUploading(false);
@@ -108,12 +111,16 @@ export function ActivityPhotos({
                 confirmLabel="Remove photo"
                 destructive
                 onConfirm={async () => {
-                  const updated = await deleteActivityImage(
-                    activity.id,
-                    imageIdFromUrl(src),
-                  );
-                  onChange(updated);
-                  toast.success('Photo removed.');
+                  try {
+                    const updated = await deleteActivityImage(
+                      activity.id,
+                      imageIdFromUrl(src),
+                    );
+                    onChange(updated);
+                    toast.success('Photo removed.');
+                  } catch (e) {
+                    throw withErrorText(e);
+                  }
                 }}
               />
             </li>
@@ -121,11 +128,7 @@ export function ActivityPhotos({
         </ul>
       )}
 
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
+      <FormAlert message={error} />
 
       <div>
         <input
@@ -136,13 +139,13 @@ export function ActivityPhotos({
           multiple
           className="sr-only"
           tabIndex={-1}
-          aria-describedby={hintId}
           onChange={onFiles}
         />
         <Button
           type="button"
           variant="outline"
           disabled={full || uploading}
+          aria-describedby={hintId}
           onClick={() => input.current?.click()}
         >
           {uploading ? (

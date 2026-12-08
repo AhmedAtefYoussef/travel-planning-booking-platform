@@ -3449,3 +3449,22 @@ request bodies only up to 10 MB; Claude raised experimental.proxyClientMaxBodySi
 next.config.ts (it helps every GEN-08 upload) and re-ran the test. I reviewed the code and ran
 lint, typecheck, tests, the build and the flows against a local throwaway database.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-10, ITN-12, GEN-08, GEN-16 (TRVL-155)
+Prompt:
+Address Ahmed's review of #219: when the currency list fails, lock the cost and currency fields with
+a FormAlert, and refuse an unknown currency instead of assuming 2 decimals (a JPY cost would be sent
+100 times too large). Use the shared GEN-16 helpers in the activity form and photos, put the photo
+limits on the "Add photos" button, explain the bodySerializer placeholder, and add an RTL test that
+a 6th photo or a GIF sends nothing. Rebase onto the reworked #218.
+How the output was used:
+Claude rebuilt the branch on the new #218 with only its own changes, made loadCurrencies return a
+failure, added digitsLookup (an unknown code has no decimals), a currency error in the schema and a
+cost lock that keeps a saved cost untouched on update, switched the form and photos to FormAlert,
+formErrorFor and errorText, and added model and RTL tests (JPY, locked cost, 6th file, GIF, 401). I
+reviewed the diff and ran format, lint, typecheck, tests and the build.
+================================================

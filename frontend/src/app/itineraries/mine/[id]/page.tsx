@@ -135,7 +135,8 @@ export default async function MyItineraryPage({
             countryCurrency={Object.fromEntries(
               countries.map((c) => [c.code, c.currency]),
             )}
-            currencies={currencies}
+            currencies={currencies.ok ? currencies.data : []}
+            currenciesError={currencies.ok ? null : currencies.reason}
           />
         </>
       )}

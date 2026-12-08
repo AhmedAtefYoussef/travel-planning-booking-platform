@@ -84,6 +84,8 @@ type DayPlannerProps = {
   /** Country code -> its currency, the default currency for a new activity's cost. */
   countryCurrency: Readonly<Record<string, string>>;
   currencies: readonly Currency[];
+  /** Set when the currency list failed to load: costs are locked in the activity form. */
+  currenciesError?: string | null;
 };
 
 /**
@@ -100,6 +102,7 @@ export function DayPlanner({
   countryNames,
   countryCurrency,
   currencies,
+  currenciesError = null,
 }: DayPlannerProps) {
   const router = useRouter();
   // A stable id keeps dnd-kit's accessibility ids equal on the server and the client (hydration).
@@ -361,6 +364,7 @@ export function DayPlanner({
         itineraryId={plan.id}
         state={activityDialog}
         currencies={currencies}
+        currenciesError={currenciesError}
         onClose={() => setActivityDialog(null)}
         onSaved={reload}
         onActivityChange={(activity) =>

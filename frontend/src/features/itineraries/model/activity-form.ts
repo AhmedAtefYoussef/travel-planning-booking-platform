@@ -10,6 +10,15 @@ export type Currency = Schemas['CurrencyDto'];
 export const ACTIVITY_NAME_MAX = 100;
 export const ACTIVITY_DESCRIPTION_MAX = 2000;
 
+/** A currency's minor units (2 for EUR, 0 for JPY); undefined when it is not a supported currency. */
+export type DigitsOf = (currency: string) => number | undefined;
+
+/** Builds a DigitsOf from GET /api/currencies. Never guesses: an unknown code has no decimals. */
+export function digitsLookup(currencies: readonly Currency[]): DigitsOf {
+  const digits = new Map(currencies.map((c) => [c.code, c.minorUnits]));
+  return (code) => digits.get(code);
+}
+
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const AMOUNT = /^\d+(\.\d+)?$/;
 
@@ -36,9 +45,11 @@ export function fromMinor(minor: number, digits: number): string {
 /**
  * ITN-10 form rules: name and description required, time and cost optional. The cost needs a
  * currency and a valid amount for that currency's decimals. `digitsOf` gives a currency's minor
- * units (from GET /api/currencies). The API checks everything again (GEN-13).
+ * units (from GET /api/currencies); a currency it does not know is refused rather than assumed to
+ * have 2 decimals, which would send 100 times the amount for JPY. The API checks everything again
+ * (GEN-13).
  */
-export function activityFormSchema(digitsOf: (currency: string) => number) {
+export function activityFormSchema(digitsOf: DigitsOf) {
   return z
     .object({
       name: z
@@ -62,20 +73,27 @@ export function activityFormSchema(digitsOf: (currency: string) => number) {
     })
     .superRefine((v, ctx) => {
       if (v.amount.trim() === '') return;
+      const digits = v.currency ? digitsOf(v.currency) : undefined;
       if (!v.currency)
         ctx.addIssue({
           code: 'custom',
           path: ['currency'],
           message: 'Choose the currency of the cost.',
         });
-      else if (toMinor(v.amount, digitsOf(v.currency)) === null)
+      else if (digits === undefined)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['currency'],
+          message: 'Choose a currency from the list.',
+        });
+      else if (toMinor(v.amount, digits) === null)
         ctx.addIssue({
           code: 'custom',
           path: ['amount'],
           message:
-            digitsOf(v.currency) === 0
+            digits === 0
               ? `Enter a whole amount in ${v.currency}.`
-              : `Enter an amount such as 12.50 (at most ${digitsOf(v.currency)} decimals).`,
+              : `Enter an amount such as 12.50 (at most ${digits} decimals).`,
         });
     });
 }
@@ -100,36 +118,51 @@ export function emptyActivityForm(currency = ''): ActivityFormValues {
   return { name: '', description: '', time: '', amount: '', currency };
 }
 
+/**
+ * Whether an activity's saved cost can be shown and edited: false when its currency is unknown
+ * (the currency list failed to load, or no longer lists it). The form then locks the cost fields
+ * and the update leaves the cost as it is.
+ */
+export function costEditable(activity: Activity, digitsOf: DigitsOf): boolean {
+  return (
+    activity.currency === null || digitsOf(activity.currency) !== undefined
+  );
+}
+
 export function activityFormValuesOf(
   activity: Activity,
-  digitsOf: (currency: string) => number,
+  digitsOf: DigitsOf,
   fallbackCurrency = '',
 ): ActivityFormValues {
-  const hasCost = activity.costMinor !== null && activity.currency !== null;
+  const digits =
+    activity.currency === null ? undefined : digitsOf(activity.currency);
   return {
     name: activity.name,
     description: activity.description,
     time: activity.time ?? '',
-    amount: hasCost
-      ? fromMinor(activity.costMinor!, digitsOf(activity.currency!))
-      : '',
+    amount:
+      activity.costMinor !== null && digits !== undefined
+        ? fromMinor(activity.costMinor, digits)
+        : '',
     currency: activity.currency ?? fallbackCurrency,
   };
 }
 
 function costOf(
   values: ActivityFormValues,
-  digitsOf: (currency: string) => number,
+  digitsOf: DigitsOf,
 ): { costMinor: number; currency: string } | null {
   if (values.amount.trim() === '') return null;
-  const costMinor = toMinor(values.amount, digitsOf(values.currency));
+  const digits = digitsOf(values.currency);
+  if (digits === undefined) return null;
+  const costMinor = toMinor(values.amount, digits);
   return costMinor === null ? null : { costMinor, currency: values.currency };
 }
 
 /** POST .../activities body from valid values: time and cost only when given. */
 export function toCreateActivityBody(
   values: ActivityFormValues,
-  digitsOf: (currency: string) => number,
+  digitsOf: DigitsOf,
 ): CreateActivityBody {
   const body: CreateActivityBody = {
     name: values.name.trim(),
@@ -143,12 +176,14 @@ export function toCreateActivityBody(
 
 /**
  * PATCH /api/activities/:id body with only what changed; `null` when nothing did. A cleared time
- * or cost is sent as removeTime / removeCost, which the API cannot combine with a new value.
+ * or cost is sent as removeTime / removeCost, which the API cannot combine with a new value. With
+ * `costLocked` (see costEditable) the cost is left out entirely, so it is never removed by accident.
  */
 export function toUpdateActivityBody(
   values: ActivityFormValues,
   activity: Activity,
-  digitsOf: (currency: string) => number,
+  digitsOf: DigitsOf,
+  costLocked = false,
 ): UpdateActivityBody | null {
   const body: UpdateActivityBody = {};
   const name = values.name.trim();
@@ -160,8 +195,10 @@ export function toUpdateActivityBody(
   else if (values.time !== '' && values.time !== activity.time)
     body.time = values.time;
 
-  const cost = costOf(values, digitsOf);
-  if (!cost && activity.costMinor !== null) body.removeCost = true;
+  const cost = costLocked ? null : costOf(values, digitsOf);
+  if (costLocked) {
+    // The cost fields were locked: keep the saved cost as it is.
+  } else if (!cost && activity.costMinor !== null) body.removeCost = true;
   else if (
     cost &&
     (cost.costMinor !== activity.costMinor ||

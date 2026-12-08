@@ -5,7 +5,9 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ApiError, isApiError } from '@/shared/api/errors';
 import { applyApiErrors } from '@/shared/forms/api-errors';
+import { formErrorFor } from '@/shared/forms/use-save';
 import { Button } from '@/shared/ui/button';
+import { FormAlert } from '@/shared/ui/form-alert';
 import { FormField } from '@/shared/ui/form-field';
 import { Input } from '@/shared/ui/input';
 import {
@@ -22,6 +24,7 @@ import {
   ACTIVITY_FORM_FIELDS,
   ACTIVITY_NAME_MAX,
   activityFormSchema,
+  digitsLookup,
   toFormField,
   type ActivityFormValues,
   type Currency,
@@ -29,6 +32,11 @@ import {
 
 type ActivityFormProps = {
   currencies: readonly Currency[];
+  /**
+   * Why the cost cannot be edited (the currency list failed to load, or the saved cost's currency
+   * is no longer supported). The cost and currency fields are then disabled and this is shown.
+   */
+  costLockedReason?: string | null;
   defaultValues: ActivityFormValues;
   submitLabel: string;
   /** Saves the values; throw the ApiError so its fieldErrors land next to the inputs (GEN-02). */
@@ -55,19 +63,17 @@ function withFormFields(e: unknown): unknown {
  */
 export function ActivityForm({
   currencies,
+  costLockedReason = null,
   defaultValues,
   submitLabel,
   onSubmit,
   onCancel,
 }: ActivityFormProps) {
   const [rootError, setRootError] = useState<string | null>(null);
-  const digits = useMemo(
-    () => new Map(currencies.map((c) => [c.code, c.minorUnits])),
-    [currencies],
-  );
+  const costLocked = costLockedReason !== null;
   const schema = useMemo(
-    () => activityFormSchema((code) => digits.get(code) ?? 2),
-    [digits],
+    () => activityFormSchema(digitsLookup(currencies)),
+    [currencies],
   );
   const form = useForm<ActivityFormValues>({
     resolver: zodResolver(schema),
@@ -84,19 +90,19 @@ export function ActivityForm({
     try {
       await onSubmit(values);
     } catch (e) {
+      const fieldsError = withFormFields(e);
       setRootError(
-        applyApiErrors(withFormFields(e), form.setError, ACTIVITY_FORM_FIELDS),
+        formErrorFor(
+          fieldsError,
+          applyApiErrors(fieldsError, form.setError, ACTIVITY_FORM_FIELDS),
+        ),
       );
     }
   });
 
   return (
     <form onSubmit={submit} noValidate className="grid gap-5">
-      {rootError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {rootError}
-        </p>
-      ) : null}
+      <FormAlert message={rootError} />
 
       <FormField label="Name" required error={errors.name?.message}>
         {(c) => (
@@ -135,6 +141,7 @@ export function ActivityForm({
         {(c) => <Input {...c} {...register('time')} type="time" />}
       </FormField>
 
+      <FormAlert message={costLockedReason} />
       <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
         <FormField
           label="Cost"
@@ -145,6 +152,7 @@ export function ActivityForm({
             <Input
               {...c}
               {...register('amount')}
+              disabled={costLocked}
               inputMode="decimal"
               autoComplete="off"
               placeholder="0.00"
@@ -160,6 +168,7 @@ export function ActivityForm({
                 <Select
                   value={field.value || undefined}
                   onValueChange={field.onChange}
+                  disabled={costLocked}
                 >
                   <SelectTrigger
                     id={c.id}

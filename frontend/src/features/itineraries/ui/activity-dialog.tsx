@@ -11,6 +11,8 @@ import {
 import { createActivity, updateActivity } from '../api/itineraries-api';
 import {
   activityFormValuesOf,
+  costEditable,
+  digitsLookup,
   emptyActivityForm,
   toCreateActivityBody,
   toUpdateActivityBody,
@@ -31,6 +33,8 @@ type Props = {
   itineraryId: string;
   state: ActivityDialogState;
   currencies: readonly Currency[];
+  /** Why the currency list is missing, if it failed to load. */
+  currenciesError: string | null;
   onClose: () => void;
   /** Called after any saved change, so the planner reloads costs and subtotals from the API. */
   onSaved: () => Promise<void>;
@@ -43,12 +47,20 @@ export function ActivityDialog({
   itineraryId,
   state,
   currencies,
+  currenciesError,
   onClose,
   onSaved,
   onActivityChange,
 }: Props) {
-  const digits = new Map(currencies.map((c) => [c.code, c.minorUnits]));
-  const digitsOf = (code: string) => digits.get(code) ?? 2;
+  const digitsOf = digitsLookup(currencies);
+  // An edited activity whose saved cost is in an unknown currency keeps that cost untouched.
+  const costLocked =
+    state?.kind === 'edit' && !costEditable(state.activity, digitsOf);
+  const lockReason =
+    currenciesError ??
+    (costLocked && state?.kind === 'edit'
+      ? `This cost is in ${state.activity.currency}, which is no longer supported, so it cannot be changed here.`
+      : null);
 
   return (
     <Dialog
@@ -68,6 +80,7 @@ export function ActivityDialog({
             </DialogHeader>
             <ActivityForm
               currencies={currencies}
+              costLockedReason={currenciesError}
               defaultValues={emptyActivityForm(state.currency)}
               submitLabel="Add activity"
               onCancel={onClose}
@@ -93,6 +106,7 @@ export function ActivityDialog({
             </DialogHeader>
             <ActivityForm
               currencies={currencies}
+              costLockedReason={lockReason}
               defaultValues={activityFormValuesOf(
                 state.activity,
                 digitsOf,
@@ -105,6 +119,7 @@ export function ActivityDialog({
                   values,
                   state.activity,
                   digitsOf,
+                  lockReason !== null,
                 );
                 if (body) {
                   await updateActivity(state.activity.id, body);

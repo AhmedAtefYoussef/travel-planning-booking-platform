@@ -4,6 +4,8 @@ import {
   ACTIVITY_NAME_MAX,
   activityFormSchema,
   activityFormValuesOf,
+  costEditable,
+  digitsLookup,
   emptyActivityForm,
   fromMinor,
   toCreateActivityBody,
@@ -14,8 +16,14 @@ import {
 } from './activity-form';
 import type { Activity } from './days';
 
-const digitsOf = (c: string): number =>
-  (({ JPY: 0, EGP: 2, KWD: 3 }) as Record<string, number>)[c] ?? 2;
+const digitsOf = digitsLookup([
+  { code: 'JPY', name: 'Japanese yen', minorUnits: 0 },
+  { code: 'EGP', name: 'Egyptian pound', minorUnits: 2 },
+  { code: 'USD', name: 'US dollar', minorUnits: 2 },
+  { code: 'KWD', name: 'Kuwaiti dinar', minorUnits: 3 },
+]);
+/** The currency list failed to load: no currency is known. */
+const noCurrencies = digitsLookup([]);
 
 const form = (over: Partial<ActivityFormValues> = {}): ActivityFormValues => ({
   name: 'Pyramids',
@@ -339,5 +347,49 @@ describe('form helpers', () => {
 
   it('starts an empty form with the given currency', () => {
     expect(emptyActivityForm('EGP').currency).toBe('EGP');
+  });
+});
+
+describe('unknown currencies (ITN-10)', () => {
+  it('refuses a currency the list does not have instead of assuming 2 decimals', () => {
+    const r = activityFormSchema(noCurrencies).safeParse(
+      form({ amount: '1500', currency: 'JPY' }),
+    );
+    expect(r.success).toBe(false);
+    expect(r.error?.issues.map((i) => [i.path.join('.'), i.message])).toEqual([
+      ['currency', 'Choose a currency from the list.'],
+    ]);
+  });
+
+  it('sends JPY in whole units: 1500 yen is costMinor 1500, never 150000', () => {
+    expect(
+      toCreateActivityBody(form({ amount: '1500', currency: 'JPY' }), digitsOf),
+    ).toMatchObject({ costMinor: 1500, currency: 'JPY' });
+    expect(
+      toCreateActivityBody(
+        form({ amount: '1500', currency: 'JPY' }),
+        noCurrencies,
+      ),
+    ).not.toHaveProperty('costMinor');
+  });
+
+  it('locks a saved cost whose currency is unknown and never removes it on save', () => {
+    const saved = activity({ costMinor: 1500, currency: 'JPY' });
+    expect(costEditable(saved, digitsOf)).toBe(true);
+    expect(costEditable(saved, noCurrencies)).toBe(false);
+    expect(
+      costEditable(activity({ costMinor: null, currency: null }), noCurrencies),
+    ).toBe(true);
+
+    const values = activityFormValuesOf(saved, noCurrencies);
+    expect(values.amount).toBe('');
+    expect(
+      toUpdateActivityBody(
+        { ...values, name: 'Temple' },
+        saved,
+        noCurrencies,
+        true,
+      ),
+    ).toEqual({ name: 'Temple' });
   });
 });

@@ -106,16 +106,29 @@ export async function loadCitiesFor(
   }
 }
 
-/** ITN-10: the supported currencies (code, name, decimals) for activity costs. */
-export const loadCurrencies = cache(async (): Promise<Currency[]> => {
-  try {
-    const api = await serverApi();
-    return await fetchAllPages(
-      async (page) =>
-        (await api.GET('/api/currencies', { params: { query: { page } } }))
-          .data,
-    );
-  } catch {
-    return [];
-  }
-});
+/** Shown in the activity form when the currency list could not be loaded (GEN-16). */
+export const CURRENCIES_UNAVAILABLE =
+  'The currency list could not be loaded, so costs cannot be added or changed right now. Reload the page to try again.';
+
+/**
+ * ITN-10: the supported currencies (code, name, decimals) for activity costs. A failure is reported,
+ * never an empty list: without a currency's decimals an amount cannot be converted to minor units.
+ * Memoised per request (it takes no arguments).
+ */
+export const loadCurrencies = cache(
+  async (): Promise<LoadResult<Currency[]>> => {
+    try {
+      const api = await serverApi();
+      const data = await fetchAllPages(async (page) => {
+        const { data, response } = await api.GET('/api/currencies', {
+          params: { query: { page } },
+        });
+        if (!response.ok || !data) throw new Error(CURRENCIES_UNAVAILABLE);
+        return data;
+      });
+      return { ok: true, data };
+    } catch {
+      return { ok: false, reason: CURRENCIES_UNAVAILABLE };
+    }
+  },
+);
