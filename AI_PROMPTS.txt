@@ -3342,3 +3342,14 @@ Fix the frontend defects found in the live check: unknown or foreign detail page
 How the output was used:
 Claude made proxy.ts ask the API about a flight, hotel or booking detail page before rendering, so an unknown id or another traveller's booking gets a real 404 with the not-found page and no data, while the rest of the page still streams. It also answers 413 in the API error shape for multipart bodies above the proxy limit, shows each passenger with type and extra bags and the baggage cost line in the checkout review, reads the clock lazily in the passenger form and moves serverApi() to request time with connection() to remove the prerender warnings, shares one in-flight POST /api/payments per booking, and retries once after a second on 409 PAYMENT_IN_PROGRESS. I reproduced the Date.now warning in next dev with and without the change and ran the new Vitest tests, lint, typecheck, coverage, build and the Playwright spec on spare ports.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-04 (TRVL-99)
+Prompt:
+Audit the frontend for empty states that lack a friendly message or a next action, and fix the gaps outside the itinerary pages.
+How the output was used:
+Claude found that the admin lists showed the same "none found" text whether nothing existed, the filters matched nothing or the page was past the end, and that flight, hotel and review results had no way out of an empty filtered or past-the-end view. It added a shared admin empty state (clear filters, go to the first page) used by the accounts, audit, bookings and providers lists, and clear-filters and first-page links on the flight, hotel and review results, with RTL tests citing GEN-04. Profile, notifications and moderator pages are still placeholders, so GEN-04 stays partial. I reviewed the diff and ran the frontend format check, lint, typecheck, tests and build and the CI check scripts.
+================================================

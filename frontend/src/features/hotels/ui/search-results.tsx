@@ -60,6 +60,23 @@ export function SearchResults({
               ? 'Try other dates, a wider price range or any rating.'
               : 'Try other dates, fewer rooms or a wider destination.'
           }
+          action={
+            hasRefinements ? (
+              <Link
+                href={
+                  `${ROUTES.hotels}?${toQueryString({
+                    ...search,
+                    minPrice: '',
+                    maxPrice: '',
+                    minRating: '',
+                  })}` as Route
+                }
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                Clear filters
+              </Link>
+            ) : undefined
+          }
         />
       ) : (
         <ul className="grid gap-4">

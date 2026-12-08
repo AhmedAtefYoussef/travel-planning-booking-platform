@@ -1,7 +1,6 @@
 import { formatCalendarDate } from '@/shared/lib/format';
 import { ROUTES } from '@/shared/config/routes';
 import { Card, CardContent } from '@/shared/ui/card';
-import { EmptyState } from '@/shared/ui/empty-state';
 import { Pagination } from '@/shared/ui/pagination';
 import {
   AccountStatusBadge,
@@ -33,7 +32,7 @@ import {
   FilterText,
   type FilterOption,
 } from './filter-controls';
-import { ListFailureNotice } from './list-states';
+import { AdminListEmpty, ListFailureNotice } from './list-states';
 
 const ROLE_OPTIONS: FilterOption[] = ACCOUNT_ROLES.map((value) => ({
   value,
@@ -96,13 +95,14 @@ export function AccountsView({
           retryHref={accountsHref(filters, page)}
         />
       ) : result.page.items.length === 0 ? (
-        <EmptyState
+        <AdminListEmpty
           title="No accounts found"
-          description={
-            Object.values(filters).some(Boolean)
-              ? 'No account matches these filters. Try widening them.'
-              : 'There are no accounts yet.'
-          }
+          page={page}
+          filtered={Object.values(filters).some(Boolean)}
+          filteredText="No account matches these filters. Try widening them."
+          noneText="There are no accounts yet."
+          clearHref={ROUTES.adminAccounts}
+          firstPageHref={accountsHref(filters, 1)}
         />
       ) : (
         <>
