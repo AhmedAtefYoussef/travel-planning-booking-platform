@@ -11,7 +11,7 @@ vi.mock('next/server', () => ({
 vi.mock('next/headers', () => ({
   cookies: vi.fn(async () => {
     order.push('cookies');
-    return { toString: () => 'access_token=abc' };
+    return { toString: (): string => 'access_token=abc' };
   }),
 }));
 
