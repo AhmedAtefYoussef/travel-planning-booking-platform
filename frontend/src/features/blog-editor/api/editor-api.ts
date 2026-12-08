@@ -3,7 +3,7 @@ import type { Schemas } from '@/shared/api/types';
 import type { MyPost, PostStatus } from '../model/editor';
 
 /*
- * Browser calls for the author's own posts (BLG-01, BLG-04, BLG-08). Cookies go with every
+ * Browser calls for the author's own posts (BLG-01, BLG-04, BLG-08, BLG-10). Cookies go with every
  * request and no token is handled here (ACC-19). Each call returns the data or throws an ApiError
  * whose fieldErrors the forms place on their inputs (GEN-02).
  */
@@ -13,11 +13,35 @@ export type NewPost = {
   body: string;
   tags: string[];
   status: PostStatus;
+  images: File[];
 };
 
-/** BLG-01: creates the post as a draft or published. */
+/** FormData is sent as it is: the browser sets the multipart boundary itself. */
+const asFormData = (body: unknown) => body as FormData;
+
+/**
+ * BLG-01: creates the post as a draft or published. Photos chosen in the form go in the same request
+ * (multipart), so a refused photo creates nothing (GEN-08).
+ */
 export function createPost(post: NewPost): Promise<MyPost> {
-  return unwrap(api.POST('/api/posts', { body: post }));
+  if (post.images.length === 0) {
+    const { title, body, tags, status } = post;
+    return unwrap(
+      api.POST('/api/posts', { body: { title, body, tags, status } }),
+    );
+  }
+  const form = new FormData();
+  form.append('title', post.title);
+  form.append('body', post.body);
+  form.append('status', post.status);
+  for (const tag of post.tags) form.append('tags', tag);
+  for (const file of post.images) form.append('images', file);
+  return unwrap(
+    api.POST('/api/posts', {
+      body: form as never,
+      bodySerializer: asFormData,
+    }),
+  );
 }
 
 /** BLG-04 / BLG-08: changes some fields; tags replace the current list. */
@@ -36,4 +60,26 @@ export function updatePost(
 /** BLG-04: deletes the post with its comments, likes and photos. */
 export async function deletePost(id: string): Promise<void> {
   await unwrap(api.DELETE('/api/posts/{id}', { params: { path: { id } } }));
+}
+
+/** BLG-10 / GEN-08: uploads 1-5 photos to the post; returns the post with the new image URLs. */
+export function uploadImages(id: string, files: File[]): Promise<MyPost> {
+  const form = new FormData();
+  for (const file of files) form.append('images', file);
+  return unwrap(
+    api.POST('/api/posts/{id}/images', {
+      params: { path: { id } },
+      body: form as never,
+      bodySerializer: asFormData,
+    }),
+  );
+}
+
+/** BLG-10: removes one photo from the post (its file is deleted too). */
+export function removeImage(id: string, imageId: string): Promise<MyPost> {
+  return unwrap(
+    api.DELETE('/api/posts/{id}/images/{imageId}', {
+      params: { path: { id, imageId } },
+    }),
+  );
 }

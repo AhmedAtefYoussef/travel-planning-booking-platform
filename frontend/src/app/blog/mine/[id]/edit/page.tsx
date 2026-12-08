@@ -8,6 +8,7 @@ import {
   isPublic,
   MY_POSTS_PATH,
   PostForm,
+  PostPhotos,
   PostStatusBadges,
   postPath,
 } from '@/features/blog-editor';
@@ -30,7 +31,7 @@ export async function generateMetadata({
 
 /**
  * BLG-04: the author edits one of their posts: title, body and tags (BLG-08), publishing it or moving
- * it back to drafts, or deletes it after confirming (GEN-03). Rendering (brief
+ * it back to drafts, its photos (BLG-10), or deletes it after confirming (GEN-03). Rendering (brief
  * section 9): dynamic SSR per request behind the /blog/mine guard, with Client Components for the
  * changes. Another user's post looks exactly like an unknown one: the not-found page. As with every
  * guarded section, it streams inside the layout's Suspense boundary, so the HTTP status is already
@@ -81,6 +82,8 @@ export default async function EditPostPage({
             </p>
           ) : null}
           <PostForm key={result.data.updatedAt} post={result.data} />
+          <Separator />
+          <PostPhotos post={result.data} />
           <Separator />
           <section aria-labelledby="delete-heading" className="grid gap-2">
             <h2 id="delete-heading" className="text-lg font-semibold">

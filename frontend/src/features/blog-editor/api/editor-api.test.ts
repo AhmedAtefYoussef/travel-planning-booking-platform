@@ -9,26 +9,43 @@ vi.mock('@/shared/api/client', async (importOriginal) => ({
 }));
 
 import { ApiError } from '@/shared/api/errors';
-import { createPost, deletePost, updatePost } from './editor-api';
+import {
+  createPost,
+  deletePost,
+  removeImage,
+  updatePost,
+  uploadImages,
+} from './editor-api';
 
 const ok = (data: unknown, status = 200) => ({
   data,
   response: new Response(null, { status }),
 });
 const ID = '64b7f0c2a1b2c3d4e5f60718';
+const photo = new File(['x'], 'nile.png', { type: 'image/png' });
+
+/** The body as the browser would send it, after the call's own serializer. */
+function sentBody(call: unknown[]): unknown {
+  const init = call[1] as {
+    body: unknown;
+    bodySerializer?: (b: unknown) => unknown;
+  };
+  return init.bodySerializer ? init.bodySerializer(init.body) : init.body;
+}
 
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
 });
 
 describe('BLG-01 createPost', () => {
-  it('sends the post as JSON', async () => {
+  it('sends JSON when there are no photos', async () => {
     api.POST.mockResolvedValue(ok({ id: ID }, 201));
     const post = await createPost({
       title: 'A week in Cairo',
       body: 'Day one.',
       tags: ['egypt'],
       status: 'DRAFT',
+      images: [],
     });
     expect(post).toEqual({ id: ID });
     expect(api.POST).toHaveBeenCalledWith('/api/posts', {
@@ -39,6 +56,24 @@ describe('BLG-01 createPost', () => {
         status: 'DRAFT',
       },
     });
+  });
+
+  it('sends one multipart request with the fields, each tag and each photo (GEN-08)', async () => {
+    api.POST.mockResolvedValue(ok({ id: ID }, 201));
+    await createPost({
+      title: 'Nile',
+      body: 'Boats.',
+      tags: ['egypt', 'nile'],
+      status: 'PUBLISHED',
+      images: [photo, photo],
+    });
+    const form = sentBody(api.POST.mock.calls[0]) as FormData;
+    expect(form).toBeInstanceOf(FormData);
+    expect(form.get('title')).toBe('Nile');
+    expect(form.get('body')).toBe('Boats.');
+    expect(form.get('status')).toBe('PUBLISHED');
+    expect(form.getAll('tags')).toEqual(['egypt', 'nile']);
+    expect(form.getAll('images')).toHaveLength(2);
   });
 
   it("throws the API's error with its field errors", async () => {
@@ -58,6 +93,7 @@ describe('BLG-01 createPost', () => {
       body: 'x',
       tags: [],
       status: 'DRAFT',
+      images: [],
     }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).fieldErrors).toEqual({
@@ -66,7 +102,7 @@ describe('BLG-01 createPost', () => {
   });
 });
 
-describe('BLG-04 changes to an existing post', () => {
+describe('BLG-04 / BLG-10 changes to an existing post', () => {
   it('patches only the given fields', async () => {
     api.PATCH.mockResolvedValue(ok({ id: ID }));
     await updatePost(ID, { tags: ['nile'], status: 'PUBLISHED' });
@@ -82,5 +118,22 @@ describe('BLG-04 changes to an existing post', () => {
     expect(api.DELETE).toHaveBeenCalledWith('/api/posts/{id}', {
       params: { path: { id: ID } },
     });
+  });
+
+  it('uploads photos as multipart "images"', async () => {
+    api.POST.mockResolvedValue(ok({ id: ID }, 201));
+    await uploadImages(ID, [photo]);
+    expect(api.POST.mock.calls[0][0]).toBe('/api/posts/{id}/images');
+    const form = sentBody(api.POST.mock.calls[0]) as FormData;
+    expect(form.getAll('images')).toHaveLength(1);
+  });
+
+  it('removes a photo by its image id', async () => {
+    api.DELETE.mockResolvedValue(ok({ id: ID }));
+    await removeImage(ID, 'abc');
+    expect(api.DELETE).toHaveBeenCalledWith(
+      '/api/posts/{id}/images/{imageId}',
+      { params: { path: { id: ID, imageId: 'abc' } } },
+    );
   });
 });

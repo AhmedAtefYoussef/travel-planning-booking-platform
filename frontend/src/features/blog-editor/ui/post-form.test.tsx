@@ -52,7 +52,7 @@ beforeEach(() => {
   refreshPublicPost.mockResolvedValue(undefined);
 });
 
-describe('PostForm: writing a post (BLG-01, BLG-08)', () => {
+describe('PostForm: writing a post (BLG-01, BLG-08, BLG-10)', () => {
   it('requires a title and a body before anything is sent (GEN-02)', async () => {
     render(<PostForm />);
     await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
@@ -85,10 +85,51 @@ describe('PostForm: writing a post (BLG-01, BLG-08)', () => {
         body: 'Day one.',
         tags: ['egypt', 'food'],
         status: 'PUBLISHED',
+        images: [],
       }),
     );
     expect(toast.success).toHaveBeenCalledWith('Post published.');
     expect(push).toHaveBeenCalledWith('/blog/mine');
+  });
+
+  it('saves a draft with the photos chosen in the form', async () => {
+    createPost.mockResolvedValue(post());
+    const { container } = render(<PostForm />);
+    await userEvent.type(screen.getByLabelText(/Title/), 'Nile');
+    await userEvent.type(screen.getByLabelText(/Your story/), 'Boats.');
+    const input = container.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    const photo = new File(['x'], 'boat.png', { type: 'image/png' });
+    await userEvent.upload(input, photo);
+    expect(
+      screen.getByRole('img', { name: 'Photo 1: boat.png' }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(createPost).toHaveBeenCalled());
+    expect(createPost.mock.calls[0][0]).toMatchObject({
+      status: 'DRAFT',
+      images: [photo],
+    });
+    expect(toast.success).toHaveBeenCalledWith(
+      'Draft saved. Only you can see it.',
+    );
+  });
+
+  it('refuses a file that is not JPG or PNG and never adds it (GEN-08)', async () => {
+    const { container } = render(<PostForm />);
+    const input = container.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    await userEvent.upload(
+      input,
+      new File(['x'], 'notes.pdf', { type: 'application/pdf' }),
+      { applyAccept: false },
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '"notes.pdf" is not a JPG or PNG image.',
+    );
+    expect(screen.queryByRole('list', { name: 'Photos to upload' })).toBeNull();
   });
 
   it("puts the API's field errors on the matching inputs", async () => {
@@ -104,12 +145,26 @@ describe('PostForm: writing a post (BLG-01, BLG-08)', () => {
     ).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
   });
+
+  it("shows the API's photo error next to the photos, not as a form alert", async () => {
+    createPost.mockRejectedValue(
+      validation({ images: 'each image must be a JPG or PNG file' }),
+    );
+    render(<PostForm />);
+    await userEvent.type(screen.getByLabelText(/Title/), 'Nile');
+    await userEvent.type(screen.getByLabelText(/Your story/), 'Boats.');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'each image must be a JPG or PNG file',
+    );
+  });
 });
 
 describe('PostForm: editing a post (BLG-04, BLG-08)', () => {
   it('offers Publish and Save draft for a draft, and sends only what changed', async () => {
     updatePost.mockResolvedValue(post({ status: 'PUBLISHED' }));
     render(<PostForm post={post()} />);
+    expect(screen.queryByText('Photos to upload')).toBeNull();
     await userEvent.click(
       screen.getByRole('button', { name: 'Remove tag egypt' }),
     );

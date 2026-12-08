@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
+import { isApiError } from '@/shared/api/errors';
 import { applyApiErrors } from '@/shared/forms/api-errors';
 import { formErrorFor } from '@/shared/forms/use-save';
 import { Button } from '@/shared/ui/button';
@@ -28,6 +29,7 @@ import {
   type PostValues,
 } from '../model/editor';
 import { MY_POSTS_PATH } from '../model/paths';
+import { ImagePicker } from './image-picker';
 import { TagInput } from './tag-input';
 
 const FIELDS = ['title', 'body', 'tags'] as const;
@@ -63,13 +65,16 @@ function changesOf(post: MyPost, values: PostValues, status: PostStatus) {
 
 /**
  * Writes a new post (BLG-01) or edits one of the author's posts (BLG-04): title (1-150 characters)
- * and body (1-20,000) with live counters and up to 5 tags (BLG-08). A post is saved as a draft, which only its author sees, or published. The API's
+ * and body (1-20,000) with live counters, up to 5 tags (BLG-08) and, for a new post, up to 5 photos
+ * (BLG-10, GEN-08). A post is saved as a draft, which only its author sees, or published. The API's
  * field errors appear on the matching inputs (GEN-02); anything else is shown above the buttons.
  */
 export function PostForm({ post }: { post?: MyPost }) {
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
   const [tagProblem, setTagProblem] = useState<string | null>(null);
+  const [images, setImages] = useState<File[]>([]);
+  const [imageProblem, setImageProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState<PostStatus | null>(null);
 
   const form = useForm<PostValues>({
@@ -95,6 +100,7 @@ export function PostForm({ post }: { post?: MyPost }) {
           body: values.body.trim(),
           tags: values.tags,
           status,
+          images,
         });
         toast.success(savedMessage(null, status));
         router.push(MY_POSTS_PATH as Route);
@@ -117,8 +123,18 @@ export function PostForm({ post }: { post?: MyPost }) {
       });
       router.refresh();
     } catch (error) {
+      const fieldErrors = isApiError(error) ? error.fieldErrors : {};
+      const imageKeys = Object.keys(fieldErrors).filter((k) =>
+        k.startsWith('images'),
+      );
+      if (imageKeys.length > 0) setImageProblem(fieldErrors[imageKeys[0]]);
+      const onlyImages =
+        imageKeys.length > 0 &&
+        imageKeys.length === Object.keys(fieldErrors).length;
       setFormError(
-        formErrorFor(error, applyApiErrors(error, setError, FIELDS)),
+        onlyImages
+          ? null
+          : formErrorFor(error, applyApiErrors(error, setError, FIELDS)),
       );
     } finally {
       setSaving(null);
@@ -189,6 +205,26 @@ export function PostForm({ post }: { post?: MyPost }) {
           />
         )}
       </FormField>
+
+      {!post ? (
+        <fieldset className="grid gap-2">
+          <legend className="text-sm font-medium">Photos</legend>
+          <p className="text-sm text-muted-foreground">
+            Optional. You can also add or remove photos after saving.
+          </p>
+          <ImagePicker
+            files={images}
+            onChange={setImages}
+            onProblem={setImageProblem}
+            disabled={busy}
+          />
+          {imageProblem ? (
+            <p role="alert" className="text-sm text-destructive">
+              {imageProblem}
+            </p>
+          ) : null}
+        </fieldset>
+      ) : null}
 
       <FormAlert message={formError} />
 

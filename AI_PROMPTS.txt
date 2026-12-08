@@ -3386,3 +3386,14 @@ Third editor PR, on top of writing a post: let the author edit one of their post
 How the output was used:
 Claude added /blog/mine/[id]/edit, which loads the post from GET /api/posts/mine/{id} (another user's post shows the not-found page). The form now also edits a post: a draft offers Publish and Save draft, a published post Save changes and Move to drafts; only the changed fields go to PATCH /api/posts/{id}, an unchanged form says so instead of saving, and the cached public post page is refreshed. The page shows a notice when an admin has hidden the post, and has a Delete section. The My posts list gained Edit links. Claude wrote unit and component tests and checked the flows in a browser against the local throwaway stack. I reviewed the diff before committing the changes.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Malak Hussein
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BLG-10, GEN-08 (TRVL-158)
+Prompt:
+Third editor PR: photos on a post. Let the author choose photos when writing a post, and add or remove photos on the edit page, checking JPG/PNG, 5 MB each and 5 per post in the browser before upload and showing the API's reason when it refuses.
+How the output was used:
+Claude added a photo picker with previews to the new-post form (sent in the same multipart request, so a refused photo creates nothing) and a Photos section on the edit page that uploads straight away and removes a photo after a confirmation, then refreshes the page and the cached public post. Claude wrote unit and component tests and checked uploads, the 5-photo limit, a refused PDF and removal in a browser against the local throwaway stack. I reviewed the diff before committing the changes.
+================================================

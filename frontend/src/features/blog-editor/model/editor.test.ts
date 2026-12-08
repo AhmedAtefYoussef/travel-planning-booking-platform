@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   addTags,
+  checkImages,
   counterText,
+  imageIdOf,
   isPublic,
   normalizeTag,
   postDateLabel,
   postSchema,
 } from './editor';
+
+const file = (name: string, type: string, size = 1000) =>
+  new File([new Uint8Array(size)], name, { type });
 
 describe('BLG-08 tags', () => {
   it('trims and lowercases a tag, as the API stores it', () => {
@@ -71,6 +76,47 @@ describe('BLG-01 post fields', () => {
   it('limits a post to 5 tags', () => {
     const tags = ['a', 'b', 'c', 'd', 'e', 'f'];
     expect(postSchema.safeParse({ ...valid, tags }).success).toBe(false);
+  });
+});
+
+describe('GEN-08 / BLG-10 photo checks', () => {
+  it('accepts JPG and PNG files of up to 5 MB', () => {
+    expect(
+      checkImages(
+        [
+          file('a.jpg', 'image/jpeg'),
+          file('b.png', 'image/png', 5 * 1024 * 1024),
+        ],
+        0,
+      ),
+    ).toBeNull();
+  });
+
+  it('refuses other types and files over 5 MB, naming the file', () => {
+    expect(checkImages([file('notes.pdf', 'application/pdf')], 0)).toBe(
+      '"notes.pdf" is not a JPG or PNG image.',
+    );
+    expect(
+      checkImages([file('big.png', 'image/png', 5 * 1024 * 1024 + 1)], 0),
+    ).toBe('"big.png" is larger than 5 MB.');
+  });
+
+  it('refuses more than 5 photos on the post in all', () => {
+    const three = [1, 2, 3].map((n) => file(`${n}.jpg`, 'image/jpeg'));
+    expect(checkImages(three, 3)).toBe(
+      'A post can have at most 5 photos. You can add 2 more.',
+    );
+    expect(checkImages(three.slice(0, 1), 5)).toBe(
+      'This post already has 5 photos. Remove one to add another.',
+    );
+    expect(checkImages(three, 2)).toBeNull();
+  });
+
+  it('reads the image id the API needs from an upload URL', () => {
+    expect(
+      imageIdOf('/uploads/posts/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png'),
+    ).toBe('3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e');
+    expect(imageIdOf('/uploads/posts/abc.JPG')).toBe('abc');
   });
 });
 
