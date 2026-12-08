@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -16,6 +16,10 @@ import { BookingStatus } from '../../../common/contracts';
 import { BookingRefundDto } from './booking-refund.dto';
 import { IsWholeNumber } from '../../../common/validation';
 import { PassengerType, TripType } from '../schemas/flight-booking.schema';
+
+/** Trims before validation so a name of spaces fails @Length like an empty one (FLT-19). */
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
 
 const PASSENGER_TYPES = Object.values(PassengerType);
 
@@ -39,11 +43,13 @@ export class PassengerInputDto {
   type!: PassengerType;
 
   @ApiProperty({ example: 'Mona' })
+  @Transform(trim)
   @IsString({ message: 'firstName is required' })
   @Length(1, 100, { message: 'firstName must be 1 to 100 characters' })
   firstName!: string;
 
   @ApiProperty({ example: 'Adel' })
+  @Transform(trim)
   @IsString({ message: 'lastName is required' })
   @Length(1, 100, { message: 'lastName must be 1 to 100 characters' })
   lastName!: string;
@@ -58,6 +64,7 @@ export class PassengerInputDto {
     example: 'A1234567',
     description: 'Passport or national ID number',
   })
+  @Transform(trim)
   @IsString({ message: 'documentNumber is required' })
   @Matches(/^[A-Za-z0-9]{5,30}$/, {
     message: 'documentNumber must be 5 to 30 letters or digits',
