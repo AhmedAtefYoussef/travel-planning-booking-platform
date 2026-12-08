@@ -10,3 +10,10 @@ export {
   type ItinerarySummary,
   type LoadResult,
 } from './api/itineraries.server';
+export {
+  getPublicItinerary,
+  loadAllCities,
+  searchPublicItineraries,
+  type PublicItinerary,
+  type PublicItinerarySummary,
+} from './api/public-itineraries.server';

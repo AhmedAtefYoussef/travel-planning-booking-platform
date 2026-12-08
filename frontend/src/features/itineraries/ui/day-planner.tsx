@@ -51,6 +51,7 @@ import {
   moveDay,
   updateDay,
 } from '../api/itineraries-api';
+import { refreshPublicItinerary } from '../api/public-cache.action';
 import type { Currency } from '../model/activity-form';
 import {
   EMPTY_DAY_FORM,
@@ -121,6 +122,7 @@ export function DayPlanner({
   /** Takes the API's itinerary and refreshes the server-rendered parts (header dates, day count). */
   function accept(next: Itinerary) {
     setPlan(next);
+    void refreshPublicItinerary(next.id);
     startTransition(() => router.refresh());
   }
 
@@ -128,6 +130,7 @@ export function DayPlanner({
   async function reload() {
     try {
       setPlan(await getItinerary(plan.id));
+      void refreshPublicItinerary(plan.id);
     } catch {
       startTransition(() => router.refresh());
     }

@@ -18,6 +18,7 @@ import {
 } from '@/shared/ui/dialog';
 import { Spinner } from '@/shared/ui/spinner';
 import { deleteItinerary, updateItinerary } from '../api/itineraries-api';
+import { refreshPublicItinerary } from '../api/public-cache.action';
 import type { Itinerary } from '../model/days';
 import { errorText, withErrorText } from '../model/error-text';
 import {
@@ -56,6 +57,7 @@ export function ItineraryActions({ itinerary, countries }: Props) {
           ? 'Your itinerary is public: anyone can find and read it.'
           : 'Your itinerary is private again and no longer in public search.',
       );
+      void refreshPublicItinerary(itinerary.id);
       router.refresh();
     } catch (e) {
       toast.error(errorText(e));
@@ -90,6 +92,7 @@ export function ItineraryActions({ itinerary, countries }: Props) {
               if (body) {
                 await updateItinerary(itinerary.id, body);
                 toast.success('Itinerary saved.');
+                void refreshPublicItinerary(itinerary.id);
                 router.refresh();
               }
               setEditing(false);
@@ -133,6 +136,7 @@ export function ItineraryActions({ itinerary, countries }: Props) {
             // The dialog shows this message: keep the recovery hint (GEN-16).
             throw withErrorText(e);
           }
+          void refreshPublicItinerary(itinerary.id);
           toast.success('Itinerary deleted.');
           router.replace(ROUTES.myItineraries as Route);
         }}
