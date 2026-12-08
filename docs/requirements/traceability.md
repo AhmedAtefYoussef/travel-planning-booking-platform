@@ -104,10 +104,10 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 
 | ID | Type | Endpoint(s) | Owner | Jira | PR | Status |
 |---|---|---|---|---|---|---|
-| PAY-01 | Mandatory | POST /api/payments; POST /api/payments/:id/retry; GET /api/payments/:id; POST /api/payments/webhook; PaymentIntent cancelled when FLT-06 releases a hold; confirmed by the Stripe success time inside the hold | Ahmed | TRVL-67 | #4, #62, #171, #240, #243 | Done |
+| PAY-01 | Mandatory | POST /api/payments; POST /api/payments/:id/retry; GET /api/payments/:id; POST /api/payments/webhook; PaymentIntent cancelled when FLT-06 releases a hold; confirmed by the Stripe success time inside the hold | Ahmed | TRVL-67 | #4, #62, #171, #240, #243, #264 | Done |
 | PAY-02 | Mandatory | GET /api/bookings/:type/:id/policies; POST /api/bookings/:type/:id/accept-policies; 409 HOTEL_POLICIES_INCOMPLETE until hotel times are set | Ahmed | TRVL-68 | #61, #62, #86, #171, #243 | Done |
-| PAY-03 | Mandatory | GET /api/refunds/:id; refund block on GET /api/flight-bookings/:id and GET /api/hotel-bookings/:id; refund.* webhook events; REFUNDS_SERVICE.refundFor | Ahmed | TRVL-69 | #4, #67 | Done |
-| PAY-04 | Mandatory | platform-wide (PLATFORM_CURRENCY, money utils) | Ahmed | TRVL-109 | #2, #61, #62, #67 | Done |
+| PAY-03 | Mandatory | GET /api/refunds/:id; refund block on GET /api/flight-bookings/:id and GET /api/hotel-bookings/:id; refund.* webhook events; REFUNDS_SERVICE.refundFor | Ahmed | TRVL-69 | #4, #67, #264 | Done |
+| PAY-04 | Mandatory | platform-wide (PLATFORM_CURRENCY, money utils) | Ahmed | TRVL-109 | #2, #61, #62, #67, #264 | Done |
 
 ## Itineraries
 
@@ -125,7 +125,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | ITN-16 | Mandatory | POST /api/itineraries/:id/transport-costs; PATCH\|DELETE /api/transport-costs/:id (counted in the itinerary totals, #114); GET /api/itineraries/:id/transport-costs | Malak | TRVL-79 | #92, #114, #240 | Done |
 | ITN-18 | Mandatory | GET /api/itineraries/:id/budget-summary; GET /api/currencies/rates; GET /api/currencies/convert | Malak | TRVL-80 | #68, #125, #240 | Done |
 | ITN-20 | Mandatory | PATCH /api/itineraries/:id; GET /api/itineraries/public/search | Sarah | TRVL-81 | #88, #129 | Done |
-| ITN-21 | Mandatory | GET /api/itineraries/public/search; GET /api/itineraries/public/:id; POST /api/itineraries/:id/clone; GET /api/itineraries/public/:id/budget-summary | Sarah | TRVL-82 | #129, #242 | Done |
+| ITN-21 | Mandatory | GET /api/itineraries/public/search; GET /api/itineraries/public/:id; POST /api/itineraries/:id/clone; GET /api/itineraries/public/:id/budget-summary | Sarah | TRVL-82 | #129, #242, #256 | Done |
 | ITN-25 | Mandatory | GET /api/itineraries/:id/hotels (brief maps it to ITN-09) | Sarah | TRVL-83 | #132 | Done |
 | ITN-26 | Mandatory | GET /api/itineraries/:id/flights | Sarah | TRVL-84 | #132, #242 | Done |
 | ITN-27 | Bonus | POST /api/itineraries/:id/bookings | Team | TRVL-123 | - | Not started |
@@ -158,7 +158,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | GEN-04 | Mandatory | (frontend, Milestone 2) | Sarah | TRVL-99 | #204 | Partial: empty states on my itineraries (list, past-the-end page, an itinerary without days); public itinerary search follows with FE-12 |
 | GEN-05 | Mandatory | PaginationQueryDto + global page-size middleware (all lists); demo: GET /api/diagnostics/rows | Ahmed | TRVL-100 | #2, #3 | Done |
 | GEN-06 | Mandatory | flight responses (airport-local times): POST /api/flights; later GET /api/flights/search, GET /api/flights/:id; airport-local times in flight-booking detail, hold, quote and GET /api/flights/:id/bookings | Joudy | TRVL-101 | #10, #13, #16, #240 | Done |
-| GEN-07 | Mandatory | GET /api/admin/audit-logs; AUDIT_SERVICE | Ahmed | TRVL-102 | #4, #69, #84, #118, #137 | Done |
+| GEN-07 | Mandatory | GET /api/admin/audit-logs; AUDIT_SERVICE; admin hotel image and airline logo changes | Ahmed | TRVL-102 | #4, #69, #84, #118, #137, #267 | Done |
 | GEN-08 | Mandatory | UPLOADS_SERVICE + ImageFilesInterceptor; POST /api/hotels/:id/images; DELETE /api/hotels/:id/images/:imageId; PUT /api/airlines/:id/logo; GET /uploads/... (static); posts and activities via BLG-10, ITN-12; hotel photos and airline logo accept only stored /uploads URLs | Ahmed | TRVL-103 | #66, #205, #240, #243 | Done |
 | GEN-09 | Mandatory | POST /api/reports | Ahmed | TRVL-104 | #106, #116, #131, #178 | Done |
 | GEN-10 | Mandatory | GET /api/admin/reports; PATCH /api/admin/reports/:id; PATCH /api/admin/content/:type/:id/hide; DELETE /api/admin/content/:type/:id; GET /api/admin/content/:type/:id; GET /api/posts/mine/:id/comments | Ahmed | TRVL-105 | #118, #131, #226, #240 | Done |

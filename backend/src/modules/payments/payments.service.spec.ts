@@ -44,7 +44,7 @@ function setup(due: unknown[] = []) {
     createRefund: jest.fn(),
   };
   const payments = {
-    findOne: jest.fn(() => exec(null)),
+    findOne: jest.fn((): { exec: () => Promise<unknown> } => exec(null)),
     findById: jest.fn(() => exec(null)),
     countDocuments: jest.fn(() => exec(0)),
     find: jest.fn(() => ({
@@ -143,7 +143,6 @@ describe('PaymentsService (PAY-01)', () => {
   it.each([
     ['a rate limit', 429, 'rate_limit'],
     ['a Stripe server error', 500, 'api_error'],
-    ['a concurrent request on the same key', 409, 'idempotency_key_in_use'],
   ])(
     'answers 503 for %s, which a retry can fix',
     async (_name, status, code) => {
@@ -156,6 +155,73 @@ describe('PaymentsService (PAY-01)', () => {
       ).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
     },
   );
+
+  describe('concurrent creation (idempotency_key_in_use)', () => {
+    const inUse = () =>
+      new StripeApiError('busy', 409, 'idempotency_key_in_use');
+    const quick = (service: PaymentsService) =>
+      Object.assign(service, { keyInUseWaitsMs: [0, 0, 0] });
+
+    it('PAY-01 hands back the payment the concurrent request stored, never a 503', async () => {
+      const { service, stripe, payments } = setup();
+      quick(service);
+      stripe.createPaymentIntent.mockRejectedValue(inUse());
+      stripe.retrievePaymentIntent.mockResolvedValue({
+        id: 'pi_open',
+        clientSecret: 'pi_open_secret_x',
+        status: 'requires_payment_method',
+        amountMinor: 10_000,
+        currency: 'USD',
+      });
+      const winner = paymentDoc();
+      // Nothing at first; the winner has stored its payment by the second look.
+      payments.findOne
+        .mockImplementationOnce(() => exec(null))
+        .mockImplementation(() => exec(winner));
+      await expect(
+        service.create(user, { bookingType: BookingType.Flight, bookingId }),
+      ).resolves.toMatchObject({
+        id: winner.id,
+        paymentIntentId: 'pi_open',
+        clientSecret: 'pi_open_secret_x',
+      });
+      expect(stripe.createPaymentIntent).toHaveBeenCalledTimes(1);
+    });
+
+    it('PAY-01 answers 409 PAYMENT_IN_PROGRESS, not 503, when the payment never appears', async () => {
+      const { service, stripe } = setup();
+      quick(service);
+      stripe.createPaymentIntent.mockRejectedValue(inUse());
+      const err = await service
+        .create(user, { bookingType: BookingType.Flight, bookingId })
+        .catch((e: unknown) => e);
+      expect(err).toMatchObject({ code: 'PAYMENT_IN_PROGRESS' });
+      expect((err as AppException).getStatus()).toBe(409);
+      // Bounded: the first try plus one per wait.
+      expect(stripe.createPaymentIntent).toHaveBeenCalledTimes(4);
+    });
+
+    it('PAY-01 records the payment itself when the key frees up while it waits', async () => {
+      const { service, stripe, payments } = setup();
+      quick(service);
+      const intent = {
+        id: 'pi_new',
+        clientSecret: 'pi_new_secret_x',
+        status: 'requires_payment_method',
+        amountMinor: 10_000,
+        currency: 'USD',
+      };
+      stripe.createPaymentIntent
+        .mockRejectedValueOnce(inUse())
+        .mockResolvedValue(intent);
+      payments.create.mockResolvedValue([
+        paymentDoc({ stripePaymentIntentId: 'pi_new' }),
+      ]);
+      await expect(
+        service.create(user, { bookingType: BookingType.Flight, bookingId }),
+      ).resolves.toMatchObject({ paymentIntentId: 'pi_new' });
+    });
+  });
 
   it('does not tell the user to retry a request Stripe rejects for good (a loud 500, logged)', async () => {
     const { service, stripe, log } = setup();
@@ -208,7 +274,7 @@ describe('PaymentsService (PAY-01)', () => {
   describe('Session 4 V&V gaps', () => {
     it('EH-3: answers 503 instead of an unpayable 201 when Stripe cannot hand back the open payment secret', async () => {
       const { service, stripe, payments } = setup();
-      payments.findOne.mockReturnValue(exec(paymentDoc()) as never);
+      payments.findOne.mockReturnValue(exec(paymentDoc()));
       stripe.retrievePaymentIntent.mockRejectedValue(
         new StripeApiError('down', 502, 'network_error'),
       );

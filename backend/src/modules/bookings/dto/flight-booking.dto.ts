@@ -201,7 +201,7 @@ export class FlightQuoteDto {
     description: 'Total in minor units (PAY-04)',
   })
   totalMinor!: number;
-  @ApiProperty({ example: 'EGP' }) currency!: string;
+  @ApiProperty({ example: 'USD' }) currency!: string;
 }
 
 /** FLT-22: the held (or later confirmed) booking, shown to its owner (ACC-11). */
@@ -212,7 +212,7 @@ export class FlightBookingDto {
   @ApiProperty({ type: [FlightSegmentDto] }) segments!: FlightSegmentDto[];
   @ApiProperty({ type: [PassengerDto] }) passengers!: PassengerDto[];
   @ApiProperty({ example: 115000 }) totalMinor!: number;
-  @ApiProperty({ example: 'EGP' }) currency!: string;
+  @ApiProperty({ example: 'USD' }) currency!: string;
   @ApiProperty({
     description: 'The seats are held until this instant (10 minutes)',
   })
