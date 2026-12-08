@@ -7,11 +7,11 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Copy, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth, withNext } from '@/features/auth';
-import { isApiError } from '@/shared/api/errors';
 import { ROUTES } from '@/shared/config/routes';
 import { Button } from '@/shared/ui/button';
 import { Spinner } from '@/shared/ui/spinner';
 import { cloneItinerary } from '../api/itineraries-api';
+import { errorText } from '../model/error-text';
 import { myItineraryPath } from '../model/paths';
 
 /**
@@ -69,9 +69,7 @@ export function CloneButton({
       toast.success('Cloned into your itineraries as a private copy.');
       router.push(myItineraryPath(copy.id) as Route);
     } catch (e) {
-      toast.error(
-        isApiError(e) ? e.message : 'The itinerary could not be cloned.',
-      );
+      toast.error(errorText(e));
       setCloning(false);
     }
   }

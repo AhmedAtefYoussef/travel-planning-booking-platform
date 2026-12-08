@@ -9,11 +9,19 @@ import {
   toSearchQuery,
   type PublicSearch,
 } from '../model/public-search';
-import { fetchAllPages, toPage } from '../model/reference-data';
+import { fetchAllPages, toPage, type ApiPage } from '../model/reference-data';
 import { toApiError } from '@/shared/api/errors';
 import { UNREACHABLE } from '../model/load-result';
 
 export type PublicItinerary = Schemas['PublicItineraryDto'];
+export type PublicCountry = Schemas['CountryDto'];
+
+/**
+ * How long public data is served before it is read again (ITN-20, ITN-21): an owner's own changes
+ * refresh it at once (refreshPublicItinerary); anything else, such as a moderator hiding it from
+ * another session, shows within a minute.
+ */
+export const PUBLIC_CACHE_LIFE = { stale: 60, revalidate: 60, expire: 3600 };
 export type PublicItinerarySummary = Schemas['PublicItinerarySummaryDto'];
 
 /**
@@ -30,7 +38,7 @@ export type PublicItineraryResult =
 /**
  * ITN-21: one public itinerary, read-only. Rendering (brief section 9): cached like ISR. The entry
  * is tagged per itinerary and refreshed on demand whenever its owner changes it (updateTag from
- * refreshPublicItinerary), and otherwise every few minutes. Private, hidden and unknown itineraries
+ * refreshPublicItinerary), and otherwise within a minute (PUBLIC_CACHE_LIFE). Private, hidden and unknown itineraries
  * are "not found" (cached too, and refreshed the same way when the owner makes one public).
  * A failure to reach the API throws, so it is shown by the error page and never cached.
  */
@@ -39,7 +47,7 @@ export async function getPublicItinerary(
 ): Promise<PublicItineraryResult> {
   'use cache';
   cacheTag(publicItineraryTag(id));
-  cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
+  cacheLife(PUBLIC_CACHE_LIFE);
 
   const { data, response } = await publicApi().GET(
     '/api/itineraries/public/{id}',
@@ -82,17 +90,40 @@ export async function searchPublicItineraries(
   }
 }
 
-/** Every city of the reference dataset, for the search filter and for city names on cards. */
+/**
+ * Reads every page of a reference list without cookies; any failed page throws, so a cached caller
+ * never stores a silently shortened (or empty) list.
+ */
+async function allPagesOf<T>(
+  path: '/api/cities' | '/api/countries',
+): Promise<T[]> {
+  const api = publicApi();
+  return fetchAllPages(async (page) => {
+    const { data, response } = await api.GET(path, {
+      params: { query: { page } },
+    });
+    if (!response.ok || !data) throw new Error(`GET ${path} failed`);
+    return data as unknown as ApiPage<T>;
+  });
+}
+
+/**
+ * Every city of the reference dataset, for the search filter and for city names on cards. Cached
+ * for days (Cities.csv rarely changes); a failure throws and is not cached, and the caller shows
+ * city ids instead.
+ */
 export async function loadAllCities(): Promise<City[]> {
   'use cache';
   cacheLife('days');
-  try {
-    const api = publicApi();
-    return await fetchAllPages(
-      async (page) =>
-        (await api.GET('/api/cities', { params: { query: { page } } })).data,
-    );
-  } catch {
-    return [];
-  }
+  return allPagesOf<City>('/api/cities');
+}
+
+/**
+ * Every country, without the visitor's cookies, so the cached public itinerary page can use it.
+ * Cached for days; a failure throws and is not cached.
+ */
+export async function loadPublicCountries(): Promise<PublicCountry[]> {
+  'use cache';
+  cacheLife('days');
+  return allPagesOf<PublicCountry>('/api/countries');
 }

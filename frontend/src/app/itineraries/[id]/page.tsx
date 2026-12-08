@@ -1,5 +1,6 @@
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
+import { cacheLife, cacheTag } from 'next/cache';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import {
@@ -16,10 +17,13 @@ import {
   MoneyList,
   namesFor,
   pluralDays,
+  publicItineraryPath,
 } from '@/features/itineraries';
 import {
   getPublicItinerary,
-  loadCountries,
+  loadPublicCountries,
+  PUBLIC_CACHE_LIFE,
+  publicItineraryTag,
 } from '@/features/itineraries/server';
 import { formatCalendarDate } from '@/shared/lib/format';
 import { ROUTES } from '@/shared/config/routes';
@@ -36,18 +40,22 @@ export async function generateMetadata({
     return { title: 'Itinerary not found', robots: { index: false } };
   const { title, author, dayCount } = result.data;
   const description = `${pluralDays(dayCount)} itinerary by ${author.name}: cities, day-by-day activities and budget.`;
+  // Relative: the root layout's metadataBase (SITE_URL) makes both absolute.
+  const url = publicItineraryPath(id);
   return {
     title,
     description,
-    openGraph: { title, description, type: 'article' },
+    alternates: { canonical: url },
+    openGraph: { title, description, type: 'article', url },
   };
 }
 
 /**
  * ITN-21: a public itinerary, read-only, with its author, days, activities and budget, and a button
- * to clone it. Rendering (brief section 9): ISR. The itinerary is read through a cached function
- * tagged per itinerary (getPublicItinerary): its owner's changes refresh it on demand, otherwise it
- * revalidates every few minutes. Only the clone button is a Client Component.
+ * to clone it. Rendering (brief section 9): ISR. The static shell is prerendered; the body is a
+ * cached component without cookies, tagged per itinerary, so every visitor gets the same cached
+ * HTML. The owner's changes expire it at once (refreshPublicItinerary); otherwise it is rebuilt
+ * within a minute (PUBLIC_CACHE_LIFE). Only the clone button is a Client Component.
  */
 export default function PublicItineraryPage({
   params,
@@ -73,12 +81,22 @@ async function PublicItinerary({
   params: PageProps<'/itineraries/[id]'>['params'];
 }) {
   const { id } = await params;
-  const [result, countries] = await Promise.all([
-    getPublicItinerary(id),
-    loadCountries(),
-  ]);
-  if (!result.found) notFound();
+  // Same cached call as the body, so this costs nothing extra.
+  if (!(await getPublicItinerary(id)).found) notFound();
+  return <PublicItineraryBody id={id} />;
+}
+
+/** The cached HTML of a public itinerary: no cookies, same for every visitor. */
+async function PublicItineraryBody({ id }: { id: string }) {
+  'use cache';
+  cacheTag(publicItineraryTag(id));
+  cacheLife(PUBLIC_CACHE_LIFE);
+
+  const result = await getPublicItinerary(id);
+  if (!result.found) return null;
   const it = result.data;
+  // Without the country list, the codes are shown; the next rebuild (within a minute) retries.
+  const countries = await loadPublicCountries().catch(() => []);
   const countryNames = new Map(countries.map((c) => [c.code, c.name]));
 
   return (

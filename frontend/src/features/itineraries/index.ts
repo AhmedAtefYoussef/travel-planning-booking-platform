@@ -13,6 +13,8 @@ export { parsePageParam } from './model/page-param';
 export { myItineraryPath, publicItineraryPath, withPage } from './model/paths';
 export { namesFor } from './model/reference-data';
 export { ItineraryActions } from './ui/itinerary-actions';
+/** Server Action: expires an itinerary's cached public page (e.g. after a moderator hides it). */
+export { refreshPublicItinerary } from './api/public-cache.action';
 export {
   hasFilters,
   parsePublicSearch,

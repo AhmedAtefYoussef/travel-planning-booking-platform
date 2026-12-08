@@ -3488,3 +3488,23 @@ and a second traveller checked search, empty states, validation, cloning, and th
 itinerary private or editing it shows up on the public page immediately. I reviewed the code and
 ran lint, typecheck, tests and the build.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-21, ITN-20, GEN-16 (TRVL-156)
+Prompt:
+Address Ahmed's review of #220: shorten the public cache window to about a minute, export
+refreshPublicItinerary for admin moderation, await it on visibility changes and delete and skip it
+without a session, make loadAllCities throw instead of caching an empty list, make the public page
+true ISR with a cookie-free cached body, and add Try again, a canonical URL and the GEN-16 clone
+toast. Rebase onto the reworked #219.
+How the output was used:
+Claude rebuilt the branch on the new #219 with only its own changes, added PUBLIC_CACHE_LIFE (60 s),
+a session check in the action, a non-throwing await before navigation, strict cookie-free city and
+country loaders, and a 'use cache' body component tagged per itinerary (the build shows the route as
+a prerendered shell). On a local in-memory stack I checked that a direct API change shows within
+60 s, a make-private hides the page at once, the canonical and og:url are set, and a JPY cost is
+stored in whole yen. I reviewed the diff and ran format, lint, typecheck, tests and the build.
+================================================

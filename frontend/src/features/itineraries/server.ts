@@ -13,7 +13,10 @@ export {
 export {
   getPublicItinerary,
   loadAllCities,
+  loadPublicCountries,
+  PUBLIC_CACHE_LIFE,
   searchPublicItineraries,
   type PublicItinerary,
   type PublicItinerarySummary,
 } from './api/public-itineraries.server';
+export { publicItineraryTag } from './model/public-search';

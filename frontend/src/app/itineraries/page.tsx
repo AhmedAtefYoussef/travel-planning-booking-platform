@@ -58,7 +58,8 @@ async function Results({
   const [result, countries, cities] = await Promise.all([
     searchPublicItineraries(search),
     loadCountries(),
-    loadAllCities(),
+    // Without the city list the filter and the cards show city ids (not cached, retried next visit).
+    loadAllCities().catch(() => []),
   ]);
   const countryNames = new Map(countries.map((c) => [c.code, c.name]));
   const cityNames = new Map(cities.map((c) => [c.cityId, c.name]));
@@ -79,6 +80,13 @@ async function Results({
           <ErrorState
             title="Itineraries could not be loaded"
             message={result.reason}
+            action={
+              <Button asChild variant="outline">
+                <Link href={publicSearchHref(search, search.page) as Route}>
+                  Try again
+                </Link>
+              </Button>
+            }
           />
         )
       ) : result.data.items.length === 0 ? (

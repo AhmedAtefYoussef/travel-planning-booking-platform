@@ -37,6 +37,19 @@ type Props = {
 };
 
 /**
+ * Expires the cached public page before the next screen is shown (ITN-20: a Private itinerary
+ * leaves public view at once). The change itself is already saved, so a failure here is not
+ * reported: the public page then catches up within its cache window.
+ */
+async function expirePublicPage(id: string): Promise<void> {
+  try {
+    await refreshPublicItinerary(id);
+  } catch {
+    // Covered by PUBLIC_CACHE_LIFE.
+  }
+}
+
+/**
  * Owner actions on an itinerary: edit its details (ITN-01), switch Public/Private (ITN-20) and
  * delete it after confirmation (ITN-01, GEN-03). Each change is saved by the API, then the page
  * re-renders from the server so dates and groups always come from the API.
@@ -57,7 +70,7 @@ export function ItineraryActions({ itinerary, countries }: Props) {
           ? 'Your itinerary is public: anyone can find and read it.'
           : 'Your itinerary is private again and no longer in public search.',
       );
-      void refreshPublicItinerary(itinerary.id);
+      await expirePublicPage(itinerary.id);
       router.refresh();
     } catch (e) {
       toast.error(errorText(e));
@@ -92,7 +105,7 @@ export function ItineraryActions({ itinerary, countries }: Props) {
               if (body) {
                 await updateItinerary(itinerary.id, body);
                 toast.success('Itinerary saved.');
-                void refreshPublicItinerary(itinerary.id);
+                await expirePublicPage(itinerary.id);
                 router.refresh();
               }
               setEditing(false);
@@ -136,7 +149,7 @@ export function ItineraryActions({ itinerary, countries }: Props) {
             // The dialog shows this message: keep the recovery hint (GEN-16).
             throw withErrorText(e);
           }
-          void refreshPublicItinerary(itinerary.id);
+          await expirePublicPage(itinerary.id);
           toast.success('Itinerary deleted.');
           router.replace(ROUTES.myItineraries as Route);
         }}
