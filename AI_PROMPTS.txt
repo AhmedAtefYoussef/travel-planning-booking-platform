@@ -3265,3 +3265,14 @@ Explain how the stale-branch issue helps the project, then open a PR to make it 
 How the output was used:
 Claude noted the report had said "none" every week: merged branches are auto-deleted, and a 14-day idle threshold cannot trigger before the 11/12 deadline, so it missed the eight branches holding unmerged work with no open PR. It moved the report into a tested script, runs it daily with a 3-day threshold, and lists every unmerged branch without a PR, longest idle first, with idle ones flagged. I checked the output against the live branches and a temporary merged ref.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5 lead, Sonnet 5.5 fix subagent)
+Related Requirement: PAY-03, PAY-01, PAY-04
+Prompt:
+Fix the defects found in live Stripe test-card testing: a refund that Stripe fails minutes after reporting it succeeded stays REFUNDED (PAY-03), five concurrent payment requests for one hold answer 503 for four of them (PAY-01), and the booking examples show EGP instead of the platform currency (PAY-04).
+How the output was used:
+Claude wrote the failing unit and e2e tests first, then allowed exactly one extra refund transition: REFUNDED to FAILED, only from a verified refund.failed or refund.updated(status=failed) for the same Stripe refund id, in one conditional update that stores the failure reason and notifies the owner once (FAILED never goes back, replays and out-of-order events change nothing). Stripe's idempotency_key_in_use no longer maps to 503: POST /api/payments waits briefly for the payment the concurrent request stores and returns it, else answers 409 PAYMENT_IN_PROGRESS. The fake Stripe can now hold a key in flight. Swagger currency examples now say USD. I reviewed the diff and ran npm run verify, the OpenAPI export and the frontend typecheck.
+================================================
