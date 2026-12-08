@@ -149,6 +149,58 @@ describe('Blog likedByMe (e2e): BLG-06', () => {
     expect(await seen('browse', plainId, other)).toBe(false);
   });
 
+  it('BLG-06 optional routes are never cached across users (Vary and Cache-Control)', async () => {
+    const res = await http().get('/api/posts').expect(200);
+    expect(res.headers.vary).toMatch(/Cookie/i);
+    expect(res.headers['cache-control']).toBe('private, no-cache');
+  });
+
+  it('BLG-06 a logged-out session, a suspended user and drafts or hidden posts give no signed-in view', async () => {
+    const leaver = await loginAs(app, Role.User);
+    await http()
+      .post(`/api/posts/${plainId}/like`)
+      .set('Cookie', leaver.cookie)
+      .expect(200);
+    await http()
+      .post('/api/auth/logout')
+      .set('Cookie', leaver.cookie)
+      .expect(204);
+    expect(await seen('detail', plainId, leaver)).toBe(false);
+
+    const banned = await loginAs(app, Role.User);
+    await http()
+      .post(`/api/posts/${likedId}/like`)
+      .set('Cookie', banned.cookie)
+      .expect(200);
+    const admin = await loginAs(app, Role.Admin);
+    await http()
+      .patch(`/api/admin/accounts/${banned.userId}/suspend`)
+      .set('Cookie', admin.cookie)
+      .send({ reason: 'Abusive comments on the blog' })
+      .expect(200);
+    expect(await seen('detail', likedId, banned)).toBe(false);
+
+    const draft = (
+      await http()
+        .post('/api/posts')
+        .set('Cookie', author.cookie)
+        .send({ title: 'Secret draft', body: 'b' })
+        .expect(201)
+    ).body as PostRow;
+    await http()
+      .get(`/api/posts/${draft.id}`)
+      .set('Cookie', author.cookie)
+      .expect(404);
+    await http()
+      .patch(`/api/admin/content/post/${plainId}/hide`)
+      .set('Cookie', admin.cookie)
+      .expect(200);
+    await http()
+      .get(`/api/posts/${plainId}`)
+      .set('Cookie', author.cookie)
+      .expect(404);
+  });
+
   it('BLG-06 a page issues ONE batched like query for the viewer and none for a guest', async () => {
     const likes = app.get<Model<Like>>(getModelToken(Like.name));
     const find = jest.spyOn(likes, 'find');

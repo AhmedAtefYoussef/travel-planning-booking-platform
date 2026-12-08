@@ -363,5 +363,21 @@ describe('AuthGuard on @OptionalAuth() routes (BLG-06 likedByMe)', () => {
     const b = contextWith({ access_token: valid() });
     await expect(optionalGuard().canActivate(b.ctx)).resolves.toBe(true);
     expect(b.req.user).toBeUndefined();
+    sessions.touch.mockResolvedValueOnce({
+      valid: true,
+      status: 'ACTIVE',
+      mustChangePassword: true,
+      user: { id: USER, role: Role.User },
+    });
+    const c = contextWith({ access_token: valid() });
+    await expect(optionalGuard().canActivate(c.ctx)).resolves.toBe(true);
+    expect(c.req.user).toBeUndefined();
+  });
+
+  it('serves a guest, never a 500, when the session store fails', async () => {
+    sessions.touch.mockRejectedValueOnce(new Error('store down'));
+    const { ctx, req } = contextWith({ access_token: valid() });
+    await expect(optionalGuard().canActivate(ctx)).resolves.toBe(true);
+    expect(req.user).toBeUndefined();
   });
 });

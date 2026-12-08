@@ -2,6 +2,7 @@ import {
   applyDecorators,
   createParamDecorator,
   ExecutionContext,
+  Header,
   HttpStatus,
   SetMetadata,
 } from '@nestjs/common';
@@ -33,11 +34,16 @@ export const Public = () =>
  * example `likedByMe`). Guests, and callers whose session or account is no longer usable, are treated as
  * guests: the route never answers 401/403 because of the credentials. Read the caller with
  * @OptionalUser(). The cookie session is resolved by AuthGuard like on a protected route.
+ * The answer depends on the cookie, so the route sends `Vary: Cookie` and `Cache-Control: private, no-cache`
+ * and shared caches never mix per-user bodies. Use it on a handler only, never on a class, and never
+ * together with @Roles(): the route would become public.
  */
 export const OptionalAuth = () =>
   applyDecorators(
     Public(),
     SetMetadata(OPTIONAL_AUTH_KEY, true),
+    Header('Vary', 'Cookie'),
+    Header('Cache-Control', 'private, no-cache'),
     ApiCookieAuth(AUTH_COOKIE),
   );
 

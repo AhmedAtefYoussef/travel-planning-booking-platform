@@ -4,9 +4,11 @@ import {
   HttpStatus,
   Inject,
   Injectable,
+  Logger,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Reflector } from '@nestjs/core';
+import { JsonWebTokenError } from 'jsonwebtoken';
 import type { Request } from 'express';
 import {
   SESSION_VALIDATOR,
@@ -47,6 +49,8 @@ declare module 'express' {
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
+  private readonly logger = new Logger(AuthGuard.name);
+
   constructor(
     private readonly reflector: Reflector,
     private readonly jwt: JwtService,
@@ -119,11 +123,21 @@ export class AuthGuard implements CanActivate {
       if (!fromToken) return;
       const sessionId = (claims as { sid: string }).sid;
       const check = await this.sessions.touch(sessionId, fromToken.id);
-      if (!check.valid || check.status !== 'ACTIVE') return;
+      // A pending password change is not a usable session (ACC-07a): stay a guest.
+      if (!check.valid || check.status !== 'ACTIVE' || check.mustChangePassword)
+        return;
       req.user = check.user;
       req.sessionId = sessionId;
-    } catch {
-      // A bad token on a public page is just a guest.
+    } catch (err) {
+      // A bad or expired token on a public page is just a guest. Anything else (for example the session
+      // store being down) is still a guest, but is logged so the outage is visible.
+      if (!(err instanceof JsonWebTokenError)) {
+        this.logger.warn(
+          `Optional authentication failed, serving as guest: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        );
+      }
     }
   }
 
