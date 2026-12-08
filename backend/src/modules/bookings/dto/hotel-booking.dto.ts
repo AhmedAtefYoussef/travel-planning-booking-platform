@@ -134,7 +134,7 @@ export class HotelReservationDto {
     description: 'Sum of the room subtotals, minor units',
   })
   totalMinor!: number;
-  @ApiProperty({ example: 'EGP' }) currency!: string;
+  @ApiProperty({ example: 'USD' }) currency!: string;
   @ApiProperty({
     description: 'While PENDING_PAYMENT: when the 10-minute hold ends',
   })
