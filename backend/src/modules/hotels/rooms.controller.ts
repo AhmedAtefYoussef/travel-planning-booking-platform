@@ -44,7 +44,6 @@ import { RoomsService } from './rooms.service';
 
 /**
  * Rooms of a hotel (HTL-03..HTL-06). Only the moderator assigned to the hotel manages its rooms.
- * Stub auth until ACC-11: x-dev-user `HOTEL_MODERATOR:<userId>:<hotelId>`.
  */
 @ApiTags('Hotels')
 @Controller('hotels/:id/rooms')

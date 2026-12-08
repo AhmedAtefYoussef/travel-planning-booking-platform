@@ -49,7 +49,6 @@ import {
 
 /**
  * Airline profiles (FLT-01). Admins create airlines; the moderator assigned to an airline edits it.
- * Stub auth until ACC-11: x-dev-user `ADMIN` or `AIRLINE_MODERATOR:<userId>:<airlineId>`.
  */
 @ApiTags('Airlines')
 @Controller('airlines')
@@ -155,7 +154,7 @@ export class AirlinesController {
   @ApiOperation({
     summary: 'GEN-08 / FLT-01 Upload or replace the airline logo',
     description:
-      'Send exactly one JPG or PNG file, at most 5 MB, in the multipart field "logo"; an airline has one logo. The type is read from the file content (a text file renamed .png is refused). A second file in the same request, a larger file or another type is 400 with fieldErrors on "logo" and nothing changes. The file is stored on the server under a new random name and logoUrl becomes /uploads/airlines/<id>.jpg|png (served without the /api prefix); the previous uploaded logo file is deleted. Allowed: an admin, or the moderator assigned to this airline (the moderator of another airline gets 403).',
+      'Send exactly one JPG or PNG file, at most 5 MB, in the multipart field "logo"; an airline has one logo. The type is read from the file content (a text file renamed .png is refused). A second file in the same request, a larger file or another type is 400 with fieldErrors on "logo" and nothing changes. The file is stored on the server under a new random name and logoUrl becomes /uploads/airlines/<id>.jpg|png (served without the /api prefix); the previous uploaded logo file is deleted. Allowed: an admin, or the moderator assigned to this airline (the moderator of another airline gets 403). A change by an admin is recorded in the audit log as SET_AIRLINE_LOGO (GEN-07), with the image id only; changes by the airline moderator are not.',
   })
   @ApiParam({ name: 'id', description: 'Airline id' })
   @ApiBody({

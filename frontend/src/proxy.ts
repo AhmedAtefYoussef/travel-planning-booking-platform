@@ -6,6 +6,7 @@ import {
   withNext,
 } from '@/features/auth';
 import { readServerEnv } from '@/shared/config/env';
+import { MAX_PROXY_BODY_BYTES } from '@/shared/config/upload-limits';
 import type { UserProfile } from '@/shared/api/types';
 
 /**
@@ -18,8 +19,9 @@ import type { UserProfile } from '@/shared/api/types';
  */
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  if (pathname.startsWith('/api/')) return limitRequestBody(request);
   const section = sectionFor(pathname);
-  if (!section) return NextResponse.next();
+  if (!section) return (await missingResource(request)) ?? NextResponse.next();
 
   const here = `${pathname}${search}`;
   // The access cookie expires after 15 minutes; the refresh cookie is scoped to /api/auth and is not
@@ -37,13 +39,93 @@ export async function proxy(request: NextRequest) {
     return redirectTo(request, CHANGE_PASSWORD_PATH);
   }
   if (!canAccess(pathname, user.role)) {
-    // Rewriting to a path no route matches renders app/not-found.tsx with status 404, without
-    // revealing that the section exists.
-    return NextResponse.rewrite(new URL('/_forbidden-section', request.url), {
-      status: 404,
-    });
+    // Without revealing that the section exists.
+    return notFoundResponse(request);
   }
-  return NextResponse.next();
+  return (await missingResource(request)) ?? NextResponse.next();
+}
+
+/**
+ * Detail pages whose resource may not exist, with the API path that answers for it. The status line of a
+ * streamed page is sent before its Suspense boundary resolves, so notFound() inside the page still
+ * answers 200 (Next.js streaming guide, "The HTTP contract"). Asking the API here, before rendering,
+ * gives an unknown id a real 404. A booking of another user is a 404 from the API too (ACC-11), so the
+ * two cases look the same and nothing about the booking leaks.
+ */
+const DETAIL_PAGES: readonly { page: RegExp; api: string }[] = [
+  { page: /^\/flights\/([^/]+)\/?$/, api: '/api/flights/' },
+  { page: /^\/hotels\/([^/]+)\/?$/, api: '/api/hotels/' },
+  {
+    page: /^\/bookings\/flights\/([^/]+)\/?$/,
+    api: '/api/flight-bookings/',
+  },
+  {
+    page: /^\/bookings\/hotels\/([^/]+)\/?$/,
+    api: '/api/hotel-bookings/',
+  },
+];
+const MONGO_ID = /^[a-f0-9]{24}$/i;
+
+/** A 404 response when the page's resource does not exist; undefined to render the page as usual. */
+/** Upper bound for the detail-page existence check before the page streams. */
+const PRECHECK_TIMEOUT_MS = 3000;
+
+async function missingResource(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  for (const { page, api } of DETAIL_PAGES) {
+    const id = page.exec(pathname)?.[1];
+    if (id === undefined) continue;
+    if (!MONGO_ID.test(id)) return notFoundResponse(request);
+    try {
+      const res = await fetch(`${readServerEnv().BACKEND_URL}${api}${id}`, {
+        headers: { cookie: request.headers.get('cookie') ?? '' },
+        cache: 'no-store',
+        // A slow API must not hold up the page: on timeout the page renders as before.
+        signal: AbortSignal.timeout(PRECHECK_TIMEOUT_MS),
+      });
+      // Any other answer (401, 5xx) is left to the page, which shows its own state.
+      return res.status === 404 || res.status === 400
+        ? notFoundResponse(request)
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+function notFoundResponse(request: NextRequest) {
+  // Rewriting to a path no route matches renders app/not-found.tsx with status 404.
+  return NextResponse.rewrite(new URL('/_forbidden-section', request.url), {
+    status: 404,
+  });
+}
+
+/**
+ * Next.js truncates a proxied body above MAX_PROXY_BODY_BYTES, and the API then fails on the broken
+ * multipart with a plain-text 500. Answer 413 in the API's error shape instead (GEN-02, GEN-08); the API
+ * still enforces its own per-file and per-batch limits on everything smaller.
+ */
+function limitRequestBody(request: NextRequest) {
+  const length = Number(request.headers.get('content-length'));
+  if (!Number.isFinite(length) || length <= MAX_PROXY_BODY_BYTES) {
+    return NextResponse.next();
+  }
+  const limitMb = Math.round(MAX_PROXY_BODY_BYTES / (1024 * 1024));
+  const message = `The upload is too large. Send at most ${limitMb} MB in one request.`;
+  return NextResponse.json(
+    {
+      statusCode: 413,
+      error: 'Payload Too Large',
+      code: 'PAYLOAD_TOO_LARGE',
+      message,
+      // The body is rejected as a whole, so no single form field is blamed (posts send `images`, airlines `logo`).
+      fieldErrors: [],
+      path: request.nextUrl.pathname,
+      timestamp: new Date().toISOString(),
+    },
+    { status: 413 },
+  );
 }
 
 async function currentUser(
@@ -74,5 +156,14 @@ export const config = {
     '/checkout/:path*',
     '/itineraries/mine/:path*',
     '/moderator/:path*',
+    '/flights/:id',
+    '/hotels/:id',
+    // Only multipart uploads are checked, so ordinary API calls never run the proxy.
+    {
+      source: '/api/:path*',
+      has: [
+        { type: 'header', key: 'content-type', value: 'multipart/form-data.*' },
+      ],
+    },
   ],
 };

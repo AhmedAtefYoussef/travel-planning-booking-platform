@@ -113,20 +113,25 @@ export class FlightsService {
       throw new ValidationFailedException(errors);
     }
 
-    const flight = await this.flights.create({
-      airlineId,
-      flightNumber: dto.flightNumber,
-      from: from.iataCode,
-      to: to.iataCode,
-      departureUtc,
-      arrivalUtc,
-      // The local calendar date at the departure airport backs the FLT-03 uniqueness rule.
-      departureLocalDate: DateTime.fromJSDate(departureUtc, {
-        zone: from.timeZone,
-      }).toISODate() as string,
-      status: FlightStatus.Scheduled,
-      cabins: [],
-    });
+    const departureLocalDate = DateTime.fromJSDate(departureUtc, {
+      zone: from.timeZone,
+    }).toISODate() as string;
+    const flight = await this.flights
+      .create({
+        airlineId,
+        flightNumber: dto.flightNumber,
+        from: from.iataCode,
+        to: to.iataCode,
+        departureUtc,
+        arrivalUtc,
+        // The local calendar date at the departure airport backs the FLT-03 uniqueness rule.
+        departureLocalDate,
+        status: FlightStatus.Scheduled,
+        cabins: [],
+      })
+      .catch((err: unknown) => {
+        throw flightNumberTaken(err, dto.flightNumber, departureLocalDate);
+      });
     return toFlightDto(flight, zonesOf(from, to));
   }
 
@@ -235,6 +240,9 @@ export class FlightsService {
       return this.view(flight);
     }
 
+    const newLocalDate = DateTime.fromJSDate(departureUtc, {
+      zone: from.timeZone,
+    }).toISODate() as string;
     const updated = await this.flights
       .findOneAndUpdate(
         {
@@ -253,14 +261,15 @@ export class FlightsService {
             to: to.iataCode,
             departureUtc,
             arrivalUtc,
-            departureLocalDate: DateTime.fromJSDate(departureUtc, {
-              zone: from.timeZone,
-            }).toISODate() as string,
+            departureLocalDate: newLocalDate,
           },
         },
         { new: true, runValidators: true },
       )
-      .exec();
+      .exec()
+      .catch((err: unknown) => {
+        throw flightNumberTaken(err, flight.flightNumber, newLocalDate);
+      });
     if (!updated) {
       const current = await this.flights.findById(flight._id).exec();
       if (!current || current.status !== FlightStatus.Scheduled)
@@ -629,6 +638,26 @@ const NO_SEAT_TAKEN = {
     ],
   },
 };
+
+/**
+ * FLT-03: turns a duplicate-key error on the airline + flight number + local date index into one
+ * 409 DUPLICATE_KEY on `flightNumber` (the index's own fields are internal). Anything else is rethrown.
+ */
+function flightNumberTaken(
+  err: unknown,
+  flightNumber: string,
+  localDate: string,
+): unknown {
+  const e = err as { code?: unknown; keyPattern?: Record<string, unknown> };
+  if (e?.code !== 11000 || !e.keyPattern?.flightNumber) return err;
+  const message = `Flight ${flightNumber} is already scheduled by this airline on ${localDate}`;
+  return new AppException(
+    HttpStatus.CONFLICT,
+    ErrorCode.DUPLICATE_KEY,
+    message,
+    [{ field: 'flightNumber', message }],
+  );
+}
 
 function airportsLocked(taken: number): AppException {
   return new AppException(

@@ -16,6 +16,9 @@ export const AUDIT_ACTIONS = [
   'RESOLVE_REPORT',
   'HIDE_CONTENT',
   'DELETE_CONTENT',
+  'ADD_HOTEL_IMAGES',
+  'REMOVE_HOTEL_IMAGE',
+  'SET_AIRLINE_LOGO',
 ] as const satisfies readonly AuditAction[];
 
 export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
@@ -29,6 +32,9 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   RESOLVE_REPORT: 'Report resolved',
   HIDE_CONTENT: 'Content hidden',
   DELETE_CONTENT: 'Content deleted',
+  ADD_HOTEL_IMAGES: 'Hotel images added',
+  REMOVE_HOTEL_IMAGE: 'Hotel image removed',
+  SET_AIRLINE_LOGO: 'Airline logo set',
 };
 
 export const AUDIT_TARGET_TYPES = [

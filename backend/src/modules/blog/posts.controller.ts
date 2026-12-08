@@ -24,7 +24,13 @@ import {
   ApiExtraModels,
   getSchemaPath,
 } from '@nestjs/swagger';
-import { CurrentUser, Roles, Public } from '../../common/auth/auth.decorators';
+import {
+  CurrentUser,
+  OptionalAuth,
+  OptionalUser,
+  Public,
+  Roles,
+} from '../../common/auth/auth.decorators';
 import { Role } from '../../common/auth/auth.types';
 import type { AuthUser } from '../../common/auth/auth.types';
 import {
@@ -202,11 +208,11 @@ export class PostsController {
   }
 
   @Get()
-  @Public()
+  @OptionalAuth()
   @ApiOperation({
     summary: 'BLG-02 / BLG-09 Browse or search published posts',
     description:
-      'Published, non-hidden posts with title, author, date, excerpt, tags, like and comment counts; 10 per page. tag filters by one tag (BLG-08). Without q the newest come first. q searches the title, the tags and the author name ignoring case (BLG-09) and orders results by interaction score (likes + comments) descending, newest first on a tie. No match returns an empty page (total 0): the "no results" state.',
+      'Published, non-hidden posts with title, author, date, excerpt, tags, like and comment counts and likedByMe (BLG-06: whether the signed-in caller likes it; false for guests); 10 per page. tag filters by one tag (BLG-08). Without q the newest come first. q searches the title, the tags and the author name ignoring case (BLG-09) and orders results by interaction score (likes + comments) descending, newest first on a tie. No match returns an empty page (total 0): the "no results" state.',
   })
   @ApiQuery({ name: 'tag', required: false, example: 'egypt' })
   @ApiQuery({
@@ -220,8 +226,11 @@ export class PostsController {
   @ApiQuery(PAGE_QUERY)
   @ApiPaginatedResponse(PostSummaryDto)
   @ApiErrorResponses(400)
-  list(@Query() query: ListPostsQueryDto): Promise<Page<PostSummaryDto>> {
-    return this.posts.listPublic(query);
+  list(
+    @Query() query: ListPostsQueryDto,
+    @OptionalUser() viewer: AuthUser | undefined,
+  ): Promise<Page<PostSummaryDto>> {
+    return this.posts.listPublic(query, viewer);
   }
 
   /** Declared before GET :id so "mine" is never read as an id. */
@@ -230,7 +239,7 @@ export class PostsController {
   @ApiOperation({
     summary: 'BLG-03 List my posts, drafts included',
     description:
-      'The caller’s own posts, newest first, 10 per page, with title, status, date, like count and comment count. Drafts and posts hidden by an admin are included.',
+      'The caller’s own posts, newest first, 10 per page, with title, status, date, like count, comment count and likedByMe (BLG-06). Drafts and posts hidden by an admin are included.',
   })
   @ApiQuery(PAGE_QUERY)
   @ApiPaginatedResponse(PostSummaryDto)
@@ -284,7 +293,7 @@ export class PostsController {
   @ApiOperation({
     summary: 'BLG-06 Like a post',
     description:
-      'A user likes a published post at most once: a second like is 409 ALREADY_LIKED, even when both arrive at the same time. Returns the new like count.',
+      'A user likes a published post at most once: a second like is 409 ALREADY_LIKED, even when both arrive at the same time. Returns the new like count and likedByMe: true.',
   })
   @ApiParam(POST_ID_PARAM)
   @ApiOkResponse({ type: LikeStateDto })
@@ -301,7 +310,7 @@ export class PostsController {
   @ApiOperation({
     summary: 'BLG-06 Remove my like from a post',
     description:
-      'Removes the caller’s like and returns the new like count; 404 when the caller had not liked the post.',
+      'Removes the caller’s like and returns the new like count and likedByMe: false; 404 when the caller had not liked the post.',
   })
   @ApiParam(POST_ID_PARAM)
   @ApiOkResponse({ type: LikeStateDto })
@@ -378,17 +387,20 @@ export class PostsController {
   }
 
   @Get(':id')
-  @Public()
+  @OptionalAuth()
   @ApiOperation({
     summary: 'BLG-02 View a published post',
     description:
-      'Title, author, date, body, tags, images and like and comment counts. Comments are listed separately (added by BLG-05). Drafts and hidden posts are 404 here; their author opens them from their own posts (added by BLG-03).',
+      'Title, author, date, body, tags, images, like and comment counts and likedByMe (BLG-06: whether the signed-in caller likes it; false for guests). Comments are listed separately (added by BLG-05). Drafts and hidden posts are 404 here; their author opens them from their own posts (added by BLG-03).',
   })
   @ApiParam(POST_ID_PARAM)
   @ApiOkResponse({ type: PostDto })
   @ApiErrorResponses(400, 404)
-  get(@Param('id', ParseObjectIdPipe) id: string): Promise<PostDto> {
-    return this.posts.getPublic(id);
+  get(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @OptionalUser() viewer: AuthUser | undefined,
+  ): Promise<PostDto> {
+    return this.posts.getPublic(id, viewer);
   }
 
   @Get(':id/comments')
