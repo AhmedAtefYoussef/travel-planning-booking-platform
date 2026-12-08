@@ -7,6 +7,7 @@ import { AuthStubGuard } from './auth-stub.guard';
 import {
   ALLOW_PENDING_PASSWORD_CHANGE_KEY,
   IS_PUBLIC_KEY,
+  OPTIONAL_AUTH_KEY,
 } from './auth.decorators';
 import { AuthUser, ProviderType, Role } from './auth.types';
 
@@ -303,5 +304,80 @@ describe('AuthGuard forced password change (ACC-07a, ACC-13)', () => {
     const { ctx, req } = pending();
     await expect(guard(false, true, true).canActivate(ctx)).resolves.toBe(true);
     expect(req.user?.id).toBe(USER);
+  });
+});
+
+describe('AuthGuard on @OptionalAuth() routes (BLG-06 likedByMe)', () => {
+  function optionalGuard() {
+    const reflector = {
+      get: (key: string, target: unknown) =>
+        target === HANDLER &&
+        (key === IS_PUBLIC_KEY || key === OPTIONAL_AUTH_KEY)
+          ? true
+          : undefined,
+      getAllAndOverride: () => undefined,
+    } as unknown as Reflector;
+    const stub = new AuthStubGuard(reflector, {
+      get: () => undefined,
+    } as never);
+    return new AuthGuard(reflector, jwt, stub, sessions);
+  }
+  const valid = () => token({ sub: USER, sid: SESSION, role: Role.User });
+
+  it('sets the caller from a valid cookie', async () => {
+    const { ctx, req } = contextWith({ access_token: valid() });
+    await expect(optionalGuard().canActivate(ctx)).resolves.toBe(true);
+    expect(req.user).toEqual({ id: USER, role: Role.User });
+  });
+
+  it('leaves a guest without a cookie as a guest and does not touch a session', async () => {
+    const { ctx, req } = contextWith();
+    await expect(optionalGuard().canActivate(ctx)).resolves.toBe(true);
+    expect(req.user).toBeUndefined();
+    expect(sessions.touch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a garbage token', () => 'not-a-jwt'],
+    [
+      'an expired token',
+      () =>
+        token({ sub: USER, sid: SESSION, role: 'USER' }, { expiresIn: -10 }),
+    ],
+  ])('treats %s as a guest instead of answering 401', async (_l, make) => {
+    const { ctx, req } = contextWith({ access_token: make() });
+    await expect(optionalGuard().canActivate(ctx)).resolves.toBe(true);
+    expect(req.user).toBeUndefined();
+  });
+
+  it('treats a logged-out session and a suspended account as a guest', async () => {
+    sessions.touch.mockResolvedValueOnce({ valid: false });
+    const a = contextWith({ access_token: valid() });
+    await expect(optionalGuard().canActivate(a.ctx)).resolves.toBe(true);
+    expect(a.req.user).toBeUndefined();
+    sessions.touch.mockResolvedValueOnce({
+      valid: true,
+      status: 'SUSPENDED',
+      user: { id: USER, role: Role.User },
+    });
+    const b = contextWith({ access_token: valid() });
+    await expect(optionalGuard().canActivate(b.ctx)).resolves.toBe(true);
+    expect(b.req.user).toBeUndefined();
+    sessions.touch.mockResolvedValueOnce({
+      valid: true,
+      status: 'ACTIVE',
+      mustChangePassword: true,
+      user: { id: USER, role: Role.User },
+    });
+    const c = contextWith({ access_token: valid() });
+    await expect(optionalGuard().canActivate(c.ctx)).resolves.toBe(true);
+    expect(c.req.user).toBeUndefined();
+  });
+
+  it('serves a guest, never a 500, when the session store fails', async () => {
+    sessions.touch.mockRejectedValueOnce(new Error('store down'));
+    const { ctx, req } = contextWith({ access_token: valid() });
+    await expect(optionalGuard().canActivate(ctx)).resolves.toBe(true);
+    expect(req.user).toBeUndefined();
   });
 });

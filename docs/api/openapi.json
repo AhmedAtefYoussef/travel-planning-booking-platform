@@ -12051,7 +12051,7 @@
         ]
       },
       "get": {
-        "description": "Published, non-hidden posts with title, author, date, excerpt, tags, like and comment counts; 10 per page. tag filters by one tag (BLG-08). Without q the newest come first. q searches the title, the tags and the author name ignoring case (BLG-09) and orders results by interaction score (likes + comments) descending, newest first on a tie. No match returns an empty page (total 0): the \"no results\" state.",
+        "description": "Published, non-hidden posts with title, author, date, excerpt, tags, like and comment counts and likedByMe (BLG-06: whether the signed-in caller likes it; false for guests); 10 per page. tag filters by one tag (BLG-08). Without q the newest come first. q searches the title, the tags and the author name ignoring case (BLG-09) and orders results by interaction score (likes + comments) descending, newest first on a tie. No match returns an empty page (total 0): the \"no results\" state.",
         "operationId": "PostsController_list",
         "parameters": [
           {
@@ -12144,6 +12144,11 @@
             }
           }
         },
+        "security": [
+          {
+            "access_token": []
+          }
+        ],
         "summary": "BLG-02 / BLG-09 Browse or search published posts",
         "tags": [
           "Blog"
@@ -12358,7 +12363,7 @@
         ]
       },
       "get": {
-        "description": "Title, author, date, body, tags, images and like and comment counts. Comments are listed separately (added by BLG-05). Drafts and hidden posts are 404 here; their author opens them from their own posts (added by BLG-03).",
+        "description": "Title, author, date, body, tags, images, like and comment counts and likedByMe (BLG-06: whether the signed-in caller likes it; false for guests). Comments are listed separately (added by BLG-05). Drafts and hidden posts are 404 here; their author opens them from their own posts (added by BLG-03).",
         "operationId": "PostsController_get",
         "parameters": [
           {
@@ -12413,6 +12418,11 @@
             }
           }
         },
+        "security": [
+          {
+            "access_token": []
+          }
+        ],
         "summary": "BLG-02 View a published post",
         "tags": [
           "Blog"
@@ -12422,7 +12432,7 @@
     },
     "/api/posts/mine": {
       "get": {
-        "description": "The caller’s own posts, newest first, 10 per page, with title, status, date, like count and comment count. Drafts and posts hidden by an admin are included.",
+        "description": "The caller’s own posts, newest first, 10 per page, with title, status, date, like count, comment count and likedByMe (BLG-06). Drafts and posts hidden by an admin are included.",
         "operationId": "PostsController_listMine",
         "parameters": [
           {
@@ -12740,7 +12750,7 @@
     },
     "/api/posts/{id}/like": {
       "post": {
-        "description": "A user likes a published post at most once: a second like is 409 ALREADY_LIKED, even when both arrive at the same time. Returns the new like count.",
+        "description": "A user likes a published post at most once: a second like is 409 ALREADY_LIKED, even when both arrive at the same time. Returns the new like count and likedByMe: true.",
         "operationId": "PostsController_like",
         "parameters": [
           {
@@ -12839,7 +12849,7 @@
         ]
       },
       "delete": {
-        "description": "Removes the caller’s like and returns the new like count; 404 when the caller had not liked the post.",
+        "description": "Removes the caller’s like and returns the new like count and likedByMe: false; 404 when the caller had not liked the post.",
         "operationId": "PostsController_unlike",
         "parameters": [
           {
@@ -13361,7 +13371,7 @@
     },
     "/api/tags/{tag}/posts": {
       "get": {
-        "description": "Published, non-hidden posts carrying the tag (matched ignoring case), newest first, 10 per page. A deactivated author's posts are not listed (ACC-12).",
+        "description": "Published, non-hidden posts carrying the tag (matched ignoring case), newest first, 10 per page, each with likedByMe (BLG-06: whether the signed-in caller likes it; false for guests). A deactivated author's posts are not listed (ACC-12).",
         "operationId": "TagsController_list",
         "parameters": [
           {
@@ -13453,6 +13463,11 @@
             }
           }
         },
+        "security": [
+          {
+            "access_token": []
+          }
+        ],
         "summary": "BLG-08 List the published posts with a tag",
         "tags": [
           "Blog"
@@ -13462,7 +13477,7 @@
     },
     "/api/authors/{id}": {
       "get": {
-        "description": "The author’s name, join date, published posts (newest first; `page`) and public itineraries (ITN-20, newest update first; `itinerariesPage`), 10 per page each. An unknown or deactivated author (ACC-12) is 404.",
+        "description": "The author’s name, join date, published posts (newest first; `page`) and public itineraries (ITN-20, newest update first; `itinerariesPage`), 10 per page each. Each post carries likedByMe (BLG-06: whether the signed-in caller likes it; false for guests). An unknown or deactivated author (ACC-12) is 404.",
         "operationId": "AuthorsController_get",
         "parameters": [
           {
@@ -13551,6 +13566,11 @@
             }
           }
         },
+        "security": [
+          {
+            "access_token": []
+          }
+        ],
         "summary": "BLG-12 View a public author page",
         "tags": [
           "Blog"
@@ -21800,6 +21820,11 @@
             "type": "number",
             "example": 2
           },
+          "likedByMe": {
+            "type": "boolean",
+            "example": true,
+            "description": "BLG-06: true when the signed-in caller currently likes this post; always false for guests"
+          },
           "isHidden": {
             "type": "boolean",
             "example": false,
@@ -21835,6 +21860,7 @@
           "createdAt",
           "likeCount",
           "commentCount",
+          "likedByMe",
           "isHidden",
           "body",
           "images",
@@ -21939,6 +21965,11 @@
             "type": "number",
             "example": 2
           },
+          "likedByMe": {
+            "type": "boolean",
+            "example": true,
+            "description": "BLG-06: true when the signed-in caller currently likes this post; always false for guests"
+          },
           "isHidden": {
             "type": "boolean",
             "example": false,
@@ -21956,6 +21987,7 @@
           "createdAt",
           "likeCount",
           "commentCount",
+          "likedByMe",
           "isHidden"
         ]
       },
@@ -22013,6 +22045,11 @@
             "type": "boolean",
             "example": true
           },
+          "likedByMe": {
+            "type": "boolean",
+            "example": true,
+            "description": "BLG-06: the same flag post responses carry as likedByMe; true after a like, false after removing it"
+          },
           "likeCount": {
             "type": "number",
             "example": 5
@@ -22021,6 +22058,7 @@
         "required": [
           "postId",
           "liked",
+          "likedByMe",
           "likeCount"
         ]
       },
