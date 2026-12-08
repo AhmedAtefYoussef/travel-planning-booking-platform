@@ -54,13 +54,19 @@ function setup(
       exec: () => Promise.resolve(opts.sharedBy ? { _id: 'other' } : null),
     })),
   };
+  const audit = { record: jest.fn(() => Promise.resolve()) };
+  const connection = {
+    transaction: jest.fn((work: (session: unknown) => Promise<unknown>) =>
+      work('session'),
+    ),
+  };
   const service = new AirlinesService(
     model as unknown as Model<Airline>,
     uploads,
-    {} as never,
-    {} as never,
+    audit,
+    connection as never,
   );
-  return { service, model, uploads };
+  return { service, model, uploads, audit, connection };
 }
 
 const own: AuthUser = {
@@ -129,5 +135,17 @@ describe('AirlinesService.setLogo (GEN-08 / FLT-01)', () => {
     expect(uploads.saveImages).not.toHaveBeenCalled();
     await service.setLogo({ id: 'a', role: Role.Admin }, id, [file]);
     expect(uploads.saveImages).toHaveBeenCalled();
+  });
+
+  it('GEN-07 audits an admin logo change in the transaction, and a moderator change not at all', async () => {
+    const asAdmin = setup(OLD);
+    await asAdmin.service.setLogo({ id: 'a', role: Role.Admin }, id, [file]);
+    expect(asAdmin.connection.transaction).toHaveBeenCalledTimes(1);
+    expect(asAdmin.audit.record).toHaveBeenCalledTimes(1);
+
+    const asModerator = setup(OLD);
+    await asModerator.service.setLogo(own, id, [file]);
+    expect(asModerator.connection.transaction).not.toHaveBeenCalled();
+    expect(asModerator.audit.record).not.toHaveBeenCalled();
   });
 });

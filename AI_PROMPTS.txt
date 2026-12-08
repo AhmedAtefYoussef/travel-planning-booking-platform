@@ -3287,3 +3287,14 @@ Fix the defects found in live Stripe test-card testing: a refund that Stripe fai
 How the output was used:
 Claude wrote the failing unit and e2e tests first, then allowed exactly one extra refund transition: REFUNDED to FAILED, only from a verified refund.failed or refund.updated(status=failed) for the same Stripe refund id, in one conditional update that stores the failure reason and notifies the owner once (FAILED never goes back, replays and out-of-order events change nothing). Stripe's idempotency_key_in_use no longer maps to 503: POST /api/payments waits briefly for the payment the concurrent request stores and returns it, else answers 409 PAYMENT_IN_PROGRESS. The fake Stripe can now hold a key in flight. Swagger currency examples now say USD. I reviewed the diff and ran npm run verify, the OpenAPI export and the frontend typecheck.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-07
+Prompt:
+Close the verified GEN-07 gap: when an admin (not the provider's own moderator) uploads or deletes hotel images or sets an airline logo, no audit entry is written. Record those actions in the audit log, test them first, and keep the OpenAPI contract in sync.
+How the output was used:
+Claude added the ADD_HOTEL_IMAGES, REMOVE_HOTEL_IMAGE and SET_AIRLINE_LOGO audit actions. The hotels and airlines services now write the audit entry in the same transaction as the photo or logo update, only when the actor role is ADMIN, and the entry stores image ids only, never file paths or contents, so a moderator's change, a rejected upload or a missing image writes nothing. The new e2e tests in uploads.e2e-spec.ts failed before the change; the OpenAPI contract now lists the three actions in the audit-log filter and response. After review, Claude also listed the three actions in the audit catalogue in docs/architecture/contracts.md, named them in the Swagger descriptions of the three endpoints (OpenAPI re-exported), and added a concurrent double-delete e2e test (one 200, one 404, one audit entry) and an admin removeImage unit test. I reviewed the diff and ran the backend verify (format, lint, typecheck, unit with coverage, e2e, build, OpenAPI check, architecture check) and the frontend typecheck.
+================================================

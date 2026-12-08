@@ -3,6 +3,7 @@ import {
   removeTempUploadDir,
   TEMP_UPLOAD_DIR,
 } from './support/temp-upload-dir';
+import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
@@ -11,10 +12,12 @@ import { Model, Types } from 'mongoose';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { UPLOADS_SERVICE } from '../src/common/contracts/tokens';
-import type {
-  StoredImage,
-  UploadsService,
+import {
+  AuditAction,
+  type StoredImage,
+  type UploadsService,
 } from '../src/common/contracts/services.contract';
+import { AuditLog } from '../src/modules/audit/schemas/audit-log.schema';
 import { Airline } from '../src/modules/flights';
 import { Hotel } from '../src/modules/hotels';
 import {
@@ -59,7 +62,9 @@ describe('Image uploads (e2e): GEN-08', () => {
   const http = () => request(app.getHttpServer());
   const hotels = () => app.get<Model<Hotel>>(getModelToken(Hotel.name));
   const airlines = () => app.get<Model<Airline>>(getModelToken(Airline.name));
+  const audits = () => app.get<Model<AuditLog>>(getModelToken(AuditLog.name));
   const admin = 'ADMIN';
+  const ADMIN_ID = '000000000000000000000002';
   const hotelModeratorOf = (hotelId: string) =>
     `HOTEL_MODERATOR:${new Types.ObjectId().toHexString()}:${hotelId}`;
   const airlineModeratorOf = (airlineId: string) =>
@@ -392,6 +397,125 @@ describe('Image uploads (e2e): GEN-08', () => {
           .expect(400);
         expect(fieldsOf(res)).toEqual(['photos']);
       }
+    });
+  });
+
+  describe('GEN-07 admin media changes are audited', () => {
+    const entries = (targetId: string) =>
+      audits()
+        .find({ targetId: new Types.ObjectId(targetId) })
+        .lean()
+        .exec();
+
+    it('GEN-07 admin hotel image upload and delete each write one audit entry; a moderator writes none', async () => {
+      const hotelId = await newHotel();
+      expect(await entries(hotelId)).toHaveLength(1); // CREATE_PROVIDER from newHotel
+
+      const up = await uploadHotel(hotelId, admin, [png(1), png(2)]).expect(
+        201,
+      );
+      const added = (await entries(hotelId)).filter(
+        (e) => e.action === AuditAction.AddHotelImages,
+      );
+      expect(added).toHaveLength(1);
+      expect(added[0].actorId.toHexString()).toBe(ADMIN_ID);
+      expect(added[0].actorRole).toBe('ADMIN');
+      expect(added[0].targetType).toBe('HOTEL');
+      expect(added[0].metadata).toEqual({
+        imageIds: (up.body.photos as string[]).map(
+          (u) => fileOf(u).split('.')[0],
+        ),
+      });
+      expect(JSON.stringify(added[0])).not.toContain('/uploads/');
+
+      const imageId = fileOf(up.body.photos[0]).split('.')[0];
+      await http()
+        .delete(`/api/hotels/${hotelId}/images/${imageId}`)
+        .set('x-dev-user', admin)
+        .expect(200);
+      const removed = (await entries(hotelId)).filter(
+        (e) => e.action === AuditAction.RemoveHotelImage,
+      );
+      expect(removed).toHaveLength(1);
+      expect(removed[0].actorRole).toBe('ADMIN');
+      expect(removed[0].metadata).toEqual({ imageId });
+
+      // The provider's own moderator is not an admin action.
+      const mod = hotelModeratorOf(hotelId);
+      const modUp = await uploadHotel(hotelId, mod, [png(3)]).expect(201);
+      const modImage = fileOf(modUp.body.photos.at(-1)).split('.')[0];
+      await http()
+        .delete(`/api/hotels/${hotelId}/images/${modImage}`)
+        .set('x-dev-user', mod)
+        .expect(200);
+      expect(await entries(hotelId)).toHaveLength(3);
+    });
+
+    it('GEN-07 two concurrent admin deletes of one image give 200 and 404 and exactly one audit entry', async () => {
+      const hotelId = await newHotel();
+      const up = await uploadHotel(hotelId, admin, [png(1)]).expect(201);
+      const imageId = fileOf(up.body.photos[0]).split('.')[0];
+
+      const results = await Promise.all([
+        http()
+          .delete(`/api/hotels/${hotelId}/images/${imageId}`)
+          .set('x-dev-user', admin),
+        http()
+          .delete(`/api/hotels/${hotelId}/images/${imageId}`)
+          .set('x-dev-user', admin),
+      ]);
+      expect(results.map((r) => r.status).sort()).toEqual([200, 404]);
+      const removed = (await entries(hotelId)).filter(
+        (e) => e.action === AuditAction.RemoveHotelImage,
+      );
+      expect(removed).toHaveLength(1);
+      expect(removed[0].metadata).toEqual({ imageId });
+    });
+
+    it('GEN-07 a rejected or failed hotel image request writes no audit entry', async () => {
+      const hotelId = await newHotel();
+      await uploadHotel(hotelId, admin, [Buffer.from('not an image')]).expect(
+        400,
+      );
+      await http()
+        .delete(`/api/hotels/${hotelId}/images/${randomUUID()}`)
+        .set('x-dev-user', admin)
+        .expect(404);
+      await http()
+        .delete(`/api/hotels/${hotelId}/images/not-a-uuid`)
+        .set('x-dev-user', admin)
+        .expect(400);
+      expect(await entries(hotelId)).toHaveLength(1);
+    });
+
+    it('GEN-07 admin airline logo set and replace write one entry each; a moderator and a rejected upload write none', async () => {
+      const airlineId = await newAirline();
+      const put = (user: string, buf: Buffer) =>
+        http()
+          .put(`/api/airlines/${airlineId}/logo`)
+          .set('x-dev-user', user)
+          .attach('logo', buf, { filename: 'l.png', contentType: 'image/png' });
+
+      const first = await put(admin, png(1)).expect(200);
+      await put(admin, png(2)).expect(200);
+      await put(admin, Buffer.from('not an image')).expect(400);
+      await put(airlineModeratorOf(airlineId), png(3)).expect(200);
+
+      const logos = (await entries(airlineId)).filter(
+        (e) => e.action === AuditAction.SetAirlineLogo,
+      );
+      expect(logos).toHaveLength(2);
+      for (const e of logos) {
+        expect(e.actorId.toHexString()).toBe(ADMIN_ID);
+        expect(e.actorRole).toBe('ADMIN');
+        expect(e.targetType).toBe('AIRLINE');
+      }
+      expect(logos[0].metadata).toEqual({
+        imageId: fileOf(first.body.logoUrl).split('.')[0],
+        replaced: false,
+      });
+      expect(logos[1].metadata).toMatchObject({ replaced: true });
+      expect(JSON.stringify(logos)).not.toContain('/uploads/');
     });
   });
 
