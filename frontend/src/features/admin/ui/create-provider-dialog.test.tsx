@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/shared/api/errors';
+import { ApiError, networkError } from '@/shared/api/errors';
 import type {
   CountryOption,
   CreateAirlineBody,
@@ -217,29 +217,51 @@ describe('FLT-01 CreateAirlineDialog', () => {
     ).toBeEnabled();
   });
 
-  it('maps a duplicate code (409) onto the code input', async () => {
-    const submit = vi.fn().mockRejectedValue(
-      new ApiError({
-        status: 409,
-        code: 'CONFLICT',
-        message: 'An airline with this code already exists.',
-      }),
-    );
-    const { user, dialog } = await setup(submit);
+  it.each([
+    ['with the real field error', { code: 'code already exists' }],
+    ['without field errors', undefined],
+  ])(
+    'words a duplicate code (409 DUPLICATE_KEY) under the code input %s',
+    async (_l, fieldErrors) => {
+      const submit = vi.fn().mockRejectedValue(
+        new ApiError({
+          status: 409,
+          code: 'DUPLICATE_KEY',
+          message: 'A record with this code already exists',
+          fieldErrors,
+        }),
+      );
+      const { user, dialog } = await setup(submit);
+      await fillAirline(user, dialog);
+      await user.click(
+        within(dialog).getByRole('button', { name: 'Create airline' }),
+      );
+
+      expect(
+        await within(dialog).findByText(
+          'Another airline already uses this code.',
+        ),
+      ).toBeVisible();
+      expect(within(dialog).getByLabelText(/^Airline code/)).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+    },
+  );
+
+  it('tells the admin to retry when the network is down', async () => {
+    const submit = vi.fn().mockRejectedValue(networkError());
+    const { user, dialog, onCreated } = await setup(submit);
     await fillAirline(user, dialog);
     await user.click(
       within(dialog).getByRole('button', { name: 'Create airline' }),
     );
 
-    expect(
-      await within(dialog).findByText(
-        'An airline with this code already exists.',
-      ),
-    ).toBeVisible();
-    expect(within(dialog).getByLabelText(/^Airline code/)).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    );
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent(/connect|offline|network|internet/i);
+    expect(alert).toHaveTextContent(/try again|retry/i);
+    expect(onCreated).not.toHaveBeenCalled();
+    expect(within(dialog).getByLabelText(/^Name/)).toHaveValue('EgyptAir');
   });
 
   it('shows an unexpected failure in a form alert and keeps the input', async () => {
@@ -256,9 +278,9 @@ describe('FLT-01 CreateAirlineDialog', () => {
       within(dialog).getByRole('button', { name: 'Create airline' }),
     );
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'Server error',
-    );
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).not.toHaveTextContent(/^Server error$/);
+    expect(alert).toHaveTextContent(/try again|retry/i);
     expect(within(dialog).getByLabelText(/^Name/)).toHaveValue('EgyptAir');
   });
 
@@ -432,6 +454,26 @@ describe('HTL-01 CreateHotelDialog', () => {
     );
   });
 
+  it('shows the 5xx wording with a recovery hint and keeps the input', async () => {
+    const submit = vi
+      .fn()
+      .mockRejectedValue(
+        new ApiError({ status: 500, code: 'INTERNAL_ERROR', message: 'Down' }),
+      );
+    const { user, dialog } = await setup(submit);
+    await fillHotel(user, dialog);
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Create hotel' }),
+    );
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      /try again|retry/i,
+    );
+    expect(within(dialog).getByLabelText(/^Name/)).toHaveValue(
+      'Nile View Hotel',
+    );
+  });
+
   it('explains when the country and city lists could not be loaded', async () => {
     const { dialog } = await setup(vi.fn(), null);
     expect(
@@ -518,6 +560,28 @@ describe('ACC-13 moderator shortcut after creating a provider', () => {
     expect(within(moderator).getByText('EgyptAir · MS')).toBeInTheDocument();
     await user.click(within(moderator).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('returns focus to the New airline button when the moderator dialog closes', async () => {
+    const user = userEvent.setup();
+    createAirlineApi.mockResolvedValue(airline);
+    render(<CreateProviderActions destinations={null} />);
+    await user.click(screen.getByRole('button', { name: 'New airline' }));
+    await fillAirline(user, screen.getByRole('dialog'));
+    await user.click(screen.getByRole('button', { name: 'Create airline' }));
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Create moderator for this airline',
+      }),
+    );
+    const moderator = await screen.findByRole('dialog', {
+      name: 'Create moderator',
+    });
+    await user.click(within(moderator).getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'New airline' })).toHaveFocus(),
+    );
   });
 
   it('lets the admin skip it with Done', async () => {

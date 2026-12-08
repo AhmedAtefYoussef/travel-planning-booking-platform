@@ -2,11 +2,9 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { toast } from 'sonner';
-import { applyApiErrors } from '@/shared/forms/api-errors';
-import { isApiError } from '@/shared/api/errors';
+import { useSave } from '@/shared/forms/use-save';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -38,7 +36,7 @@ import {
   HOTEL_FIELDS,
   NAME_MAX,
   STAR_CLASSES,
-  airlineErrorField,
+  withDuplicateCodeMessage,
   airlineSchema,
   firstMessage,
   hotelSchema,
@@ -80,31 +78,57 @@ export function CreateProviderActions({
   destinations: CountryOption[] | null;
 }) {
   const router = useRouter();
+  // The moderator dialog stays mounted and is driven from here, so it can animate out and hand
+  // focus back to the button that started the flow.
   const [moderatorFor, setModeratorFor] = useState<AdminProvider | null>(null);
+  const [moderatorOpen, setModeratorOpen] = useState(false);
+  const airlineButton = useRef<HTMLButtonElement>(null);
+  const hotelButton = useRef<HTMLButtonElement>(null);
   const refresh = () => router.refresh();
+  const startModerator = (provider: AdminProvider) => {
+    setModeratorFor(provider);
+    setModeratorOpen(true);
+  };
   return (
     <>
       <CreateAirlineDialog
         submit={createAirline}
         onCreated={refresh}
-        onCreateModerator={setModeratorFor}
+        onCreateModerator={startModerator}
+        trigger={
+          <Button ref={airlineButton} variant="outline">
+            New airline
+          </Button>
+        }
       />
       <CreateHotelDialog
         submit={createHotel}
         destinations={destinations}
         onCreated={refresh}
-        onCreateModerator={setModeratorFor}
+        onCreateModerator={startModerator}
+        trigger={
+          <Button ref={hotelButton} variant="outline">
+            New hotel
+          </Button>
+        }
       />
       {moderatorFor ? (
         <CreateModeratorDialog
           key={moderatorFor.id}
           trigger={null}
-          defaultOpen
+          open={moderatorOpen}
+          onOpenChange={setModeratorOpen}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            (moderatorFor.type === 'AIRLINE'
+              ? airlineButton
+              : hotelButton
+            ).current?.focus();
+          }}
           initialProvider={moderatorFor}
           submit={createModerator}
           search={searchProviders}
           onCreated={refresh}
-          onClose={() => setModeratorFor(null)}
         />
       ) : null}
     </>
@@ -125,37 +149,33 @@ export function CreateAirlineDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [created, setCreated] = useState<AdminProvider | null>(null);
-  const [rootError, setRootError] = useState<string | null>(null);
   const form = useForm<AirlineValues>({
     resolver: zodResolver(airlineSchema),
     defaultValues: AIRLINE_DEFAULTS,
   });
   const { errors, isSubmitting } = form.formState;
+  const { save, formError: rootError } = useSave(form.setError, AIRLINE_FIELDS);
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
     if (!next) {
       form.reset(AIRLINE_DEFAULTS);
       setCreated(null);
-      setRootError(null);
     }
   }
 
   const onSubmit = form.handleSubmit(async (values) => {
-    setRootError(null);
-    try {
-      const airline = await submit(toAirlineBody(values));
-      toast.success(`Airline ${airline.name} was created.`);
-      setCreated(airlineToProvider(airline));
-      onCreated();
-    } catch (e) {
-      const field = airlineErrorField(e);
-      if (field && isApiError(e)) {
-        form.setError(field, { type: 'server', message: e.message });
-        return;
-      }
-      setRootError(applyApiErrors(e, form.setError, AIRLINE_FIELDS));
-    }
+    await save(
+      () =>
+        submit(toAirlineBody(values)).catch((e: unknown) => {
+          throw withDuplicateCodeMessage(e);
+        }),
+      `Airline ${values.name.trim()} was created.`,
+      (airline) => {
+        setCreated(airlineToProvider(airline));
+        onCreated();
+      },
+    );
   });
 
   return (
@@ -243,12 +263,12 @@ export function CreateHotelDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [created, setCreated] = useState<AdminProvider | null>(null);
-  const [rootError, setRootError] = useState<string | null>(null);
   const form = useForm<HotelValues>({
     resolver: zodResolver(hotelSchema),
     defaultValues: HOTEL_DEFAULTS,
   });
   const { errors, isSubmitting } = form.formState;
+  const { save, formError: rootError } = useSave(form.setError, HOTEL_FIELDS);
   const countryCode = useWatch({ control: form.control, name: 'countryCode' });
   const description = useWatch({ control: form.control, name: 'description' });
   const cities =
@@ -264,20 +284,18 @@ export function CreateHotelDialog({
     if (!next) {
       form.reset(HOTEL_DEFAULTS);
       setCreated(null);
-      setRootError(null);
     }
   }
 
   const onSubmit = form.handleSubmit(async (values) => {
-    setRootError(null);
-    try {
-      const hotel = await submit(toHotelBody(values));
-      toast.success(`Hotel ${hotel.name} was created.`);
-      setCreated(hotelToProvider(hotel));
-      onCreated();
-    } catch (e) {
-      setRootError(applyApiErrors(e, form.setError, HOTEL_FIELDS));
-    }
+    await save(
+      () => submit(toHotelBody(values)),
+      `Hotel ${values.name.trim()} was created.`,
+      (hotel) => {
+        setCreated(hotelToProvider(hotel));
+        onCreated();
+      },
+    );
   });
 
   return (
@@ -408,7 +426,7 @@ export function CreateHotelDialog({
               </FormField>
               <FormField
                 label="Amenities (optional)"
-                hint={`Separate with commas or new lines. Up to ${AMENITIES_MAX}, ${AMENITY_MAX} characters each.`}
+                hint={`Separate items with commas or new lines. Up to ${AMENITIES_MAX}, ${AMENITY_MAX} characters each.`}
                 error={firstMessage(errors.amenities)}
               >
                 {(control) => (

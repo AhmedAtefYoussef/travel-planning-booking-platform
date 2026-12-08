@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/shared/api/errors';
 import {
-  airlineErrorField,
+  withDuplicateCodeMessage,
+  DUPLICATE_CODE_MESSAGE,
   airlineSchema,
   airlineToProvider,
   firstMessage,
@@ -135,32 +136,31 @@ describe('parseAmenities', () => {
   });
 });
 
-describe('airlineErrorField', () => {
-  it('puts a duplicate code with no field errors under the code input', () => {
-    expect(
-      airlineErrorField(
-        new ApiError({ status: 409, code: 'CONFLICT', message: 'Code taken' }),
-      ),
-    ).toBe('code');
-  });
-
-  it('leaves other errors to the field errors or the form alert', () => {
-    expect(
-      airlineErrorField(
+describe('withDuplicateCodeMessage', () => {
+  it('words a taken code (409 DUPLICATE_KEY) for the code input, with or without field errors', () => {
+    for (const fieldErrors of [undefined, { code: 'code already exists' }]) {
+      const out = withDuplicateCodeMessage(
         new ApiError({
           status: 409,
-          code: 'CONFLICT',
-          message: 'Taken',
-          fieldErrors: { code: 'Taken' },
+          code: 'DUPLICATE_KEY',
+          message: 'A record with this code already exists',
+          fieldErrors,
         }),
-      ),
-    ).toBeNull();
-    expect(
-      airlineErrorField(
-        new ApiError({ status: 500, code: 'INTERNAL_ERROR', message: 'Oops' }),
-      ),
-    ).toBeNull();
-    expect(airlineErrorField(new Error('x'))).toBeNull();
+      ) as ApiError;
+      expect(out.status).toBe(409);
+      expect(out.fieldErrors).toEqual({ code: DUPLICATE_CODE_MESSAGE });
+    }
+  });
+
+  it('returns every other error unchanged', () => {
+    const other = new ApiError({
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      message: 'Oops',
+    });
+    expect(withDuplicateCodeMessage(other)).toBe(other);
+    const plain = new Error('x');
+    expect(withDuplicateCodeMessage(plain)).toBe(plain);
   });
 });
 

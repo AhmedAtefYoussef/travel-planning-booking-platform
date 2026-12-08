@@ -70,20 +70,23 @@ export function CreateModeratorDialog({
   trigger = <Button>Create moderator</Button>,
   debounceMs,
   initialProvider,
-  defaultOpen = false,
-  onClose,
+  open: controlledOpen,
+  onOpenChange,
+  onCloseAutoFocus,
 }: {
   submit: (body: CreateModeratorBody) => Promise<unknown>;
   search: ProviderSearchFn;
   onCreated: () => void;
-  /** `null` renders no trigger: the dialog is opened by the parent (see `defaultOpen`). */
+  /** `null` renders no trigger: the dialog is opened by the parent (see `open`). */
   trigger?: ReactNode | null;
   debounceMs?: number;
   /** A provider to preselect, e.g. the one that was just created; it also sets the role. */
   initialProvider?: AdminProvider;
-  defaultOpen?: boolean;
-  /** Called whenever the dialog closes (cancelled or created). */
-  onClose?: () => void;
+  /** Controlled mode: the parent owns `open` and keeps the dialog mounted, so it can animate out. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Where focus goes when it closes; the parent can send it back to the control that led here. */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const defaults: CreateModeratorValues = initialProvider
     ? {
@@ -95,7 +98,8 @@ export function CreateModeratorDialog({
         providerId: initialProvider.id,
       }
     : DEFAULTS;
-  const [open, setOpen] = useState(defaultOpen);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
   const [provider, setProvider] = useState<AdminProvider | null>(
     initialProvider ?? null,
   );
@@ -112,12 +116,12 @@ export function CreateModeratorDialog({
   });
 
   function handleOpenChange(next: boolean) {
-    setOpen(next);
+    setOwnOpen(next);
+    onOpenChange?.(next);
     if (!next) {
       form.reset(defaults);
       setProvider(initialProvider ?? null);
       setRootError(null);
-      onClose?.();
     }
   }
 
@@ -156,7 +160,10 @@ export function CreateModeratorDialog({
       {trigger === null ? null : (
         <DialogTrigger asChild>{trigger}</DialogTrigger>
       )}
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent
+        className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DialogHeader>
           <DialogTitle>Create moderator</DialogTitle>
           <DialogDescription>

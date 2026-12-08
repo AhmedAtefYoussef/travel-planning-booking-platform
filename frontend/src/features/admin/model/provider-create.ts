@@ -1,6 +1,6 @@
 /** Create airline and hotel forms (FLT-01, HTL-01): limits mirror the API's CreateAirlineDto and CreateHotelDto. Pure. */
 import { z } from 'zod';
-import { isApiError } from '@/shared/api/errors';
+import { ApiError, isApiError } from '@/shared/api/errors';
 import type { Schemas } from '@/shared/api/types';
 import type { AdminProvider } from './types';
 
@@ -47,7 +47,10 @@ export const AMENITIES_MAX = 30;
 export const AMENITY_MAX = 50;
 export const STAR_CLASSES = ['1', '2', '3', '4', '5'] as const;
 
-/** A country with its cities, as the destination loader returns them. */
+/**
+ * A country with its cities, as the destination loader returns them. Declared here rather than
+ * imported from the hotels feature, which exposes it only through its server-only entry.
+ */
 export type CountryOption = {
   code: string;
   name: string;
@@ -146,10 +149,20 @@ export function toHotelBody(values: HotelValues): CreateHotelBody {
   };
 }
 
-/** A duplicate airline code has no field in the response but belongs under the code input. */
-export function airlineErrorField(error: unknown): 'code' | null {
-  if (!isApiError(error) || error.hasFieldErrors()) return null;
-  return error.status === 409 ? 'code' : null;
+export const DUPLICATE_CODE_MESSAGE = 'Another airline already uses this code.';
+
+/**
+ * The API answers a taken airline code with 409 DUPLICATE_KEY and the field error "code already
+ * exists". The same error is returned with that wording replaced, so it reads well under the input.
+ */
+export function withDuplicateCodeMessage(error: unknown): unknown {
+  if (!isApiError(error) || error.code !== 'DUPLICATE_KEY') return error;
+  return new ApiError({
+    status: error.status,
+    code: error.code,
+    message: error.message,
+    fieldErrors: { ...error.fieldErrors, code: DUPLICATE_CODE_MESSAGE },
+  });
 }
 
 /**
