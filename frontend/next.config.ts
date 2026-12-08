@@ -17,7 +17,7 @@ const nextConfig: NextConfig = {
     // A body above this limit is still cut off here, so the API answers 500 instead of a clear 400
     // (e.g. 6 x 5 MB, or one 30 MB file). Every upload UI must therefore check the files before
     // sending: JPG/PNG only, at most 5 MB each and at most 5 files (see the itinerary feature's
-    // model/images.ts).
+    // model/images.ts, added in #219).
     proxyClientMaxBodySize: '26mb',
   },
   // The repo root has its own package-lock.json (git hooks); pin the app root so Next.js does not
