@@ -3265,3 +3265,14 @@ Explain how the stale-branch issue helps the project, then open a PR to make it 
 How the output was used:
 Claude noted the report had said "none" every week: merged branches are auto-deleted, and a 14-day idle threshold cannot trigger before the 11/12 deadline, so it missed the eight branches holding unmerged work with no open PR. It moved the report into a tested script, runs it daily with a 3-day threshold, and lists every unmerged branch without a PR, longest idle first, with idle ones flagged. I checked the output against the live branches and a temporary merged ref.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-07
+Prompt:
+Close the verified GEN-07 gap: when an admin (not the provider's own moderator) uploads or deletes hotel images or sets an airline logo, no audit entry is written. Record those actions in the audit log, test them first, and keep the OpenAPI contract in sync.
+How the output was used:
+Claude added the ADD_HOTEL_IMAGES, REMOVE_HOTEL_IMAGE and SET_AIRLINE_LOGO audit actions. The hotels and airlines services now write the audit entry in the same transaction as the photo or logo update, only when the actor role is ADMIN, and the entry stores image ids only, never file paths or contents, so a moderator's change, a rejected upload or a missing image writes nothing. The new e2e tests in uploads.e2e-spec.ts failed before the change; the OpenAPI contract now lists the three actions in the audit-log filter and response. I reviewed the diff and ran the backend verify (format, lint, typecheck, unit with coverage, e2e, build, OpenAPI check, architecture check) and the frontend typecheck.
+================================================

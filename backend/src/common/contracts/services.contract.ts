@@ -172,6 +172,12 @@ export enum AuditAction {
   ResolveReport = 'RESOLVE_REPORT',
   HideContent = 'HIDE_CONTENT',
   DeleteContent = 'DELETE_CONTENT',
+  /** GEN-08 / HTL-01: an admin (not the hotel's moderator) uploaded photos to a hotel (target HOTEL). */
+  AddHotelImages = 'ADD_HOTEL_IMAGES',
+  /** GEN-08 / HTL-01: an admin deleted an uploaded hotel photo (target HOTEL). */
+  RemoveHotelImage = 'REMOVE_HOTEL_IMAGE',
+  /** GEN-08 / FLT-01: an admin set or replaced an airline logo (target AIRLINE). */
+  SetAirlineLogo = 'SET_AIRLINE_LOGO',
 }
 
 export enum AuditTargetType {

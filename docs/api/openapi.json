@@ -1066,7 +1066,10 @@
                 "REACTIVATE_PROVIDER",
                 "RESOLVE_REPORT",
                 "HIDE_CONTENT",
-                "DELETE_CONTENT"
+                "DELETE_CONTENT",
+                "ADD_HOTEL_IMAGES",
+                "REMOVE_HOTEL_IMAGE",
+                "SET_AIRLINE_LOGO"
               ],
               "type": "string"
             }
@@ -16535,7 +16538,10 @@
               "REACTIVATE_PROVIDER",
               "RESOLVE_REPORT",
               "HIDE_CONTENT",
-              "DELETE_CONTENT"
+              "DELETE_CONTENT",
+              "ADD_HOTEL_IMAGES",
+              "REMOVE_HOTEL_IMAGE",
+              "SET_AIRLINE_LOGO"
             ],
             "example": "RESET_PASSWORD"
           },

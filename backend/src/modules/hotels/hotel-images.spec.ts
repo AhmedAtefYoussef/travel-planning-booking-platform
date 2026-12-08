@@ -83,14 +83,20 @@ function setup(
       exec: () => Promise.resolve(opts.sharedBy ? { _id: 'other' } : null),
     })),
   };
+  const audit = { record: jest.fn(() => Promise.resolve()) };
+  const connection = {
+    transaction: jest.fn((work: (session: unknown) => Promise<unknown>) =>
+      work('session'),
+    ),
+  };
   const service = new HotelsService(
     model as unknown as Model<Hotel>,
     {} as ReferenceService,
     uploads,
-    {} as never,
-    {} as never,
+    audit,
+    connection as never,
   );
-  return { service, model, uploads };
+  return { service, model, uploads, audit, connection };
 }
 
 const own: AuthUser = {
@@ -166,6 +172,18 @@ describe('HotelsService images (GEN-08 / HTL-01)', () => {
     expect(model.findOneAndUpdate.mock.calls[0][0]).not.toHaveProperty(
       'isActive',
     );
+  });
+
+  it('GEN-07 audits an admin upload in the transaction, and a moderator upload not at all', async () => {
+    const asAdmin = setup(fakeHotel());
+    await asAdmin.service.addImages(admin, id, [file]);
+    expect(asAdmin.connection.transaction).toHaveBeenCalledTimes(1);
+    expect(asAdmin.audit.record).toHaveBeenCalledTimes(1);
+
+    const asModerator = setup(fakeHotel());
+    await asModerator.service.addImages(own, id, [file]);
+    expect(asModerator.connection.transaction).not.toHaveBeenCalled();
+    expect(asModerator.audit.record).not.toHaveBeenCalled();
   });
 
   it('a moderator cannot upload to a deactivated hotel (ACC-15)', async () => {
