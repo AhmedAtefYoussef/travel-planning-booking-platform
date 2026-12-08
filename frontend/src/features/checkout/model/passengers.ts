@@ -162,9 +162,17 @@ const optionalInt = z.preprocess(
   z.number().int('Use a whole number.').optional(),
 );
 
-export function passengerFormSchema(legs: readonly LegInfo[], today: string) {
+/**
+ * `today` may be a function so the clock is read when a date is validated (in the browser, on input),
+ * never while the form renders: Cache Components forbids reading the time during prerendering.
+ */
+export function passengerFormSchema(
+  legs: readonly LegInfo[],
+  today: string | (() => string),
+) {
   const { maxBags, maxKgPerBag } = baggageLimits(legs);
   const firstDate = legs[0].departureLocalDate;
+  const resolveToday = typeof today === 'function' ? today : () => today;
 
   const passenger = z
     .object({
@@ -181,7 +189,7 @@ export function passengerFormSchema(legs: readonly LegInfo[], today: string) {
       dateOfBirth: z
         .string()
         .refine(isRealDate, 'Enter a valid date of birth.')
-        .refine((d) => !isRealDate(d) || d <= today, {
+        .refine((d) => !isRealDate(d) || d <= resolveToday(), {
           message: 'The date of birth cannot be in the future.',
         })
         .refine(

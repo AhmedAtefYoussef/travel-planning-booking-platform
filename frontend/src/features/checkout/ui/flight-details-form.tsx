@@ -87,7 +87,7 @@ export function FlightDetailsForm({
     [legs],
   );
   const schema = useMemo(
-    () => passengerFormSchema(legsInfo, todayLocalYmd()),
+    () => passengerFormSchema(legsInfo, todayLocalYmd),
     [legsInfo],
   );
   const firstDate = legs[0].departureLocalDate;
