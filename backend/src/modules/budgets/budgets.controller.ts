@@ -18,7 +18,7 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
-import { CurrentUser, Public, Roles } from '../../common/auth/auth.decorators';
+import { CurrentUser, Roles } from '../../common/auth/auth.decorators';
 import { Role } from '../../common/auth/auth.types';
 import type { AuthUser } from '../../common/auth/auth.types';
 import {
@@ -42,7 +42,7 @@ import {
   UpdateTransportCostDto,
 } from './dto/budget.dto';
 
-const ITINERARY_PARAM = {
+export const ITINERARY_PARAM = {
   name: 'id',
   description: 'Itinerary id',
   examples: {
@@ -278,22 +278,5 @@ export class BudgetsController {
     @Query() query: BudgetSummaryQueryDto,
   ): Promise<BudgetSummaryDto> {
     return this.budgets.summary(user, id, query.currency);
-  }
-
-  @Get('itineraries/public/:id/budget-summary')
-  @Public()
-  @ApiOperation({
-    summary: 'ITN-21 Budget summary of a public itinerary (guests allowed)',
-    description:
-      'The same totals as GET /itineraries/:id/budget-summary, for guests viewing a public itinerary. Converted to ?currency=, else the platform currency. Only a public itinerary that an admin has not hidden and whose owner has not deactivated their account is returned; a private, hidden or unknown itinerary is 404. Signed-in users use the route without /public to also see their own private itineraries.',
-  })
-  @ApiParam(ITINERARY_PARAM)
-  @ApiOkResponse({ type: BudgetSummaryDto })
-  @ApiErrorResponses(400, 404, 503)
-  publicSummary(
-    @Param('id', ParseObjectIdPipe) id: string,
-    @Query() query: BudgetSummaryQueryDto,
-  ): Promise<BudgetSummaryDto> {
-    return this.budgets.summary(null, id, query.currency);
   }
 }

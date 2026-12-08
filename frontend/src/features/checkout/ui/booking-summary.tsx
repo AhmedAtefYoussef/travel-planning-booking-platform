@@ -15,6 +15,7 @@ import type {
   FlightBooking,
   HotelReservation,
 } from '../api/checkout-api';
+import { PassengerList } from './passenger-list';
 
 type Zones = { from: string; to: string };
 
@@ -79,9 +80,8 @@ function FlightLines({ booking }: { booking: FlightBooking }) {
           </li>
         );
       })}
-      <li className="text-sm text-muted-foreground">
-        {booking.passengers.length} passenger
-        {booking.passengers.length === 1 ? '' : 's'}
+      <li>
+        <PassengerList passengers={booking.passengers} />
       </li>
     </ul>
   );

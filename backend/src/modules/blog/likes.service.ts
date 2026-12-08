@@ -51,7 +51,7 @@ export class LikesService {
         );
         return post.likeCount;
       });
-      return { postId, liked: true, likeCount };
+      return { postId, liked: true, likedByMe: true, likeCount };
     } catch (err) {
       if (isDuplicateKey(err)) {
         throw new AppException(
@@ -92,7 +92,7 @@ export class LikesService {
         .exec();
       return post?.likeCount ?? 0;
     });
-    return { postId, liked: false, likeCount };
+    return { postId, liked: false, likedByMe: false, likeCount };
   }
 }
 

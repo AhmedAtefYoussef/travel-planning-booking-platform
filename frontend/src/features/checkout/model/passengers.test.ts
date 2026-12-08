@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   baggageLimits,
   isRealDate,
@@ -140,6 +140,16 @@ describe('passengerFormSchema', () => {
 
   it('accepts a valid passenger', () => {
     expect(parse(adult).success).toBe(true);
+  });
+  it('GEN-16 reads the clock only when a date is validated, when today is a function', () => {
+    const today = vi.fn(() => '2026-11-24');
+    const lazy = passengerFormSchema([leg()], today);
+    expect(today).not.toHaveBeenCalled();
+    const result = lazy.safeParse({
+      passengers: [{ ...adult, dateOfBirth: '2027-01-01' }],
+    });
+    expect(result.success).toBe(false);
+    expect(today).toHaveBeenCalled();
   });
   it('rejects a bad document number', () => {
     expect(paths(parse({ ...adult, documentNumber: 'AB 1' }))).toContain(

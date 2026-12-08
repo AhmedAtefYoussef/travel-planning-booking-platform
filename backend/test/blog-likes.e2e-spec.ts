@@ -67,7 +67,12 @@ describe('Blog likes (e2e): BLG-06', () => {
       .post(`/api/posts/${post.id}/like`)
       .set('Cookie', ctx.reader.cookie)
       .expect(200);
-    expect(liked.body).toEqual({ postId: post.id, liked: true, likeCount: 1 });
+    expect(liked.body).toEqual({
+      postId: post.id,
+      liked: true,
+      likedByMe: true,
+      likeCount: 1,
+    });
     const again = await http()
       .post(`/api/posts/${post.id}/like`)
       .set('Cookie', ctx.reader.cookie)
@@ -80,6 +85,7 @@ describe('Blog likes (e2e): BLG-06', () => {
     expect(unliked.body).toEqual({
       postId: post.id,
       liked: false,
+      likedByMe: false,
       likeCount: 0,
     });
     await http()
