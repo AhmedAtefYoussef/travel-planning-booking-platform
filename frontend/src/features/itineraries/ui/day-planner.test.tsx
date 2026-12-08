@@ -71,6 +71,8 @@ function renderPlanner() {
       itinerary={itinerary()}
       cities={[]}
       countryNames={{ EG: 'Egypt' }}
+      countryCurrency={{ EG: 'EGP' }}
+      currencies={[]}
     />,
   );
 }
@@ -160,6 +162,8 @@ describe('DayPlanner city list (ITN-05, GEN-16)', () => {
         cities={[]}
         citiesError="The city list could not be loaded."
         countryNames={{ EG: 'Egypt' }}
+        countryCurrency={{ EG: 'EGP' }}
+        currencies={[]}
       />,
     );
     const user = userEvent.setup();

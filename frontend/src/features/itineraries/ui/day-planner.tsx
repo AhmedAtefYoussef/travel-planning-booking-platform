@@ -24,6 +24,7 @@ import {
   ArrowUp,
   CalendarPlus,
   GripVertical,
+  Image as ImageIcon,
   Pencil,
   Plus,
   Trash2,
@@ -42,7 +43,15 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 import { EmptyState } from '@/shared/ui/empty-state';
-import { addDay, deleteDay, moveDay, updateDay } from '../api/itineraries-api';
+import {
+  addDay,
+  deleteActivity,
+  deleteDay,
+  getItinerary,
+  moveDay,
+  updateDay,
+} from '../api/itineraries-api';
+import type { Currency } from '../model/activity-form';
 import {
   EMPTY_DAY_FORM,
   MAX_DAYS,
@@ -57,10 +66,12 @@ import {
 import {
   cityLabel,
   daysByGroup,
+  type Activity,
   type Itinerary,
   type ItineraryDay,
 } from '../model/days';
 import { errorText, withErrorText } from '../model/error-text';
+import { ActivityDialog, type ActivityDialogState } from './activity-dialog';
 import { DayForm } from './day-form';
 import { CityGroupSection, DayCard } from './itinerary-days-view';
 
@@ -70,6 +81,9 @@ type DayPlannerProps = {
   /** Set when the city list failed to load: the day dialog says so and offers "Try again". */
   citiesError?: string | null;
   countryNames: Readonly<Record<string, string>>;
+  /** Country code -> its currency, the default currency for a new activity's cost. */
+  countryCurrency: Readonly<Record<string, string>>;
+  currencies: readonly Currency[];
 };
 
 /**
@@ -84,6 +98,8 @@ export function DayPlanner({
   cities,
   citiesError = null,
   countryNames,
+  countryCurrency,
+  currencies,
 }: DayPlannerProps) {
   const router = useRouter();
   // A stable id keeps dnd-kit's accessibility ids equal on the server and the client (hydration).
@@ -92,6 +108,8 @@ export function DayPlanner({
   const [moving, setMoving] = useState(false);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<ItineraryDay | null>(null);
+  const [activityDialog, setActivityDialog] =
+    useState<ActivityDialogState>(null);
 
   const ordered = [...plan.days].sort((a, b) => a.dayNumber - b.dayNumber);
   const ids = ordered.map((d) => d.id);
@@ -101,6 +119,25 @@ export function DayPlanner({
   function accept(next: Itinerary) {
     setPlan(next);
     startTransition(() => router.refresh());
+  }
+
+  /** Activity changes return only the activity: reload the itinerary for costs and subtotals. */
+  async function reload() {
+    try {
+      setPlan(await getItinerary(plan.id));
+    } catch {
+      startTransition(() => router.refresh());
+    }
+  }
+
+  /** The default cost currency for a day: its city's country currency, else the first supported. */
+  function currencyFor(day: ItineraryDay): string {
+    const country = cities.find((c) => c.cityId === day.cityId)?.countryCode;
+    return (
+      (country ? countryCurrency[country] : undefined) ??
+      currencies[0]?.code ??
+      ''
+    );
   }
 
   function reportFailure(e: unknown, fallback: string) {
@@ -212,6 +249,28 @@ export function DayPlanner({
                       disabled={moving}
                       onMove={(step) => move(moveByStep(ids, day.id, step))}
                       onEdit={() => setEditing(day)}
+                      onAddActivity={() =>
+                        setActivityDialog({
+                          kind: 'add',
+                          day,
+                          currency: currencyFor(day),
+                        })
+                      }
+                      onEditActivity={(activity) =>
+                        setActivityDialog({
+                          kind: 'edit',
+                          activity,
+                          currency: currencyFor(day),
+                        })
+                      }
+                      onActivityPhotos={(activity) =>
+                        setActivityDialog({ kind: 'photos', activity })
+                      }
+                      onDeleteActivity={async (activity) => {
+                        await deleteActivity(activity.id);
+                        await reload();
+                        toast.success(`“${activity.name}” deleted.`);
+                      }}
                       onDelete={async () => {
                         try {
                           accept(await deleteDay(plan.id, day.id));
@@ -298,6 +357,18 @@ export function DayPlanner({
           ) : null}
         </DialogContent>
       </Dialog>
+      <ActivityDialog
+        itineraryId={plan.id}
+        state={activityDialog}
+        currencies={currencies}
+        onClose={() => setActivityDialog(null)}
+        onSaved={reload}
+        onActivityChange={(activity) =>
+          setActivityDialog((current) =>
+            current?.kind === 'photos' ? { kind: 'photos', activity } : current,
+          )
+        }
+      />
     </section>
   );
 }
@@ -310,6 +381,10 @@ type SortableDayProps = {
   onMove: (step: -1 | 1) => void;
   onEdit: () => void;
   onDelete: () => Promise<void>;
+  onAddActivity: () => void;
+  onEditActivity: (activity: Activity) => void;
+  onActivityPhotos: (activity: Activity) => void;
+  onDeleteActivity: (activity: Activity) => Promise<void>;
 };
 
 /** One day in the editor: a drag handle, Move up/down, Edit and Delete (with confirmation). */
@@ -321,6 +396,10 @@ function SortableDay({
   onMove,
   onEdit,
   onDelete,
+  onAddActivity,
+  onEditActivity,
+  onActivityPhotos,
+  onDeleteActivity,
 }: SortableDayProps) {
   const {
     attributes,
@@ -338,6 +417,45 @@ function SortableDay({
     <DayCard
       day={day}
       ref={setNodeRef}
+      activityActions={(activity) => (
+        <>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Photos of ${activity.name}`}
+            onClick={() => onActivityPhotos(activity)}
+          >
+            <ImageIcon aria-hidden="true" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Edit ${activity.name}`}
+            onClick={() => onEditActivity(activity)}
+          >
+            <Pencil aria-hidden="true" />
+          </Button>
+          <ConfirmDialog
+            trigger={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Delete ${activity.name}`}
+                className="text-destructive hover:text-destructive"
+              >
+                <Trash2 aria-hidden="true" />
+              </Button>
+            }
+            title={`Delete “${activity.name}”?`}
+            description={`The activity${
+              activity.images.length > 0 ? ' and its photos are' : ' is'
+            } deleted for good, and the day's budget total is recalculated.`}
+            confirmLabel="Delete activity"
+            destructive
+            onConfirm={() => onDeleteActivity(activity)}
+          />
+        </>
+      )}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
         isDragging && 'relative z-10 shadow-lg ring-2 ring-ring/40',
@@ -408,6 +526,13 @@ function SortableDay({
           />
         </>
       }
-    />
+    >
+      <div>
+        <Button variant="outline" size="sm" onClick={onAddActivity}>
+          <Plus aria-hidden="true" />
+          Add activity
+        </Button>
+      </div>
+    </DayCard>
   );
 }

@@ -2,6 +2,7 @@
 export {
   loadCitiesFor,
   loadCountries,
+  loadCurrencies,
   loadMyItineraries,
   loadMyItinerary,
   type Country,
