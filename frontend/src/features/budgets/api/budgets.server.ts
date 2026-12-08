@@ -1,0 +1,60 @@
+import 'server-only';
+import { cache } from 'react';
+import { toApiError } from '@/shared/api/errors';
+import { serverApi } from '@/shared/api/server';
+import type { Schemas } from '@/shared/api/types';
+
+export type BudgetSummary = Schemas['BudgetSummaryDto'];
+export type Currency = Schemas['CurrencyDto'];
+
+/** Safety stop for the paged currency list (10 per page, GEN-05). */
+const MAX_CURRENCY_PAGES = 20;
+
+/**
+ * ITN-14 / ITN-18: the itinerary's budget totals (entries, activity costs and intercity transport)
+ * converted to one currency: `currency`, else the user's preferred currency (ACC-09). Per request
+ * with the visitor's cookies; never cached. Someone else's itinerary, an unknown id and a malformed
+ * id are null ("not found", ACC-11). Any other failure (including 503 when no exchange rate was ever
+ * cached) throws, so the route's error boundary shows it with Retry (GEN-16).
+ */
+export async function loadBudgetSummary(
+  itineraryId: string,
+  currency?: string,
+): Promise<BudgetSummary | null> {
+  const api = await serverApi();
+  const { data, error, response } = await api.GET(
+    '/api/itineraries/{id}/budget-summary',
+    {
+      params: {
+        path: { id: itineraryId },
+        query: currency ? { currency } : {},
+      },
+    },
+  );
+  if (data) return data;
+  const failure = toApiError(response, error);
+  if (failure.status === 404 || failure.code === 'INVALID_ID') return null;
+  throw failure;
+}
+
+/**
+ * The supported currencies (GEN-12), for the currency picker. Public reference data; a failure
+ * yields an empty list, and the page then offers only the currency already shown.
+ */
+export const loadCurrencies = cache(async (): Promise<Currency[]> => {
+  const currencies: Currency[] = [];
+  try {
+    const api = await serverApi();
+    for (let page = 1; page <= MAX_CURRENCY_PAGES; page++) {
+      const { data } = await api.GET('/api/currencies', {
+        params: { query: { page } },
+      });
+      const items = data?.items ?? [];
+      currencies.push(...items);
+      if (!data || items.length === 0 || page >= data.totalPages) break;
+    }
+  } catch {
+    // Reference data only: fall back to what was loaded.
+  }
+  return currencies;
+});

@@ -3561,3 +3561,14 @@ loader, form, list, page and the "Find flights" button), moved the flight tests 
 citing ITN-26, and applied the three fixes with a test for itineraryFlightsPath. I reviewed the diff
 and ran format, lint, typecheck, tests and the build.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Malak Hussein
+Tool: Claude Code
+Related Requirement: ITN-18, ITN-14 (TRVL-157)
+Prompt:
+Start FE-13 with a read-only budget page: the itinerary's total budget by category, city and day, converted to the user's preferred currency with the rate date, in its own feature module and route so it stays clear of the open itinerary PRs.
+How the output was used:
+Claude built features/budgets (summary and currency loaders, category and currency helpers, the summary view and a no-JavaScript currency picker) and the /itineraries/mine/[id]/budget page with its error boundary, plus unit and component tests. It checked the page against a local API on a throwaway in-memory database (conversion, currency switch, empty state, another user's itinerary, guest redirect, mobile width, and the 503 error page) and rounded the displayed exchange rates after that check. I reviewed the diff before committing the changes.
+================================================

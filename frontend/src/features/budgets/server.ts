@@ -1,0 +1,9 @@
+/** Server-only entry of the budgets feature (data loading and server-rendered views). */
+export {
+  loadBudgetSummary,
+  loadCurrencies,
+  type BudgetSummary,
+  type Currency,
+} from './api/budgets.server';
+export { BudgetSummaryView } from './ui/budget-summary';
+export { CurrencyForm } from './ui/currency-form';
