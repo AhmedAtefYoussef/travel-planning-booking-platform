@@ -43,7 +43,6 @@ import { FlightsService } from './flights.service';
 /**
  * Flights managed by airline moderators (FLT-03, GEN-06). The airline comes from the caller's
  * assigned provider, never from the request body (ACC-11).
- * Stub auth until ACC-11: x-dev-user `AIRLINE_MODERATOR:<userId>:<airlineId>`.
  */
 @ApiTags('Flights')
 @Controller('flights')

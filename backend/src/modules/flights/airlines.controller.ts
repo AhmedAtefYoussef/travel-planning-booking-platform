@@ -49,7 +49,6 @@ import {
 
 /**
  * Airline profiles (FLT-01). Admins create airlines; the moderator assigned to an airline edits it.
- * Stub auth until ACC-11: x-dev-user `ADMIN` or `AIRLINE_MODERATOR:<userId>:<airlineId>`.
  */
 @ApiTags('Airlines')
 @Controller('airlines')
