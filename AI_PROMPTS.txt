@@ -3544,3 +3544,20 @@ flight declarations, exports, tests and the "Find flights" button with small scr
 PRs together equal the reviewed code. It added itineraryHotelsPath with tests and the otherProblem
 alert. I reviewed the diff and ran format, lint, typecheck, tests and the build.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-26, GEN-04, GEN-06, GEN-16 (TRVL-156)
+Prompt:
+Second half of the #222 split: flights to the itinerary's first city. Per Ahmed's review, show an
+error with Try again when the airport list fails instead of an empty picker with UTC times (GEN-06),
+read the route arrow as "to" with sr-only text instead of an aria-label on the icon, and use the path
+helper for the form action.
+How the output was used:
+Claude added the flight half back on top of the hotels PR from the reviewed full state (model,
+loader, form, list, page and the "Find flights" button), moved the flight tests into their own file
+citing ITN-26, and applied the three fixes with a test for itineraryFlightsPath. I reviewed the diff
+and ran format, lint, typecheck, tests and the build.
+================================================

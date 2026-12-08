@@ -32,11 +32,19 @@ export { PublicItineraryList } from './ui/public-itinerary-list';
 export { PublicSearchForm } from './ui/public-search-form';
 export { VisibilityBadge } from './ui/visibility-badge';
 export {
+  itineraryFlightsHref,
+  itineraryFlightsPath,
   itineraryHotelsHref,
   itineraryHotelsPath,
   nightsBetween,
+  parseFlightsQuery,
   parseHotelsQuery,
+  type FlightsQuery,
   type HotelsQuery,
 } from './model/itinerary-search';
+export { ItineraryFlightList } from './ui/itinerary-flight-list';
 export { ItineraryHotelList } from './ui/itinerary-hotel-list';
-export { ItineraryHotelsForm } from './ui/itinerary-search-forms';
+export {
+  ItineraryFlightsForm,
+  ItineraryHotelsForm,
+} from './ui/itinerary-search-forms';

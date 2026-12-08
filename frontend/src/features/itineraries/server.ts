@@ -21,6 +21,8 @@ export {
 } from './api/public-itineraries.server';
 export { publicItineraryTag } from './model/public-search';
 export {
+  loadItineraryFlights,
   loadItineraryHotels,
+  type ItineraryFlights,
   type ItineraryHotels,
 } from './api/itinerary-search.server';

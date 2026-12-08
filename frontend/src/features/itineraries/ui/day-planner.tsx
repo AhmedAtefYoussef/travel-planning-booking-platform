@@ -29,6 +29,7 @@ import {
   GripVertical,
   Image as ImageIcon,
   Pencil,
+  Plane,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -76,7 +77,10 @@ import {
 } from '../model/days';
 import { errorText, withErrorText } from '../model/error-text';
 import { ActivityDialog, type ActivityDialogState } from './activity-dialog';
-import { itineraryHotelsHref } from '../model/itinerary-search';
+import {
+  itineraryFlightsHref,
+  itineraryHotelsHref,
+} from '../model/itinerary-search';
 import { DayForm } from './day-form';
 import { CityGroupSection, DayCard } from './itinerary-days-view';
 
@@ -224,7 +228,17 @@ export function DayPlanner({
               : `${ordered.length} of ${MAX_DAYS} days. Drag a day by its handle, or use the arrows, to change the order.`}
           </p>
         </div>
-        {ordered.length > 0 ? addButton : null}
+        {ordered.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link href={itineraryFlightsHref(plan.id) as Route}>
+                <Plane aria-hidden="true" />
+                Find flights
+              </Link>
+            </Button>
+            {addButton}
+          </div>
+        ) : null}
       </div>
 
       {ordered.length === 0 ? (
