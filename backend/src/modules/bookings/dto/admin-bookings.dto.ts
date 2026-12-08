@@ -120,6 +120,6 @@ export class AdminBookingDto {
   checkOut!: string | null;
   @ApiProperty({ example: 115000, description: 'Minor units (PAY-04)' })
   totalMinor!: number;
-  @ApiProperty({ example: 'EGP' }) currency!: string;
+  @ApiProperty({ example: 'USD' }) currency!: string;
   @ApiProperty({ description: 'When the booking was made' }) createdAt!: Date;
 }

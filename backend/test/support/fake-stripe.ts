@@ -31,6 +31,13 @@ export class FakeStripe implements StripeGateway {
     { id: string; params: string }
   >();
   private readonly refundKeys = new Map<string, string>();
+  /**
+   * When above 0, creating a PaymentIntent takes this long, and a second request with a key that is
+   * still being created is rejected with Stripe's 409 `idempotency_key_in_use` (real Stripe does this
+   * for requests that overlap in time).
+   */
+  createLatencyMs = 0;
+  private readonly keysInFlight = new Set<string>();
   /** Set to make the next call throw, e.g. a Stripe outage. */
   failNext: Error | null = null;
 
@@ -43,7 +50,33 @@ export class FakeStripe implements StripeGateway {
     }
   }
 
-  createPaymentIntent(input: {
+  async createPaymentIntent(input: {
+    amountMinor: number;
+    currency: string;
+    metadata: Record<string, string>;
+    idempotencyKey: string;
+  }): Promise<PaymentIntentInfo> {
+    if (this.createLatencyMs > 0) {
+      if (this.keysInFlight.has(input.idempotencyKey)) {
+        this.calls.push('create');
+        throw new StripeApiError(
+          'There is currently another in-progress request using this Stripe idempotency key.',
+          409,
+          'idempotency_key_in_use',
+        );
+      }
+      this.keysInFlight.add(input.idempotencyKey);
+      try {
+        await new Promise((r) => setTimeout(r, this.createLatencyMs));
+        return await this.createNow(input);
+      } finally {
+        this.keysInFlight.delete(input.idempotencyKey);
+      }
+    }
+    return this.createNow(input);
+  }
+
+  private createNow(input: {
     amountMinor: number;
     currency: string;
     metadata: Record<string, string>;

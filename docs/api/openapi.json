@@ -1066,7 +1066,10 @@
                 "REACTIVATE_PROVIDER",
                 "RESOLVE_REPORT",
                 "HIDE_CONTENT",
-                "DELETE_CONTENT"
+                "DELETE_CONTENT",
+                "ADD_HOTEL_IMAGES",
+                "REMOVE_HOTEL_IMAGE",
+                "SET_AIRLINE_LOGO"
               ],
               "type": "string"
             }
@@ -3085,7 +3088,7 @@
               },
               "examples": {
                 "twoRooms": {
-                  "summary": "Two rooms, same dates: paste the hotel id and room ids from GET /api/hotels/{id}/rooms",
+                  "summary": "Two rooms, same dates: paste the hotel id and room ids from GET /api/hotels/{id}/rooms/available?checkIn=YYYY-MM-DD&checkOut=YYYY-MM-DD",
                   "value": {
                     "hotelId": "6af0f0b1c77901aa9f2286f0",
                     "checkIn": "2027-12-10",
@@ -4378,7 +4381,7 @@
     },
     "/api/airlines/{id}/logo": {
       "put": {
-        "description": "Send exactly one JPG or PNG file, at most 5 MB, in the multipart field \"logo\"; an airline has one logo. The type is read from the file content (a text file renamed .png is refused). A second file in the same request, a larger file or another type is 400 with fieldErrors on \"logo\" and nothing changes. The file is stored on the server under a new random name and logoUrl becomes /uploads/airlines/<id>.jpg|png (served without the /api prefix); the previous uploaded logo file is deleted. Allowed: an admin, or the moderator assigned to this airline (the moderator of another airline gets 403).",
+        "description": "Send exactly one JPG or PNG file, at most 5 MB, in the multipart field \"logo\"; an airline has one logo. The type is read from the file content (a text file renamed .png is refused). A second file in the same request, a larger file or another type is 400 with fieldErrors on \"logo\" and nothing changes. The file is stored on the server under a new random name and logoUrl becomes /uploads/airlines/<id>.jpg|png (served without the /api prefix); the previous uploaded logo file is deleted. Allowed: an admin, or the moderator assigned to this airline (the moderator of another airline gets 403). A change by an admin is recorded in the audit log as SET_AIRLINE_LOGO (GEN-07), with the image id only; changes by the airline moderator are not.",
         "operationId": "AirlinesController_setLogo",
         "parameters": [
           {
@@ -6300,7 +6303,7 @@
     },
     "/api/hotels/{id}/images": {
       "post": {
-        "description": "Send 1-5 JPG or PNG files in the multipart field \"images\", each at most 5 MB. A hotel has at most 5 photos in all, so the batch is refused when it would take the hotel past 5. The type is read from the file content: a text file renamed .png is refused, as is a file whose Content-Type does not match its content. Any problem refuses the whole batch with 400 and fieldErrors on \"images\"; nothing is stored. The files are stored on the server under new random names and their public URLs (/uploads/hotels/<imageId>.jpg|png, served without the /api prefix) are added to photos. Allowed: an admin, or the moderator assigned to this hotel (the moderator of another hotel gets 403) while it is active (ACC-15).",
+        "description": "Send 1-5 JPG or PNG files in the multipart field \"images\", each at most 5 MB. A hotel has at most 5 photos in all, so the batch is refused when it would take the hotel past 5. The type is read from the file content: a text file renamed .png is refused, as is a file whose Content-Type does not match its content. Any problem refuses the whole batch with 400 and fieldErrors on \"images\"; nothing is stored. The files are stored on the server under new random names and their public URLs (/uploads/hotels/<imageId>.jpg|png, served without the /api prefix) are added to photos. Allowed: an admin, or the moderator assigned to this hotel (the moderator of another hotel gets 403) while it is active (ACC-15). An upload by an admin is recorded in the audit log as ADD_HOTEL_IMAGES (GEN-07), with image ids only; uploads by the hotel moderator are not.",
         "operationId": "HotelsController_addImages",
         "parameters": [
           {
@@ -6406,7 +6409,7 @@
     },
     "/api/hotels/{id}/images/{imageId}": {
       "delete": {
-        "description": "Removes the uploaded photo from the hotel and deletes its file from the server. imageId is the UUID in the photo URL (/uploads/hotels/<imageId>.png); a malformed id is 400, an id this hotel does not have is 404. Same access as the upload.",
+        "description": "Removes the uploaded photo from the hotel and deletes its file from the server. imageId is the UUID in the photo URL (/uploads/hotels/<imageId>.png); a malformed id is 400, an id this hotel does not have is 404. Same access as the upload. A deletion by an admin is recorded in the audit log as REMOVE_HOTEL_IMAGE (GEN-07); deletions by the hotel moderator are not.",
         "operationId": "HotelsController_removeImage",
         "parameters": [
           {
@@ -8467,7 +8470,7 @@
     },
     "/api/payments": {
       "post": {
-        "description": "Creates a Stripe test-mode PaymentIntent for the booking's server-side total in the platform currency and returns its client secret; card details never reach this API. Requires an unexpired hold and accepted policies (PAY-02: 409 POLICIES_NOT_ACCEPTED). Asking again while a payment is open returns that same payment (also 201). 503 when Stripe is unavailable (try again); 500 when Stripe refuses the request for good (logged for the team). The booking is NOT confirmed here: only the verified Stripe webhook confirms it. In test mode, pay the returned PaymentIntent with Stripe Elements, or from the Stripe CLI: `stripe payment_intents confirm <paymentIntentId> --payment-method pm_card_visa` (pm_card_chargeDeclined to fail). Run `stripe listen --events payment_intent.succeeded,payment_intent.payment_failed,payment_intent.canceled,refund.created,refund.updated,refund.failed --forward-to localhost:3000/api/payments/webhook` (Stripe CLI 1.55+ needs --events) so the webhook confirms the booking.",
+        "description": "Creates a Stripe test-mode PaymentIntent for the booking's server-side total in the platform currency and returns its client secret; card details never reach this API. Requires an unexpired hold and accepted policies (PAY-02: 409 POLICIES_NOT_ACCEPTED). Asking again while a payment is open returns that same payment (also 201). 409 PAYMENT_IN_PROGRESS when a concurrent request for the same booking is still creating its payment and it did not appear within about a second (try again; concurrent callers normally all get the same payment); 503 when Stripe is unavailable (try again); 500 when Stripe refuses the request for good (logged for the team). The booking is NOT confirmed here: only the verified Stripe webhook confirms it. In test mode, pay the returned PaymentIntent with Stripe Elements, or from the Stripe CLI: `stripe payment_intents confirm <paymentIntentId> --payment-method pm_card_visa` (pm_card_chargeDeclined to fail). Run `stripe listen --events payment_intent.succeeded,payment_intent.payment_failed,payment_intent.canceled,refund.created,refund.updated,refund.failed --forward-to localhost:3000/api/payments/webhook` (Stripe CLI 1.55+ needs --events) so the webhook confirms the booking.",
         "operationId": "PaymentsController_create",
         "parameters": [],
         "requestBody": {
@@ -8597,7 +8600,7 @@
     },
     "/api/payments/webhook": {
       "post": {
-        "description": "Called by Stripe, not by users. The Stripe-Signature header is verified against the raw body with STRIPE_WEBHOOK_SECRET (400 otherwise). payment_intent.succeeded confirms the booking in the same transaction that records the event, so a replay is ignored and a failure (500) is redelivered by Stripe; a payment captured after the hold expired is refunded in full. payment_intent.payment_failed records the error so the user can retry. PAY-03: refund.created, refund.updated and refund.failed settle a PENDING refund to REFUNDED or FAILED (once, with one in-app notification), matched by the Stripe refund id or metadata.refundId. Handled events: payment_intent.succeeded, payment_intent.payment_failed, payment_intent.canceled, refund.created, refund.updated, refund.failed; any other event is acknowledged and ignored.",
+        "description": "Called by Stripe, not by users. The Stripe-Signature header is verified against the raw body with STRIPE_WEBHOOK_SECRET (400 otherwise). payment_intent.succeeded confirms the booking in the same transaction that records the event, so a replay is ignored and a failure (500) is redelivered by Stripe; a payment captured after the hold expired is refunded in full. payment_intent.payment_failed records the error so the user can retry. PAY-03: refund.created, refund.updated and refund.failed settle a PENDING refund to REFUNDED or FAILED (once, with one in-app notification), matched by the Stripe refund id or metadata.refundId; a refund Stripe later fails (refund.failed, or refund.updated with status failed) after it succeeded moves REFUNDED to FAILED once, with one \"Refund failed\" notification. Handled events: payment_intent.succeeded, payment_intent.payment_failed, payment_intent.canceled, refund.created, refund.updated, refund.failed; any other event is acknowledged and ignored.",
         "operationId": "PaymentsController_webhook",
         "parameters": [
           {
@@ -14728,7 +14731,7 @@
     "/api/itineraries/public/{id}/budget-summary": {
       "get": {
         "description": "The same totals as GET /itineraries/:id/budget-summary, for guests viewing a public itinerary. Converted to ?currency=, else the platform currency. Only a public itinerary that an admin has not hidden and whose owner has not deactivated their account is returned; a private, hidden or unknown itinerary is 404. Signed-in users use the route without /public to also see their own private itineraries.",
-        "operationId": "BudgetsController_publicSummary",
+        "operationId": "PublicBudgetsController_summary",
         "parameters": [
           {
             "name": "id",
@@ -14781,26 +14784,6 @@
               }
             }
           },
-          "401": {
-            "description": "Not authenticated or session expired",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Authenticated but not allowed (role, ownership or provider scope)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Resource not found",
             "content": {
@@ -14822,14 +14805,6 @@
             }
           }
         },
-        "security": [
-          {
-            "access_token": []
-          },
-          {
-            "dev-user": []
-          }
-        ],
         "summary": "ITN-21 Budget summary of a public itinerary (guests allowed)",
         "tags": [
           "Budgets"
@@ -16001,7 +15976,7 @@
   },
   "info": {
     "title": "Travel Planning & Booking Platform API",
-    "description": "NestJS REST API (Milestone 1). Every operation summary starts with its requirement ID from the official workbook.\n\n* Errors always use the `ErrorResponseDto` shape; validation failures list `fieldErrors` (GEN-02).\n* Lists are paginated with a fixed page size of 10; pass `page` only (GEN-05).\n* Money is in integer minor units of the platform currency (PAY-04); instants are UTC ISO strings.\n* Authentication uses the httpOnly `access_token` cookie set by `POST /api/auth/login` (ACC-19).",
+    "description": "NestJS REST API (Milestone 1). Every operation summary starts with its requirement ID from the official workbook.\n\n* Errors always use the `ErrorResponseDto` shape; validation failures list `fieldErrors` (GEN-02).\n* Lists are paginated with a fixed page size of 10; pass `page` only (GEN-05).\n* Money is in integer minor units of the platform currency (PAY-04); instants are UTC ISO strings.\n* Authentication uses the httpOnly `access_token` cookie set by `POST /api/auth/login` (ACC-19); sign in first, then call protected routes from this page. The `x-dev-user` header is a dev-only fallback that works only when the server runs with `AUTH_STUB=true`.",
     "version": "0.1.0",
     "contact": {}
   },
@@ -16018,7 +15993,7 @@
         "type": "apiKey",
         "in": "header",
         "name": "x-dev-user",
-        "description": "TEMPORARY stub auth (AUTH_STUB=true, non-production, localhost only). Format ROLE, ROLE:userId or ROLE:userId:providerId (24-hex ids), e.g. ADMIN, USER, HOTEL_MODERATOR. Replaced by the access_token cookie in ACC-11."
+        "description": "Dev-only fallback, honoured only when AUTH_STUB=true (never in production, localhost only; requests forwarded by a proxy are refused). Real clients authenticate with the access_token cookie from POST /api/auth/login. Format ROLE, ROLE:userId or ROLE:userId:providerId (24-hex ids), e.g. ADMIN, USER, HOTEL_MODERATOR."
       }
     },
     "schemas": {
@@ -16127,6 +16102,7 @@
               "CONTENT_ALREADY_HIDDEN",
               "EMAIL_ALREADY_REGISTERED",
               "INVALID_CREDENTIALS",
+              "PAYMENT_IN_PROGRESS",
               "PASSWORD_CHANGE_REQUIRED",
               "EXCHANGE_RATE_UNAVAILABLE",
               "HOLD_EXPIRED",
@@ -16555,7 +16531,10 @@
               "REACTIVATE_PROVIDER",
               "RESOLVE_REPORT",
               "HIDE_CONTENT",
-              "DELETE_CONTENT"
+              "DELETE_CONTENT",
+              "ADD_HOTEL_IMAGES",
+              "REMOVE_HOTEL_IMAGE",
+              "SET_AIRLINE_LOGO"
             ],
             "example": "RESET_PASSWORD"
           },
@@ -16815,7 +16794,7 @@
           },
           "currency": {
             "type": "string",
-            "example": "EGP"
+            "example": "USD"
           },
           "createdAt": {
             "format": "date-time",
@@ -17102,7 +17081,7 @@
           },
           "currency": {
             "type": "string",
-            "example": "EGP"
+            "example": "USD"
           }
         },
         "required": [
@@ -17267,7 +17246,7 @@
           },
           "currency": {
             "type": "string",
-            "example": "EGP"
+            "example": "USD"
           },
           "holdExpiresAt": {
             "format": "date-time",
@@ -17659,7 +17638,7 @@
           },
           "currency": {
             "type": "string",
-            "example": "EGP"
+            "example": "USD"
           },
           "createdAt": {
             "format": "date-time",
@@ -17849,7 +17828,7 @@
           },
           "currency": {
             "type": "string",
-            "example": "EGP"
+            "example": "USD"
           },
           "holdExpiresAt": {
             "format": "date-time",
@@ -18335,7 +18314,7 @@
           },
           "currency": {
             "type": "string",
-            "example": "EGP"
+            "example": "USD"
           },
           "holdExpiresAt": {
             "format": "date-time",
@@ -18481,7 +18460,7 @@
           },
           "currency": {
             "type": "string",
-            "example": "EGP"
+            "example": "USD"
           },
           "holdExpiresAt": {
             "format": "date-time",

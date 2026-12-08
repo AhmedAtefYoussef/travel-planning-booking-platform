@@ -163,6 +163,6 @@ export class HotelReservationForHotelDto {
   @ApiProperty({ example: 3 }) nights!: number;
   @ApiProperty({ example: 45000, description: 'Minor units (PAY-04)' })
   totalMinor!: number;
-  @ApiProperty({ example: 'EGP' }) currency!: string;
+  @ApiProperty({ example: 'USD' }) currency!: string;
   @ApiProperty() createdAt!: Date;
 }
