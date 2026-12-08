@@ -3269,6 +3269,61 @@ Claude noted the report had said "none" every week: merged branches are auto-del
 ================================================
 Date: 2026-12-08
 Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5 lead, Sonnet 5.5 fix subagent)
+Related Requirement: ITN-21, ITN-14, HTL-16, GEN-02
+Prompt:
+Fix the Swagger document of the public budget summary (GET /api/itineraries/public/{id}/budget-summary listed cookie security and 401/403 although guests can call it), remove stale "stub auth until ACC-11" comments, describe the real cookie auth in the Swagger text, and complete the env example.
+How the output was used:
+The class-level Roles(User) of BudgetsController could not be undone by a method-level Public(), so the guest route moved into its own PublicBudgetsController (the PublicItinerariesController pattern): same path, same behaviour, now documented with no security and no 401/403, while every protected budget route keeps its docs. A new unit spec asserts both, and the existing e2e still covers guest 200 and private/hidden/unknown 404. The Swagger description now names the access_token cookie from POST /api/auth/login and mentions x-dev-user only as a dev-only fallback under AUTH_STUB=true; RATE_LIMIT_ENABLED and TRUST_PROXY are now real lines in .env.example (SWAGGER_ENABLED stays commented so production keeps Swagger off by default), and the HTL-16 two-room example now points at GET /api/hotels/{id}/rooms/available. I regenerated docs/api/openapi.json and ran format, lint, typecheck, unit and e2e tests and npm run verify.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5 lead, Sonnet 5.5 fix subagent)
+Related Requirement: PAY-03, PAY-01, PAY-04
+Prompt:
+Fix the defects found in live Stripe test-card testing: a refund that Stripe fails minutes after reporting it succeeded stays REFUNDED (PAY-03), five concurrent payment requests for one hold answer 503 for four of them (PAY-01), and the booking examples show EGP instead of the platform currency (PAY-04).
+How the output was used:
+Claude wrote the failing unit and e2e tests first, then allowed exactly one extra refund transition: REFUNDED to FAILED, only from a verified refund.failed or refund.updated(status=failed) for the same Stripe refund id, in one conditional update that stores the failure reason and notifies the owner once (FAILED never goes back, replays and out-of-order events change nothing). Stripe's idempotency_key_in_use no longer maps to 503: POST /api/payments waits briefly for the payment the concurrent request stores and returns it, else answers 409 PAYMENT_IN_PROGRESS. The fake Stripe can now hold a key in flight. Swagger currency examples now say USD. I reviewed the diff and ran npm run verify, the OpenAPI export and the frontend typecheck.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-07
+Prompt:
+Close the verified GEN-07 gap: when an admin (not the provider's own moderator) uploads or deletes hotel images or sets an airline logo, no audit entry is written. Record those actions in the audit log, test them first, and keep the OpenAPI contract in sync.
+How the output was used:
+Claude added the ADD_HOTEL_IMAGES, REMOVE_HOTEL_IMAGE and SET_AIRLINE_LOGO audit actions. The hotels and airlines services now write the audit entry in the same transaction as the photo or logo update, only when the actor role is ADMIN, and the entry stores image ids only, never file paths or contents, so a moderator's change, a rejected upload or a missing image writes nothing. The new e2e tests in uploads.e2e-spec.ts failed before the change; the OpenAPI contract now lists the three actions in the audit-log filter and response. After review, Claude also listed the three actions in the audit catalogue in docs/architecture/contracts.md, named them in the Swagger descriptions of the three endpoints (OpenAPI re-exported), and added a concurrent double-delete e2e test (one 200, one 404, one audit entry) and an admin removeImage unit test. I reviewed the diff and ran the backend verify (format, lint, typecheck, unit with coverage, e2e, build, OpenAPI check, architecture check) and the frontend typecheck.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-19, FLT-03
+Prompt:
+Fix two defects found in live testing: a passenger name of only spaces passed the flight quote but failed the hold with a raw Mongoose message, and a duplicate flight number returned a 409 that named internal index fields.
+How the output was used:
+Claude trimmed passenger names and document numbers in the DTO before validation, so quote and hold both answer 400 with the same field error, and turned the duplicate-key error on create and edit into one flightNumber field error with code DUPLICATE_KEY. Both fixes have e2e tests that failed first. I reviewed the diff and ran the full verify script.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BLG-06
+Prompt:
+Add a likedByMe flag to every post response (listing and search, detail, my posts, tag page, author page, like and unlike) so the blog UI can render the like toggle. It must be true only when the signed-in caller likes the post, false for guests, without making the public routes require auth, and a list page must use one batched query, never one per post.
+How the output was used:
+Claude added an @OptionalAuth() decorator and an @OptionalUser() parameter decorator: AuthGuard now resolves the cookie session on those public routes and treats a missing, invalid or expired token, a logged-out session or a suspended account as a guest instead of answering 401. PostsService.likedBy runs one find on {userId, postId in page ids}, served by the existing unique {postId, userId} index, so no new index was needed; a guest or an empty page runs no query. LikeStateDto also carries likedByMe. Following a security review it also treats a pending password change as a guest, logs non-JWT failures at warn, and sends Vary: Cookie and Cache-Control: private, no-cache on these routes. It wrote the guard and service unit tests and a blog-liked-by-me e2e suite (guest, liker, another user, mine, tag and author pages, like and unlike, and a spy proving one query per page). I regenerated docs/api/openapi.json and the frontend schema types and ran the backend verify and the frontend typecheck.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Ahmed Youssef
 Tool: Claude Code (Claude Sonnet 5.5 subagent, Claude Opus 5.5 lead)
 Related Requirement: FLT-01, HTL-01, ACC-13
 Prompt:

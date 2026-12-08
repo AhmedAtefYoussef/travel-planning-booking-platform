@@ -85,6 +85,55 @@ describe('Flights (e2e): FLT-03, GEN-06', () => {
       )
       .expect(409);
     expect(res.body.code).toBe('DUPLICATE_KEY');
+    expect(res.body.fieldErrors).toEqual([
+      {
+        field: 'flightNumber',
+        message:
+          'Flight FT777 is already scheduled by this airline on 2027-12-01',
+      },
+    ]);
+  });
+
+  it('rejects an edit that moves a flight onto a date its number already uses (409, one flightNumber error)', async () => {
+    const first = await http()
+      .post('/api/flights')
+      .set('x-dev-user', moderator)
+      .send(
+        flight({
+          flightNumber: 'FT888',
+          departureLocal: '2027-12-10T10:00',
+          arrivalLocal: '2027-12-10T13:00',
+        }),
+      )
+      .expect(201);
+    expect(first.body.flightNumber).toBe('FT888');
+    const second = await http()
+      .post('/api/flights')
+      .set('x-dev-user', moderator)
+      .send(
+        flight({
+          flightNumber: 'FT888',
+          departureLocal: '2027-12-11T10:00',
+          arrivalLocal: '2027-12-11T13:00',
+        }),
+      )
+      .expect(201);
+    const res = await http()
+      .patch(`/api/flights/${second.body.id}`)
+      .set('x-dev-user', moderator)
+      .send({
+        departureLocal: '2027-12-10T15:00',
+        arrivalLocal: '2027-12-10T18:00',
+      })
+      .expect(409);
+    expect(res.body.code).toBe('DUPLICATE_KEY');
+    expect(res.body.fieldErrors).toEqual([
+      {
+        field: 'flightNumber',
+        message:
+          'Flight FT888 is already scheduled by this airline on 2027-12-10',
+      },
+    ]);
   });
 
   it('allows the same number on another local date', async () => {

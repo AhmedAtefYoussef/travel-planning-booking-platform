@@ -4,9 +4,11 @@ import {
   HttpStatus,
   Inject,
   Injectable,
+  Logger,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Reflector } from '@nestjs/core';
+import { JsonWebTokenError } from 'jsonwebtoken';
 import type { Request } from 'express';
 import {
   SESSION_VALIDATOR,
@@ -20,6 +22,7 @@ import { AuthStubGuard } from './auth-stub.guard';
 import {
   ALLOW_PENDING_PASSWORD_CHANGE_KEY,
   isPublicRoute,
+  OPTIONAL_AUTH_KEY,
 } from './auth.decorators';
 
 declare module 'express' {
@@ -46,6 +49,8 @@ declare module 'express' {
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
+  private readonly logger = new Logger(AuthGuard.name);
+
   constructor(
     private readonly reflector: Reflector,
     private readonly jwt: JwtService,
@@ -54,9 +59,18 @@ export class AuthGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    if (isPublicRoute(this.reflector, context)) return true;
-
     const req = context.switchToHttp().getRequest<Request>();
+    if (isPublicRoute(this.reflector, context)) {
+      if (
+        this.reflector.get<boolean | undefined>(
+          OPTIONAL_AUTH_KEY,
+          context.getHandler(),
+        )
+      ) {
+        await this.attachOptionalUser(req);
+      }
+      return true;
+    }
     const token = (req.cookies as Record<string, unknown> | undefined)?.[
       ACCESS_COOKIE
     ];
@@ -90,6 +104,41 @@ export class AuthGuard implements CanActivate {
     req.user = check.user;
     req.sessionId = sessionId;
     return true;
+  }
+
+  /**
+   * @OptionalAuth() routes: set request.user when the access cookie is a valid token of a usable session
+   * and an ACTIVE account; in every other case stay a guest and never throw (no 401/403 on a public page).
+   */
+  private async attachOptionalUser(req: Request): Promise<void> {
+    const token = (req.cookies as Record<string, unknown> | undefined)?.[
+      ACCESS_COOKIE
+    ];
+    if (typeof token !== 'string' || token.length === 0) return;
+    try {
+      const claims: unknown = await this.jwt.verifyAsync(token, {
+        algorithms: ['HS256'],
+      });
+      const fromToken = authUserFromClaims(claims);
+      if (!fromToken) return;
+      const sessionId = (claims as { sid: string }).sid;
+      const check = await this.sessions.touch(sessionId, fromToken.id);
+      // A pending password change is not a usable session (ACC-07a): stay a guest.
+      if (!check.valid || check.status !== 'ACTIVE' || check.mustChangePassword)
+        return;
+      req.user = check.user;
+      req.sessionId = sessionId;
+    } catch (err) {
+      // A bad or expired token on a public page is just a guest. Anything else (for example the session
+      // store being down) is still a guest, but is logged so the outage is visible.
+      if (!(err instanceof JsonWebTokenError)) {
+        this.logger.warn(
+          `Optional authentication failed, serving as guest: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        );
+      }
+    }
   }
 
   private assertUsable(

@@ -332,6 +332,63 @@ describe('Payments (e2e): PAY-01, PAY-02, FLT-23, HTL-17', () => {
       ).toBe(1);
     });
 
+    describe('while Stripe still holds the idempotency key of a concurrent request', () => {
+      afterEach(() => {
+        stripe.createLatencyMs = 0;
+      });
+
+      it('PAY-01 never answers 503: every caller gets the one payment that was created', async () => {
+        const bookingId = await holdFlight(owner);
+        await acceptPolicies(owner, 'flight', bookingId);
+        stripe.createLatencyMs = 150;
+        const before = stripe.intents.size;
+        const calls = stripe.calls.length;
+        const all = await Promise.all(
+          Array.from({ length: 5 }, () => pay(owner, 'FLIGHT', bookingId)),
+        );
+        // Stripe really did refuse the overlapping requests with idempotency_key_in_use.
+        expect(
+          stripe.calls.slice(calls).filter((c) => c === 'create').length,
+        ).toBeGreaterThan(1);
+        for (const r of all) {
+          expect([201, 409]).toContain(r.status);
+          if (r.status === 409) expect(r.body.code).toBe('PAYMENT_IN_PROGRESS');
+        }
+        const created = all.filter((r) => r.status === 201);
+        expect(created.length).toBeGreaterThanOrEqual(1);
+        expect(new Set(created.map((r) => r.body.id as string)).size).toBe(1);
+        expect(
+          created.every((r) =>
+            /^pi_.+_secret_/.test(r.body.clientSecret as string),
+          ),
+        ).toBe(true);
+        expect(stripe.intents.size).toBe(before + 1);
+        expect(
+          await payments.countDocuments({
+            bookingId: new Types.ObjectId(bookingId),
+          }),
+        ).toBe(1);
+      });
+
+      it('PAY-01 answers 409 PAYMENT_IN_PROGRESS, not 503, when the other request is still busy after the bounded wait', async () => {
+        const bookingId = await holdFlight(owner);
+        await acceptPolicies(owner, 'flight', bookingId);
+        stripe.createLatencyMs = 2_500;
+        const all = await Promise.all(
+          Array.from({ length: 3 }, () => pay(owner, 'FLIGHT', bookingId)),
+        );
+        expect(all.map((r) => r.status).sort()).toEqual([201, 409, 409]);
+        for (const r of all.filter((x) => x.status === 409)) {
+          expect(r.body.code).toBe('PAYMENT_IN_PROGRESS');
+        }
+        expect(
+          await payments.countDocuments({
+            bookingId: new Types.ObjectId(bookingId),
+          }),
+        ).toBe(1);
+      }, 20_000);
+    });
+
     it('answers 404 for another account, 400 for bad input, 401 signed out', async () => {
       const bookingId = await holdFlight(owner);
       await acceptPolicies(owner, 'flight', bookingId);

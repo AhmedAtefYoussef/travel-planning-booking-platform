@@ -473,11 +473,6 @@ describe('Refunds (e2e): PAY-03, PAY-04', () => {
     await webhook('refund.created', { ...object, status: 'pending' }).expect(
       200,
     );
-    await webhook('refund.failed', {
-      ...object,
-      status: 'failed',
-      failure_reason: 'unknown',
-    }).expect(200);
     expect(await refunds.findById(record!.refundId).lean()).toMatchObject({
       status: 'REFUNDED',
     });
@@ -680,31 +675,130 @@ describe('Refunds (e2e): PAY-03, PAY-04', () => {
     return paid;
   };
 
-  it('PAY-03 a Stripe failure for a refund already REFUNDED leaves it REFUNDED, notifies nobody and is logged as an error', async () => {
+  /** A refund Stripe reported as succeeded (so it is REFUNDED and the user was told). */
+  const refundedRefund = async () => {
     const paid = await paidFlight(owner);
     const record = await refundFlight(paid, owner);
     await dispatcher.dispatchPendingRefunds();
     const re = await stripeRefundOf(record!.refundId);
     stripe.setRefundStatus(re, 'succeeded');
     await webhook('refund.updated', stripe.refundObject(re)).expect(200);
+    expect(await refunds.findById(record!.refundId).lean()).toMatchObject({
+      status: 'REFUNDED',
+    });
+    return { refundId: record!.refundId, re, bookingId: paid.bookingId };
+  };
+
+  const failureNotices = (who: LoggedIn) =>
+    notifications.countDocuments({
+      userId: new Types.ObjectId(who.userId),
+      type: NotificationType.RefundUpdated,
+      title: 'Refund failed',
+    });
+
+  it('PAY-03 a refund Stripe later fails (refund.failed after REFUNDED) becomes FAILED with its reason and the owner is told once', async () => {
+    const { refundId, re, bookingId } = await refundedRefund();
+    expect(await notices(owner, NotificationType.RefundUpdated)).toBe(1);
     const logged = jest.spyOn(dispatcher['logger'], 'error');
     try {
       stripe.setRefundStatus(re, 'failed', 'expired_or_canceled_card');
-      await webhook('refund.failed', stripe.refundObject(re)).expect(200);
-      expect(await refunds.findById(record!.refundId).lean()).toMatchObject({
-        status: 'REFUNDED',
+      const failedEvent = stripe.refundObject(re);
+      await webhook(
+        'refund.failed',
+        failedEvent,
+        'evt_refund_late_fail',
+      ).expect(200);
+      const res = await http()
+        .get(`/api/refunds/${refundId}`)
+        .set('Cookie', owner.cookie)
+        .expect(200);
+      expect(res.body).toMatchObject({
+        status: 'FAILED',
+        failureReason: 'stripe:expired_or_canceled_card',
       });
-      expect(await notices(owner, NotificationType.RefundUpdated)).toBe(1);
+      // "Refund completed" earlier, "Refund failed" now: one of each, nothing more.
+      expect(await notices(owner, NotificationType.RefundUpdated)).toBe(2);
+      expect(await failureNotices(owner)).toBe(1);
+      // The booking's own refund block is read from the refund, so it follows.
+      const booking = await http()
+        .get(`/api/flight-bookings/${bookingId}`)
+        .set('Cookie', owner.cookie)
+        .expect(200);
+      expect(booking.body.refund).toMatchObject({
+        id: refundId,
+        status: 'FAILED',
+      });
+      // A person can still see it in the logs.
       expect(logged).toHaveBeenCalledWith(
         expect.stringMatching(
-          new RegExp(
-            `${record!.refundId}.*${re}.*stripe:expired_or_canceled_card`,
-          ),
+          new RegExp(`${refundId}.*${re}.*stripe:expired_or_canceled_card`),
         ),
       );
+
+      // The same event again (Stripe redelivery) and the same failure under a new event id: no second notice.
+      await webhook(
+        'refund.failed',
+        failedEvent,
+        'evt_refund_late_fail',
+      ).expect(200);
+      await webhook('refund.failed', failedEvent).expect(200);
+      await webhook('refund.updated', failedEvent).expect(200);
+      expect(await failureNotices(owner)).toBe(1);
+      expect(await notices(owner, NotificationType.RefundUpdated)).toBe(2);
     } finally {
       logged.mockRestore();
     }
+  });
+
+  it('PAY-03 refund.updated with status failed also fails a REFUNDED refund; refund.created never does', async () => {
+    const { refundId, re } = await refundedRefund();
+    stripe.setRefundStatus(re, 'failed', 'declined');
+    await webhook('refund.created', stripe.refundObject(re)).expect(200);
+    expect(await refunds.findById(refundId).lean()).toMatchObject({
+      status: 'REFUNDED',
+    });
+    await webhook('refund.updated', stripe.refundObject(re)).expect(200);
+    expect(await refunds.findById(refundId).lean()).toMatchObject({
+      status: 'FAILED',
+      failureReason: 'stripe:declined',
+    });
+    expect(await failureNotices(owner)).toBe(1);
+  });
+
+  it('PAY-03 FAILED never goes back to REFUNDED or PENDING: refund.failed arriving before refund.updated(succeeded) ends FAILED', async () => {
+    const paid = await paidFlight(owner);
+    const record = await refundFlight(paid, owner);
+    await dispatcher.dispatchPendingRefunds();
+    const re = await stripeRefundOf(record!.refundId);
+    const succeeded = { ...stripe.refundObject(re), status: 'succeeded' };
+    stripe.setRefundStatus(re, 'failed', 'expired_or_canceled_card');
+    await webhook('refund.failed', stripe.refundObject(re)).expect(200);
+    // The older events arrive last.
+    await webhook('refund.updated', succeeded).expect(200);
+    await webhook('refund.created', { ...succeeded, status: 'pending' }).expect(
+      200,
+    );
+    expect(await refunds.findById(record!.refundId).lean()).toMatchObject({
+      status: 'FAILED',
+      failureReason: 'stripe:expired_or_canceled_card',
+    });
+    expect(await failureNotices(owner)).toBe(1);
+    // No "Refund completed" was ever sent.
+    expect(await notices(owner, NotificationType.RefundUpdated)).toBe(1);
+  });
+
+  it('PAY-03 a failure for a different Stripe refund id leaves a REFUNDED refund alone', async () => {
+    const { refundId, re } = await refundedRefund();
+    stripe.setRefundStatus(re, 'failed', 'declined');
+    await webhook('refund.failed', {
+      ...stripe.refundObject(re),
+      id: 're_someoneelse',
+      metadata: {},
+    }).expect(200);
+    expect(await refunds.findById(refundId).lean()).toMatchObject({
+      status: 'REFUNDED',
+    });
+    expect(await failureNotices(owner)).toBe(0);
   });
 
   it('PAY-03 a late refund settles from refund.updated carrying only metadata.paymentId before its Stripe id is saved', async () => {

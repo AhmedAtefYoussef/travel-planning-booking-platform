@@ -112,6 +112,7 @@ export class PostsService {
       await this.discard(urls);
       throw err;
     }
+    // A new post has no likes yet, so likedByMe is false without a query.
     return this.toPost(post);
   }
 
@@ -163,7 +164,7 @@ export class PostsService {
     if (!updated) throw notFound();
     const dropped = post.images.filter((url) => !updated.images.includes(url));
     await this.discardUnused(dropped);
-    return this.toPost(updated);
+    return this.toPost(updated, user.id);
   }
 
   /** BLG-04: the author deletes their post with its comments, likes and uploaded images. */
@@ -181,7 +182,11 @@ export class PostsService {
   }
 
   /** BLG-08: the posts behind a clickable tag. */
-  async listByTag(tag: string, page: number): Promise<Page<PostSummaryDto>> {
+  async listByTag(
+    tag: string,
+    page: number,
+    viewer?: AuthUser,
+  ): Promise<Page<PostSummaryDto>> {
     const clean = tag.trim().toLowerCase();
     if (clean.length < 1 || clean.length > MAX_TAG_LENGTH) {
       throw new ValidationFailedException([
@@ -189,9 +194,12 @@ export class PostsService {
       ]);
     }
     // ACC-12: the same public filter as browse, so a deactivated author's posts are not listed.
-    return this.page({ ...(await this.publicFilter()), tags: clean }, page, {
-      publishedAt: -1,
-    });
+    return this.page(
+      { ...(await this.publicFilter()), tags: clean },
+      page,
+      { publishedAt: -1 },
+      viewer?.id,
+    );
   }
 
   /** BLG-10 / GEN-08: the author uploads 1-5 images; a post holds at most 5 in all. */
@@ -226,7 +234,7 @@ export class PostsService {
       await this.discard(urls);
       throw err;
     }
-    if (updated) return this.toPost(updated);
+    if (updated) return this.toPost(updated, user.id);
     await this.discard(urls);
     await this.loadOwn(user, id); // 404 if the post was deleted meanwhile
     throw new ValidationFailedException([
@@ -272,7 +280,7 @@ export class PostsService {
       );
     }
     await this.discardUnused([url]);
-    return this.toPost(updated);
+    return this.toPost(updated, user.id);
   }
 
   /** BLG-12: public author page with the author's published posts, newest first. */
@@ -280,6 +288,7 @@ export class PostsService {
     authorId: string,
     page: number,
     itinerariesPage = 1,
+    viewer?: AuthUser,
   ): Promise<AuthorPageDto> {
     const author = await this.users.findProfile(authorId);
     // ACC-12: a deactivated user's posts and public itineraries are hidden, so their page is too.
@@ -295,6 +304,7 @@ export class PostsService {
         { ...PUBLIC_POST_FILTER, authorId: new Types.ObjectId(author.id) },
         page,
         { publishedAt: -1 },
+        viewer?.id,
       ),
       this.itineraries
         ? this.itineraries.ofAuthor(author.id, itinerariesPage)
@@ -315,14 +325,17 @@ export class PostsService {
 
   /** BLG-03: the caller's own posts, drafts and hidden ones included, newest first. */
   listMine(user: AuthUser, page: number): Promise<Page<PostSummaryDto>> {
-    return this.page({ authorId: new Types.ObjectId(user.id) }, page, {
-      createdAt: -1,
-    });
+    return this.page(
+      { authorId: new Types.ObjectId(user.id) },
+      page,
+      { createdAt: -1 },
+      user.id,
+    );
   }
 
   /** BLG-03: the author opens one of their own posts, draft or hidden included. */
   async getMine(user: AuthUser, id: string): Promise<PostDto> {
-    return this.toPost(await this.loadOwn(user, id));
+    return this.toPost(await this.loadOwn(user, id), user.id);
   }
 
   /**
@@ -347,13 +360,22 @@ export class PostsService {
     filter: FilterQuery<Post>,
     page: number,
     sort: Record<string, SortOrder>,
+    viewerId?: string,
   ): Promise<Page<PostSummaryDto>> {
     // Every post sort is newest/highest first, so paginate's `_id` tie-break is descending too.
     const result = await paginate<Post, PostLike>(this.posts, filter, page, {
       sort,
     });
-    const authors = await this.authorsOf(result.items.map((p) => p.authorId));
-    return mapPage(result, (p) => this.summary(p, authors));
+    const [authors, liked] = await Promise.all([
+      this.authorsOf(result.items.map((p) => p.authorId)),
+      this.likedBy(
+        viewerId,
+        result.items.map((p) => p._id),
+      ),
+    ]);
+    return mapPage(result, (p) =>
+      this.summary(p, authors, liked.has(p._id.toHexString())),
+    );
   }
 
   /**
@@ -372,7 +394,10 @@ export class PostsService {
    * BLG-02 / BLG-08 / BLG-09: published posts. Without q they are newest first; with q (title, tag or
    * author name) they are ordered by interaction score, newest first on a tie.
    */
-  async listPublic(query: ListPostsQueryDto): Promise<Page<PostSummaryDto>> {
+  async listPublic(
+    query: ListPostsQueryDto,
+    viewer?: AuthUser,
+  ): Promise<Page<PostSummaryDto>> {
     const filter: FilterQuery<Post> = await this.publicFilter();
     // $eq keeps the tag a literal even if a non-string ever got past the DTO (NoSQL injection).
     if (query.tag) filter.tags = { $eq: query.tag };
@@ -392,17 +417,36 @@ export class PostsService {
       ];
       sort = { interactionScore: -1, publishedAt: -1 };
     }
-    return this.page(filter, query.page, sort);
+    return this.page(filter, query.page, sort, viewer?.id);
   }
 
   /** BLG-02: the public post page. Drafts and hidden posts answer 404 here. */
-  async getPublic(id: string): Promise<PostDto> {
+  async getPublic(id: string, viewer?: AuthUser): Promise<PostDto> {
     const post = await this.posts
       .findOne({ _id: id, ...(await this.publicFilter()) })
       .lean<PostLike>()
       .exec();
     if (!post) throw notFound();
-    return this.toPost(post);
+    return this.toPost(post, viewer?.id);
+  }
+
+  /**
+   * BLG-06: which of these posts the viewer likes, in ONE query for the whole page (the unique
+   * {postId, userId} index serves it). A guest, or an empty page, issues no query at all.
+   */
+  async likedBy(
+    viewerId: string | undefined,
+    postIds: Types.ObjectId[],
+  ): Promise<Set<string>> {
+    if (!viewerId || postIds.length === 0) return new Set();
+    const rows = await this.likes
+      .find(
+        { userId: new Types.ObjectId(viewerId), postId: { $in: postIds } },
+        { postId: 1 },
+      )
+      .lean<{ postId: Types.ObjectId }[]>()
+      .exec();
+    return new Set(rows.map((row) => row.postId.toHexString()));
   }
 
   /**
@@ -429,6 +473,7 @@ export class PostsService {
   private summary(
     post: PostLike,
     authors: Map<string, AuthorRefDto>,
+    likedByMe: boolean,
   ): PostSummaryDto {
     const authorId = post.authorId.toHexString();
     return {
@@ -442,14 +487,18 @@ export class PostsService {
       createdAt: post.createdAt,
       likeCount: post.likeCount,
       commentCount: post.commentCount,
+      likedByMe,
       isHidden: post.isHidden,
     };
   }
 
-  private async toPost(post: PostLike): Promise<PostDto> {
-    const authors = await this.authorsOf([post.authorId]);
+  private async toPost(post: PostLike, viewerId?: string): Promise<PostDto> {
+    const [authors, liked] = await Promise.all([
+      this.authorsOf([post.authorId]),
+      this.likedBy(viewerId, [post._id]),
+    ]);
     return {
-      ...this.summary(post, authors),
+      ...this.summary(post, authors, liked.has(post._id.toHexString())),
       body: post.body,
       images: post.images,
       updatedAt: post.updatedAt,
