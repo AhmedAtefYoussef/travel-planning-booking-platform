@@ -3256,6 +3256,17 @@ Claude added a check that the committed docs/api/openapi.json (the frontend's ty
 ================================================
 
 ================================================
+Date: 2026-12-07
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: TRVL-136 (brief sections 10.3 and 10.7)
+Prompt:
+Explain how the stale-branch issue helps the project, then open a PR to make it useful for the final sprint.
+How the output was used:
+Claude noted the report had said "none" every week: merged branches are auto-deleted, and a 14-day idle threshold cannot trigger before the 11/12 deadline, so it missed the eight branches holding unmerged work with no open PR. It moved the report into a tested script, runs it daily with a 3-day threshold, and lists every unmerged branch without a PR, longest idle first, with idle ones flagged. I checked the output against the live branches and a temporary merged ref.
+================================================
+
+================================================
 Date: 2026-12-06
 Student: Joudy
 Tool: Claude Code (Claude Opus 5.5)
