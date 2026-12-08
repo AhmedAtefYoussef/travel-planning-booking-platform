@@ -1,4 +1,4 @@
-import { ValidateBy, ValidationOptions, isURL } from 'class-validator';
+import { ValidateBy, ValidationOptions } from 'class-validator';
 
 /** Public folders under /uploads/ (GEN-08), one per kind of entity that has images. */
 export type UploadFolder = 'posts' | 'activities' | 'hotels' | 'airlines';
@@ -18,16 +18,11 @@ export function localUploadUrlPattern(
   );
 }
 
-const HTTP_URL = {
-  protocols: ['http', 'https'],
-  require_protocol: true,
-  require_tld: false,
-};
-
 /**
- * An image link: an http(s) URL, or a file this backend stored for `folder` (GEN-08). Used by the
- * hotel photos (HTL-01) and the airline logo (FLT-01) so the URLs the upload endpoints return can be
- * sent back in a PATCH (e.g. to reorder photos).
+ * An image link: only a file this backend stored for `folder` (GEN-08), i.e. a URL the upload
+ * endpoint returned. External http(s) links are rejected so every new image has passed the JPG/PNG,
+ * 5 MB and stored-on-server checks. Used by the hotel photos (HTL-01) and the airline logo (FLT-01).
+ * It validates DTO input only: legacy external URLs already stored are still read and served as is.
  */
 export function IsImageUrl(
   folder: UploadFolder,
@@ -39,8 +34,7 @@ export function IsImageUrl(
       name: 'isImageUrl',
       validator: {
         validate: (value: unknown) =>
-          typeof value === 'string' &&
-          (local.test(value) || isURL(value, HTTP_URL)),
+          typeof value === 'string' && local.test(value),
       },
     },
     options,

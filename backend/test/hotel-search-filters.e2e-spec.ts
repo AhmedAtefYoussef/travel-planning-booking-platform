@@ -118,17 +118,34 @@ describe('Hotel search filters and sort (e2e): HTL-12', () => {
     expect(names(high)).toEqual([]);
   });
 
-  it('price filter uses the rooms that hold the guests: two rooms are priced together', async () => {
+  it('with several rooms the filter still uses the cheapest qualifying room, not the set total', async () => {
     const two = await search({ guests: 4, rooms: 2 }).expect(200);
     expect(two.body.items).toEqual([
-      expect.objectContaining({ name: 'Mid', fromPricePerNightMinor: 40000 }),
+      expect.objectContaining({
+        name: 'Mid',
+        fromPricePerNightMinor: 40000,
+        cheapestRoomPerNight: 10000,
+      }),
     ]);
+    // The set costs 40000 a night, but the cheapest room is 10000: in at 10000, out at 9999.
     const capped = await search({
       guests: 4,
       rooms: 2,
-      maxPriceMinor: 30000,
+      maxPriceMinor: 10000,
     }).expect(200);
-    expect(names(capped)).toEqual([]);
+    expect(names(capped)).toEqual(['Mid']);
+    const tooLow = await search({
+      guests: 4,
+      rooms: 2,
+      maxPriceMinor: 9999,
+    }).expect(200);
+    expect(names(tooLow)).toEqual([]);
+    const tooHigh = await search({
+      guests: 4,
+      rooms: 2,
+      minPriceMinor: 10001,
+    }).expect(200);
+    expect(names(tooHigh)).toEqual([]);
   });
 
   it('rating filter: minimum visible average, unrated hotels left out', async () => {

@@ -1,6 +1,10 @@
 import { Types, type Model } from 'mongoose';
 import { AuthUser, ProviderType, Role } from '../../common/auth/auth.types';
-import type { Airport, ReferenceService } from '../../common/contracts';
+import type {
+  Airport,
+  FlightBookingsLookup,
+  ReferenceService,
+} from '../../common/contracts';
 import { ValidationFailedException } from '../../common/errors/app.exception';
 import type { AirlinesService } from './airlines.service';
 import type { CreateFlightDto } from './dto/flight.dto';
@@ -699,6 +703,7 @@ describe('FlightsService.update (FLT-05)', () => {
 
   function updateSetup(
     cabins: { totalSeats: number; seatsAvailable: number }[] = [],
+    everBooked = false,
   ) {
     const flight = {
       _id: flightId,
@@ -739,14 +744,17 @@ describe('FlightsService.update (FLT-05)', () => {
     } as unknown as ReferenceService;
     const timesChanged = jest.fn(() => Promise.resolve(1));
     const syncBookings = jest.fn(() => Promise.resolve(0));
+    const hasEverBeenBooked = jest.fn(() => Promise.resolve(everBooked));
     const service = new FlightsService(
       model as unknown as Model<Flight>,
       reference,
       activeAirline(),
       { timesChanged, syncBookings } as unknown as FlightScheduleNotifier,
+      { hasEverBeenBooked } as unknown as FlightBookingsLookup,
     );
     return {
       service,
+      hasEverBeenBooked,
       findOneAndUpdate,
       timesChanged,
       syncBookings,
@@ -859,6 +867,37 @@ describe('FlightsService.update (FLT-05)', () => {
         'Airports cannot be changed once the flight has bookings (3 seat(s) booked or held) (FLT-05)',
     });
     expect(findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('refuses to change airports when the flight had a booking that is now cancelled (all seats free)', async () => {
+    const { service, findOneAndUpdate, hasEverBeenBooked } = updateSetup(
+      [{ totalSeats: 100, seatsAvailable: 100 }],
+      true,
+    );
+    await expect(
+      service.update(moderator, flightId.toHexString(), { to: 'LHR' }, NOW),
+    ).rejects.toMatchObject({
+      status: 409,
+      message:
+        'Airports cannot be changed once the flight has had a booking, even a cancelled one (FLT-05)',
+    });
+    expect(hasEverBeenBooked).toHaveBeenCalledWith(flightId.toHexString());
+    expect(findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('does not look up bookings for a time-only change, which stays allowed after a cancelled booking', async () => {
+    const { service, findOneAndUpdate, hasEverBeenBooked } = updateSetup(
+      [{ totalSeats: 100, seatsAvailable: 100 }],
+      true,
+    );
+    await service.update(
+      moderator,
+      flightId.toHexString(),
+      { departureLocal: '2030-12-01T09:30' },
+      NOW,
+    );
+    expect(hasEverBeenBooked).not.toHaveBeenCalled();
+    expect(findOneAndUpdate).toHaveBeenCalled();
   });
 
   it('still allows time changes when seats are booked', async () => {

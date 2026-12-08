@@ -73,10 +73,15 @@ export interface PayableBooking {
    * (FLT-23, HTL-17). Runs inside the caller's transaction when `session` is given; a reference
    * collision is then rethrown (isReferenceCollision) and the caller must re-run its whole transaction,
    * because withTransaction does not retry duplicate-key errors.
+   *
+   * `paidAt` (PAY-01) is when the payment succeeded at Stripe (the verified event's `created`). The
+   * booking is confirmed when `paidAt` is before its hold end AND it is still PENDING_PAYMENT, in one
+   * conditional update, even if the hold ended since (the expiry job and this call race on the status:
+   * the first to update wins, the other is a no-op). Defaults to now when unknown.
    */
   markConfirmed(
     bookingId: string,
-    input: { paymentId: string },
+    input: { paymentId: string; paidAt?: Date },
     session?: ClientSession,
   ): Promise<void>;
 

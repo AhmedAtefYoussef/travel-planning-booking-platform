@@ -63,7 +63,7 @@ const PhotosRules = () =>
     IsImageUrl('hotels', {
       each: true,
       message:
-        'each photo must be an http(s) URL or a /uploads/hotels/ URL returned by the GEN-08 upload',
+        'each photo must be a /uploads/hotels/ URL returned by the GEN-08 upload',
     }),
     MaxLength(500, { each: true }),
   );
@@ -78,7 +78,7 @@ const AmenitiesRules = () =>
 
 const CITY_DESCRIPTION =
   'City id from the reference data (GET /api/cities). The country is taken from the city.';
-const PHOTOS_DESCRIPTION = `Up to ${MAX_HOTEL_PHOTOS} photo URLs: http(s) links or /uploads/hotels/<id>.jpg|png URLs returned by POST /api/hotels/:id/images (GEN-08). Sending the list replaces the current photos (e.g. to reorder them); remove an uploaded photo with DELETE /api/hotels/:id/images/:imageId so its file is deleted too.`;
+const PHOTOS_DESCRIPTION = `Up to ${MAX_HOTEL_PHOTOS} photo URLs: only /uploads/hotels/<uuid>.jpg|png URLs returned by POST /api/hotels/:id/images (GEN-08); external links are rejected. Sending the list replaces the current photos (e.g. to reorder them); remove an uploaded photo with DELETE /api/hotels/:id/images/:imageId so its file is deleted too.`;
 
 /** HTL-01: an admin creates a hotel profile. */
 export class CreateHotelDto {
@@ -104,7 +104,7 @@ export class CreateHotelDto {
 
   @ApiPropertyOptional({
     type: [String],
-    example: ['https://cdn.example.com/hotels/nile-view-1.jpg'],
+    example: ['/uploads/hotels/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.jpg'],
     maxItems: MAX_HOTEL_PHOTOS,
     description: PHOTOS_DESCRIPTION,
   })

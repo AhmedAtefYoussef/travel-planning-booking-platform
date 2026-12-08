@@ -25,6 +25,29 @@ const nextConfig: NextConfig = {
       '*.css': { loaders: ['@tailwindcss/turbopack'], as: '*.css' },
     },
   },
+  // Security headers for the HTML pages (GEN-13); the API's own responses already carry helmet's.
+  // No full CSP yet: Next.js inline scripts and Stripe Elements need a nonce-based policy first, so only
+  // framing is restricted here (clickjacking on login, checkout and admin pages).
+  async headers() {
+    const headers = [
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      { key: 'X-Frame-Options', value: 'DENY' },
+      { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+      { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+      {
+        key: 'Permissions-Policy',
+        value:
+          'camera=(), microphone=(), geolocation=(), payment=(self "https://js.stripe.com")',
+      },
+    ];
+    if (process.env.NODE_ENV === 'production') {
+      headers.push({
+        key: 'Strict-Transport-Security',
+        value: 'max-age=31536000; includeSubDomains',
+      });
+    }
+    return [{ source: '/:path*', headers }];
+  },
   // Same-origin API: the browser calls /api/* on this app and Next.js forwards it to the NestJS API,
   // so the httpOnly auth cookies are first-party and no CORS is involved (ACC-19).
   // Uploaded images are served by the API outside /api, so they are forwarded the same way.

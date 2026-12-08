@@ -21,6 +21,8 @@ import {
   ApiQuery,
   ApiTags,
   ApiConsumes,
+  ApiExtraModels,
+  getSchemaPath,
 } from '@nestjs/swagger';
 import { CurrentUser, Roles, Public } from '../../common/auth/auth.decorators';
 import { Role } from '../../common/auth/auth.types';
@@ -36,8 +38,10 @@ import {
 } from '../../common/swagger/api-responses.decorator';
 import { LikeStateDto } from './dto/like.dto';
 import {
+  CREATE_POST_MULTIPART_SCHEMA,
   CreatePostDto,
   ListPostsQueryDto,
+  MAX_MULTIPART_FIELD_BYTES,
   PostDto,
   PostSummaryDto,
   UpdatePostDto,
@@ -76,6 +80,7 @@ const PAGE_QUERY = {
 
 /** Blog posts (brief section 6.6). Guests read published posts; registered users write. */
 @ApiTags('Blog')
+@ApiExtraModels(CreatePostDto)
 @Controller('posts')
 export class PostsController {
   constructor(
@@ -86,13 +91,25 @@ export class PostsController {
 
   @Post()
   @Roles(Role.User)
+  @UseInterceptors(
+    ImageFilesInterceptor('images', UPLOAD_LIMITS.maxImagesPerEntity, {
+      fields: 20,
+      fieldSize: MAX_MULTIPART_FIELD_BYTES,
+    }),
+  )
+  @ApiConsumes('application/json', 'multipart/form-data')
   @ApiOperation({
     summary: 'BLG-01 Create a post as a draft or published',
     description:
-      'Title (1-150 characters) and body are required; tags are optional (at most 5, 30 characters each; trimmed, lowercased, no repeats). Images are uploaded to the post afterwards (added by BLG-10, GEN-08). status DRAFT (the default) keeps the post private to its author; PUBLISHED makes it public.',
+      'Title (1-150 characters) and body are required; tags are optional (at most 5, 30 characters each; trimmed, lowercased, no repeats). Send JSON, or multipart/form-data with the same fields (repeat "tags" or send one) plus up to 5 JPG or PNG files (5 MB each, GEN-08) in the field "images". Any invalid field or image refuses the whole request with 400 and nothing is created or stored. Images can also be added afterwards (BLG-10). status DRAFT (the default) keeps the post private to its author; PUBLISHED makes it public.',
   })
   @ApiBody({
-    type: CreatePostDto,
+    schema: {
+      oneOf: [
+        { $ref: getSchemaPath(CreatePostDto) },
+        CREATE_POST_MULTIPART_SCHEMA,
+      ],
+    },
     examples: {
       published: {
         summary: 'Publish a post with tags',
@@ -129,8 +146,9 @@ export class PostsController {
   create(
     @CurrentUser() user: AuthUser,
     @Body() dto: CreatePostDto,
+    @UploadedFiles() files: UploadedFileLike[] | undefined,
   ): Promise<PostDto> {
-    return this.posts.create(user, dto);
+    return this.posts.create(user, dto, files ?? []);
   }
 
   @Patch(':id')
@@ -239,6 +257,25 @@ export class PostsController {
     @Param('id', ParseObjectIdPipe) id: string,
   ): Promise<PostDto> {
     return this.posts.getMine(user, id);
+  }
+
+  @Get('mine/:id/comments')
+  @Roles(Role.User)
+  @ApiOperation({
+    summary: 'GEN-10 List a post’s comments including my own hidden ones',
+    description:
+      'The signed-in reader’s view of GET /api/posts/:id/comments: oldest first, 10 per page, plus the caller’s own comments that an admin hid, flagged `hidden: true`. Other people’s hidden comments never appear. The author of a draft or hidden post can list its comments here (as with GET /api/posts/mine/:id); for anyone else a draft or hidden post is 404.',
+  })
+  @ApiParam(POST_ID_PARAM)
+  @ApiQuery(PAGE_QUERY)
+  @ApiPaginatedResponse(CommentDto)
+  @ApiErrorResponses(400, 404)
+  listCommentsAsReader(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Query() query: PaginationQueryDto,
+  ): Promise<Page<CommentDto>> {
+    return this.comments.listForReader(user, id, query.page);
   }
 
   @Post(':id/like')

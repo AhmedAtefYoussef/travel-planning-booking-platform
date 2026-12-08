@@ -1,12 +1,14 @@
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { DateTime } from 'luxon';
 import { Model, Types, type FilterQuery } from 'mongoose';
 import { assertProviderScope } from '../../common/auth/access';
 import { AuthUser, ProviderType } from '../../common/auth/auth.types';
 import {
+  FLIGHT_BOOKINGS_LOOKUP,
   REFERENCE_SERVICE,
   type Airport,
+  type FlightBookingsLookup,
   type ReferenceService,
 } from '../../common/contracts';
 import { AppException } from '../../common/errors/app.exception';
@@ -54,6 +56,9 @@ export class FlightsService {
     @Inject(REFERENCE_SERVICE) private readonly reference: ReferenceService,
     private readonly airlines: AirlinesService,
     private readonly scheduleNotifier: FlightScheduleNotifier,
+    @Optional()
+    @Inject(FLIGHT_BOOKINGS_LOOKUP)
+    private readonly bookings?: FlightBookingsLookup,
   ) {}
 
   async create(
@@ -126,8 +131,8 @@ export class FlightsService {
   }
 
   /**
-   * FLT-05: edit a Scheduled flight's departure/arrival times, and its airports while no seat is
-   * booked or held. Times not sent keep their local wall-clock time (at the new airport if it
+   * FLT-05: edit a Scheduled flight's departure/arrival times, and its airports while the flight has
+   * never had a booking. Times not sent keep their local wall-clock time (at the new airport if it
    * changed). Same checks as creating (FLT-03): seeded, different airports; real local times; future
    * departure; arrival after departure. The save is one conditional update: it only applies if the
    * flight is still Scheduled, still has the departure we validated against and, when airports
@@ -161,6 +166,11 @@ export class FlightsService {
     if (airportsChanged) {
       const taken = seatsTaken(flight);
       if (taken > 0) throw airportsLocked(taken);
+      // The workbook says "once the flight has any booking": a booking that was later cancelled still
+      // counts, so ask the bookings module (through its contract) rather than only reading seat counts.
+      // An expired unpaid hold never became a booking, so the lookup ignores it.
+      if (await this.bookings?.hasEverBeenBooked(flight._id.toHexString()))
+        throw airportsHadBookings();
     }
 
     const errors: FieldError[] = [];
@@ -258,6 +268,11 @@ export class FlightsService {
       if (current.departureUtc <= new Date()) throw alreadyDeparted();
       if (airportsChanged && seatsTaken(current) > 0)
         throw airportsLocked(seatsTaken(current));
+      if (
+        airportsChanged &&
+        (await this.bookings?.hasEverBeenBooked(current._id.toHexString()))
+      )
+        throw airportsHadBookings();
       throw new AppException(
         HttpStatus.CONFLICT,
         ErrorCode.CONFLICT,
@@ -620,6 +635,14 @@ function airportsLocked(taken: number): AppException {
     HttpStatus.CONFLICT,
     ErrorCode.CONFLICT,
     `Airports cannot be changed once the flight has bookings (${taken} seat(s) booked or held) (FLT-05)`,
+  );
+}
+
+function airportsHadBookings(): AppException {
+  return new AppException(
+    HttpStatus.CONFLICT,
+    ErrorCode.CONFLICT,
+    'Airports cannot be changed once the flight has had a booking, even a cancelled one (FLT-05)',
   );
 }
 

@@ -7,6 +7,7 @@ import {
   type ContentModeration,
   type ModeratableContent,
   type ModeratableContentAdapter,
+  type ModeratableContentView,
   type RemovedContent,
 } from '../../common/contracts';
 import { Comment } from './schemas/comment.schema';
@@ -62,6 +63,29 @@ export class CommentModerationAdapter
       authorId: comment.authorId.toHexString(),
       isHidden: comment.isHidden === true,
       isPublic: post?.status === PostStatus.Published && post.isHidden !== true,
+    };
+  }
+
+  async view(id: string): Promise<ModeratableContentView | null> {
+    if (!Types.ObjectId.isValid(id)) return null;
+    const comment = await this.comments
+      .findById(id, {
+        authorId: 1,
+        body: 1,
+        isHidden: 1,
+        createdAt: 1,
+        updatedAt: 1,
+      })
+      .lean()
+      .exec();
+    if (!comment) return null;
+    return {
+      id: comment._id.toHexString(),
+      authorId: comment.authorId.toHexString(),
+      isHidden: comment.isHidden === true,
+      createdAt: comment.createdAt,
+      updatedAt: comment.updatedAt,
+      text: comment.body,
     };
   }
 

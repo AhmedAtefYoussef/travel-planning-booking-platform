@@ -168,13 +168,13 @@ export class ItinerarySearchService {
       cabinClass: query.cabinClass,
     };
 
-    const outbound = await this.merged(
+    const outboundResult = await this.merged(
       destinations.map((to) => ({ from: origin.iataCode, to })),
       departureDate,
       party,
       query.page,
     );
-    const back =
+    const backResult =
       returnDate === null
         ? null
         : await this.merged(
@@ -190,14 +190,16 @@ export class ItinerarySearchService {
       tripType,
       departureDate,
       returnDate,
-      outbound,
-      return: back,
+      outbound: outboundResult.page,
+      return: backResult?.page ?? null,
+      truncated: outboundResult.truncated || (backResult?.truncated ?? false),
     };
   }
 
   /**
    * One route: FLIGHTS_SEARCH's own page. Several routes (a city with more airports): every result of
-   * each route, merged earliest first and paged here, so no flight is skipped or shown twice.
+   * each route, merged earliest first and paged here, so no flight is skipped or shown twice. At
+   * most MAX_PAGES_PER_AIRPORT pages are read per route; `truncated` says a route had more than that.
    */
   private async merged(
     routes: { from: string; to: string }[],
@@ -209,7 +211,7 @@ export class ItinerarySearchService {
       cabinClass?: ItineraryFlightsQueryDto['cabinClass'];
     },
     page: number,
-  ): Promise<Page<FlightSearchResult>> {
+  ): Promise<{ page: Page<FlightSearchResult>; truncated: boolean }> {
     const search = (from: string, to: string, p: number) =>
       this.flights.search({
         from,
@@ -219,14 +221,21 @@ export class ItinerarySearchService {
         sort: 'departure',
         page: p,
       });
-    if (routes.length === 1) return search(routes[0].from, routes[0].to, page);
+    if (routes.length === 1) {
+      return {
+        page: await search(routes[0].from, routes[0].to, page),
+        truncated: false,
+      };
+    }
 
     const all: FlightSearchResult[] = [];
+    let truncated = false;
     for (const { from, to } of routes) {
       for (let p = 1; p <= MAX_PAGES_PER_AIRPORT; p++) {
         const result = await search(from, to, p);
         all.push(...result.items);
         if (p >= result.totalPages) break;
+        if (p === MAX_PAGES_PER_AIRPORT) truncated = true;
       }
     }
     all.sort(
@@ -236,6 +245,9 @@ export class ItinerarySearchService {
         a.flightId.localeCompare(b.flightId),
     );
     const start = skipFor(page);
-    return toPage(all.slice(start, start + PAGE_SIZE), all.length, page);
+    return {
+      page: toPage(all.slice(start, start + PAGE_SIZE), all.length, page),
+      truncated,
+    };
   }
 }

@@ -231,6 +231,7 @@ export class AuthController {
   }
 
   @Patch('change-password')
+  @CredentialsRateLimit()
   @Roles()
   @AllowPendingPasswordChange()
   @HttpCode(204)
@@ -239,7 +240,8 @@ export class AuthController {
     description:
       'Any logged-in account. Needs the current password and a new one that meets the ACC-01 rules (8+ characters with a letter and a digit). ' +
       'A wrong current password returns 400 with a `currentPassword` field error; a weak new password, or one equal to the current password, returns 400 with a `newPassword` field error. ' +
-      'On success every other session of the account is logged out, this one stays logged in, and `mustChangePassword` is cleared (ACC-07a, ACC-13).',
+      'On success every other session of the account is logged out, this one stays logged in, and `mustChangePassword` is cleared (ACC-07a, ACC-13). ' +
+      'One IP may call this at most 10 times a minute (429 with Retry-After), like login.',
   })
   @ApiBody({
     type: ChangePasswordDto,
@@ -255,7 +257,7 @@ export class AuthController {
     },
   })
   @ApiNoContentResponse({ description: 'Password changed' })
-  @ApiErrorResponses(400)
+  @ApiErrorResponses(400, 429)
   changePassword(
     @CurrentUser() user: AuthUser,
     @Req() req: Request,

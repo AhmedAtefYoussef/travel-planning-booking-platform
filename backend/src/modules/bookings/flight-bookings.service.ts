@@ -53,6 +53,7 @@ import type {
 } from './dto/flight-booking.dto';
 import { canPrint, renderETicket } from './e-ticket/e-ticket.renderer';
 import { formatLocal, toETicketView } from './e-ticket/e-ticket.view';
+import { airportZones, localTimes } from './flight-local-times';
 import { assertUnpaidHoldsBelowCap, EXPIRY_BATCH } from './hold-limit';
 import { ageOn, passengerTypeOn } from './passenger-age';
 import {
@@ -112,7 +113,24 @@ export class FlightBookingsService implements PayableBooking {
     dto: FlightBookingRequestDto,
     now: Date = new Date(),
   ): Promise<FlightQuoteDto> {
-    return (await this.plan(dto, now)).quote;
+    const { quote } = await this.plan(dto, now);
+    // GEN-06: airport-local times next to the UTC instants (reference failure: UTC only).
+    const zones = await this.zonesOf(quote.segments);
+    return {
+      ...quote,
+      segments: quote.segments.map((s) => ({ ...s, ...localTimes(s, zones) })),
+    };
+  }
+
+  /** GEN-06: one reference lookup per distinct airport of the given legs. */
+  private zonesOf(
+    legs: readonly { from: string; to: string }[],
+  ): Promise<Map<string, string>> {
+    return airportZones(
+      this.reference,
+      legs.flatMap((l) => [l.from, l.to]),
+      this.logger,
+    );
   }
 
   /** FLT-22: holds the seats for 10 minutes as one PENDING_PAYMENT booking, or nothing at all. */
@@ -175,7 +193,7 @@ export class FlightBookingsService implements PayableBooking {
       );
       return booking;
     });
-    return toDto(created);
+    return toDto(created, null, await this.zonesOf(created.segments));
   }
 
   /** ACC-11: the owner sees their booking; an admin sees any; anyone else gets 404. */
@@ -193,6 +211,7 @@ export class FlightBookingsService implements PayableBooking {
     return toDto(
       booking,
       await this.refunds.summaryFor(BookingType.Flight, booking.id as string),
+      await this.zonesOf(booking.segments),
     );
   }
 
@@ -362,8 +381,9 @@ export class FlightBookingsService implements PayableBooking {
   }
 
   /**
-   * PENDING_PAYMENT -> CONFIRMED with a fresh reference, only while the hold has not expired (a late
-   * webhook cannot confirm an expired booking; PAY-01 refunds it instead). Idempotent: a replay for the
+   * PENDING_PAYMENT -> CONFIRMED with a fresh reference, when the payment succeeded before the hold end
+   * (`paidAt`, default now) and the booking is still PENDING_PAYMENT (a booking the expiry job already
+   * released is never confirmed; PAY-01 refunds it instead). Idempotent: a replay for the
    * same payment is a no-op. Throws HOLD_EXPIRED / INVALID_STATE_TRANSITION otherwise.
    *
    * A reference collision (about 1 in 10^12) aborts a transaction. Without a session it is retried here.
@@ -372,10 +392,11 @@ export class FlightBookingsService implements PayableBooking {
    */
   async markConfirmed(
     bookingId: string,
-    input: { paymentId: string },
+    input: { paymentId: string; paidAt?: Date },
     session?: ClientSession,
     now: Date = new Date(),
   ): Promise<void> {
+    const paidAt = input.paidAt ?? now;
     const attempts = session ? 1 : 3;
     let moved = false;
     for (let attempt = 1; attempt <= attempts && !moved; attempt++) {
@@ -386,7 +407,7 @@ export class FlightBookingsService implements PayableBooking {
           BookingStatus.PendingPayment,
           BookingStatus.Confirmed,
           {
-            where: { holdExpiresAt: { $gt: now } },
+            where: { holdExpiresAt: { $gt: paidAt } },
             set: {
               paymentId: new Types.ObjectId(input.paymentId),
               reference: generateBookingReference('FLIGHT'),
@@ -427,7 +448,7 @@ export class FlightBookingsService implements PayableBooking {
     const holdOver =
       current.status === BookingStatus.Expired ||
       (current.status === BookingStatus.PendingPayment &&
-        current.holdExpiresAt <= now);
+        current.holdExpiresAt <= paidAt);
     throw new AppException(
       HttpStatus.CONFLICT,
       holdOver ? ErrorCode.HOLD_EXPIRED : ErrorCode.INVALID_STATE_TRANSITION,
@@ -1000,6 +1021,7 @@ function notFound(): AppException {
 function toDto(
   b: FlightBookingDocument,
   refund: RefundSummary | null = null,
+  zones: ReadonlyMap<string, string> = new Map(),
 ): FlightBookingDto {
   return {
     id: b.id as string,
@@ -1014,6 +1036,7 @@ function toDto(
       to: s.to,
       departureUtc: s.departureUtc,
       arrivalUtc: s.arrivalUtc,
+      ...localTimes(s, zones),
       seats: s.seats,
       fareMinor: s.fareMinor,
     })),

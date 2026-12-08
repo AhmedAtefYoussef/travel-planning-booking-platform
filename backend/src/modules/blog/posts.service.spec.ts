@@ -2,6 +2,7 @@ import { getModelToken } from '@nestjs/mongoose';
 import { Test } from '@nestjs/testing';
 import { Types } from 'mongoose';
 import { Role } from '../../common/auth/auth.types';
+import { UPLOADS_SERVICE } from '../../common/contracts/tokens';
 import { UsersService } from '../users';
 import type { CreatePostDto } from './dto/post.dto';
 import { PostsService } from './posts.service';
@@ -31,6 +32,10 @@ describe('PostsService.create (BLG-01)', () => {
       Promise.resolve(id === author.id ? { name: 'Malak' } : null),
     ),
   };
+  const uploads = {
+    saveImages: jest.fn(),
+    deleteImage: jest.fn(() => Promise.resolve()),
+  };
   let service: PostsService;
 
   beforeAll(async () => {
@@ -40,6 +45,7 @@ describe('PostsService.create (BLG-01)', () => {
         PostsService,
         { provide: getModelToken(Post.name), useValue: posts },
         { provide: UsersService, useValue: users },
+        { provide: UPLOADS_SERVICE, useValue: uploads },
       ],
     })
       .useMocker(() => ({}))
@@ -87,9 +93,47 @@ describe('PostsService.create (BLG-01)', () => {
     });
   });
 
-  it('never takes images on create: they are uploaded afterwards (GEN-08)', async () => {
+  it('stores no images and touches no storage when none are sent (JSON create)', async () => {
     await service.create(author, dto());
-    expect(created).not.toHaveProperty('images');
+    expect(created).toMatchObject({ images: [] });
+    expect(uploads.saveImages).not.toHaveBeenCalled();
+  });
+
+  it('stores the files first and keeps their URLs in upload order (GEN-08)', async () => {
+    uploads.saveImages.mockResolvedValueOnce([
+      { imageId: 'a', url: '/uploads/posts/a.png' },
+      { imageId: 'b', url: '/uploads/posts/b.png' },
+    ]);
+    const files = [{ buffer: Buffer.alloc(1) }, { buffer: Buffer.alloc(1) }];
+    const post = await service.create(author, dto(), files as never);
+    expect(uploads.saveImages).toHaveBeenCalledWith(
+      files,
+      expect.objectContaining({ entityType: 'POST', existingCount: 0 }),
+    );
+    expect(created?.images).toEqual([
+      '/uploads/posts/a.png',
+      '/uploads/posts/b.png',
+    ]);
+    expect(post.images).toEqual(created?.images);
+  });
+
+  it('creates no post when an image is refused', async () => {
+    uploads.saveImages.mockRejectedValueOnce(new Error('bad image'));
+    await expect(
+      service.create(author, dto(), [{ buffer: Buffer.alloc(1) }] as never),
+    ).rejects.toThrow('bad image');
+    expect(posts.create).not.toHaveBeenCalled();
+  });
+
+  it('deletes the stored files when saving the post fails', async () => {
+    uploads.saveImages.mockResolvedValueOnce([
+      { imageId: 'a', url: '/uploads/posts/a.png' },
+    ]);
+    posts.create.mockRejectedValueOnce(new Error('db down'));
+    await expect(
+      service.create(author, dto(), [{ buffer: Buffer.alloc(1) }] as never),
+    ).rejects.toThrow('db down');
+    expect(uploads.deleteImage).toHaveBeenCalledWith('/uploads/posts/a.png');
   });
 
   it('shows "Deleted user" when the author account no longer exists', async () => {

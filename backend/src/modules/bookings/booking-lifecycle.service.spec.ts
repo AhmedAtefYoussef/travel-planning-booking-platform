@@ -121,6 +121,31 @@ describe('BookingQueriesService (UPCOMING_BOOKINGS, FLIGHT_BOOKINGS_LOOKUP)', ()
     );
   });
 
+  it('asks whether a flight ever had a booking, ignoring only expired holds (FLT-05)', async () => {
+    const exists = jest.fn<{ exec: () => Promise<object | null> }, []>(() => ({
+      exec: () => Promise.resolve({}),
+    }));
+    const service = new BookingQueriesService(
+      { exists } as never,
+      count(0) as never,
+    );
+    const flightId = new Types.ObjectId();
+    await expect(
+      service.hasEverBeenBooked(flightId.toHexString()),
+    ).resolves.toBe(true);
+    expect(exists).toHaveBeenCalledWith({
+      'segments.flightId': flightId,
+      status: { $ne: 'EXPIRED' },
+    });
+    exists.mockReturnValueOnce({ exec: () => Promise.resolve(null) });
+    await expect(
+      service.hasEverBeenBooked(flightId.toHexString()),
+    ).resolves.toBe(false);
+    await expect(service.hasEverBeenBooked('nope')).rejects.toThrow(
+      /Invalid flight id/,
+    );
+  });
+
   it('lists the confirmed bookings on a flight with their owners', async () => {
     const row = { _id: new Types.ObjectId(), userId: new Types.ObjectId() };
     const flights = {

@@ -3,12 +3,15 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import {
   BookingStatus,
+  BookingType,
   NOTIFICATIONS_SERVICE,
   NotificationType,
+  PAYMENT_INTENTS,
   RefundReason,
   type FlightBookingCancellations,
   type FlightCancellationOutcome,
   type NotificationsService,
+  type PaymentIntents,
 } from '../../common/contracts';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
@@ -34,6 +37,7 @@ export class FlightCancellationsService implements FlightBookingCancellations {
     private readonly flightBookings: FlightBookingsService,
     @Inject(NOTIFICATIONS_SERVICE)
     private readonly notifications: NotificationsService,
+    @Inject(PAYMENT_INTENTS) private readonly intents: PaymentIntents,
   ) {}
 
   async cancelAllForFlight(
@@ -63,6 +67,7 @@ export class FlightCancellationsService implements FlightBookingCancellations {
       try {
         if (!(await this.flightBookings.releaseHold(id))) continue;
         outcome.holdsReleased += 1;
+        await this.cancelIntent(id);
         await this.noticeHoldReleased(
           id,
           hold.userId.toHexString(),
@@ -111,6 +116,25 @@ export class FlightCancellationsService implements FlightBookingCancellations {
       `FLT-06 flight ${flightId}: ${outcome.bookingsCancelled} booking(s) cancelled, ${outcome.refundsRecorded} refund(s), ${outcome.holdsReleased} hold(s) released, ${outcome.failed} failed`,
     );
     return outcome;
+  }
+
+  /**
+   * PAY-01: the released hold's PaymentIntent must not stay payable. The contract method never throws;
+   * the catch is a second guard so a failure can never fail the cancellation. The 60 s expiry job in
+   * payments remains the safety net.
+   */
+  private async cancelIntent(bookingId: string): Promise<void> {
+    try {
+      await this.intents.cancelOpenIntentForBooking(
+        BookingType.Flight,
+        bookingId,
+      );
+    } catch (e) {
+      this.logger.error(
+        `FLT-06: could not cancel the PaymentIntent of released hold ${bookingId}; the expiry job will`,
+        e instanceof Error ? e.stack : String(e),
+      );
+    }
   }
 
   /**

@@ -114,12 +114,23 @@ export class PublicItinerariesService {
   /**
    * ITN-21: copies a public itinerary into a new PRIVATE itinerary of the caller, with every day (new
    * ids, same order, city and notes), activity (images included) and budget row. It credits the
-   * author of the itinerary it was copied from, and shares nothing else with it: later changes or
+   * original author (kept when the source is itself a clone), and shares nothing else with it: later changes or
    * the deletion of either one never affect the other (ITN-01).
    */
   async clone(user: AuthUser, id: string): Promise<ItineraryDto> {
     const source = await this.loadPublic(id);
-    const author = await this.authorOf(source.ownerId);
+    // A clone of a clone keeps crediting the ORIGINAL author, not the user in the middle.
+    const attribution = source.clonedFrom
+      ? {
+          itineraryId: source.clonedFrom.itineraryId,
+          authorId: source.clonedFrom.authorId,
+          authorName: source.clonedFrom.authorName,
+        }
+      : {
+          itineraryId: source._id,
+          authorId: source.ownerId,
+          authorName: (await this.authorOf(source.ownerId)).name,
+        };
     const dayIdMap = new Map<string, string>();
     const days = [...source.days]
       .sort((a, b) => a.order - b.order)
@@ -149,11 +160,7 @@ export class PublicItinerariesService {
             startDate: source.startDate,
             visibility: ItineraryVisibility.Private,
             days,
-            clonedFrom: {
-              itineraryId: source._id,
-              authorId: source.ownerId,
-              authorName: author.name,
-            },
+            clonedFrom: attribution,
           },
         ],
         { session },

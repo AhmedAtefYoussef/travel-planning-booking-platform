@@ -42,13 +42,13 @@ const LogoUrlRules = () =>
     MaxLength(500),
     IsImageUrl('airlines', {
       message:
-        'logoUrl must be an http(s) URL or a /uploads/airlines/ URL returned by the GEN-08 upload',
+        'logoUrl must be a /uploads/airlines/ URL returned by the GEN-08 upload',
     }),
   );
 const CODE_DESCRIPTION =
   'Airline designator: 2-3 letters or digits, unique, stored in capitals';
 const LOGO_DESCRIPTION =
-  'Logo URL: an http(s) link or the /uploads/airlines/<id>.jpg|png URL set by PUT /api/airlines/:id/logo (GEN-08).';
+  'Logo URL: only a /uploads/airlines/<uuid>.jpg|png URL returned by the GEN-08 upload (PUT /api/airlines/:id/logo); external links are rejected.';
 
 /** FLT-01: an admin creates an airline profile. */
 export class CreateAirlineDto {
@@ -61,7 +61,7 @@ export class CreateAirlineDto {
   code!: string;
 
   @ApiPropertyOptional({
-    example: 'https://cdn.example.com/logos/egyptair.png',
+    example: '/uploads/airlines/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png',
     description: LOGO_DESCRIPTION,
   })
   @IsOptional()
@@ -89,7 +89,7 @@ export class UpdateAirlineDto {
   code?: string;
 
   @ApiPropertyOptional({
-    example: 'https://cdn.example.com/logos/egyptair-2026.png',
+    example: '/uploads/airlines/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png',
     nullable: true,
     type: String,
     description: `${LOGO_DESCRIPTION} Send null to remove the logo.`,
@@ -234,7 +234,7 @@ export class AirlineDto {
   code!: string;
 
   @ApiProperty({
-    example: 'https://cdn.example.com/logos/egyptair.png',
+    example: '/uploads/airlines/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png',
     nullable: true,
     type: String,
   })

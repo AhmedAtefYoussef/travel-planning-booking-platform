@@ -18,6 +18,9 @@ export function safeNextPath(
   try {
     const url = new URL(value, 'http://local.invalid');
     if (url.origin !== 'http://local.invalid') return fallback;
+    // Dot segments normalise away (`/.//evil.com` becomes `//evil.com`), so check the result too:
+    // a path starting with `//` is protocol-relative and would leave the site.
+    if (url.pathname.startsWith('//')) return fallback;
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {
     return fallback;

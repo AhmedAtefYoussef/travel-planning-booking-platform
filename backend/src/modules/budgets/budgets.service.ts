@@ -19,7 +19,13 @@ import {
 import { ErrorCode } from '../../common/errors/error-codes';
 import type { EnvironmentVariables } from '../../config/env.validation';
 import {
+  paginate,
+  mapPage,
+  type Page,
+} from '../../common/pagination/pagination';
+import {
   Activity,
+  groupConsecutiveDaysByCity,
   Itinerary,
   itineraryDayDate,
   ItineraryVisibility,
@@ -29,11 +35,13 @@ import {
   emptyByCategory,
   groupBudgetItems,
   INTERCITY_TRANSPORT,
+  SUMMARY_CATEGORIES,
   type BudgetItem,
 } from './budget-rules';
 import type {
   BudgetEntryDto,
   BudgetSummaryDto,
+  CityGroupTotalDto,
   CreateBudgetEntryDto,
   CreateTransportCostDto,
   DayTotalDto,
@@ -220,13 +228,46 @@ export class BudgetsService {
     await this.transports.deleteOne({ _id: cost._id }).exec();
   }
 
+  /** ITN-14: the itinerary's budget entries, oldest first, 10 per page (GEN-05). Same read access as the summary. */
+  async listEntries(
+    user: AuthUser,
+    itineraryId: string,
+    page: number,
+  ): Promise<Page<BudgetEntryDto>> {
+    const itinerary = await this.loadViewable(user, itineraryId);
+    const result = await paginate<BudgetEntry, EntryLike>(
+      this.entries,
+      { itineraryId: itinerary._id },
+      page,
+      { sort: { _id: 1 } },
+    );
+    return mapPage(result, toEntryDto);
+  }
+
+  /** ITN-16: the itinerary's intercity transport costs, oldest first, 10 per page (GEN-05). */
+  async listTransports(
+    user: AuthUser,
+    itineraryId: string,
+    page: number,
+  ): Promise<Page<TransportCostDto>> {
+    const itinerary = await this.loadViewable(user, itineraryId);
+    const result = await paginate<TransportCost, TransportLike>(
+      this.transports,
+      { itineraryId: itinerary._id },
+      page,
+      { sort: { _id: 1 } },
+    );
+    return mapPage(result, toTransportDto);
+  }
+
   /**
    * Totals by category and by day, converted to `target` (else the caller's preferred currency, else
    * the platform currency). Budget entries, activity costs (under ACTIVITIES) and intercity transport
-   * all count. Amounts on a day that no longer exists are left out.
+   * all count. Amounts on a day that no longer exists are left out. `user` is null for a guest, who
+   * sees public itineraries only (ITN-21) and gets the platform currency by default.
    */
   async summary(
-    user: AuthUser,
+    user: AuthUser | null,
     itineraryId: string,
     target?: string,
   ): Promise<BudgetSummaryDto> {
@@ -321,6 +362,7 @@ export class BudgetsService {
       totalMinor,
       byCategory,
       byDay: [...byDay.values()],
+      byCityGroup: cityGroupTotals([...byDay.values()]),
       rateDate: rateList.length
         ? rateList.map((r) => r.rateDate).sort()[0]
         : null,
@@ -349,7 +391,7 @@ export class BudgetsService {
    * deactivated their account (ACC-12): the same rule as the public itinerary pages (ITN-21).
    */
   private async loadViewable(
-    user: AuthUser,
+    user: AuthUser | null,
     itineraryId: string,
   ): Promise<ItineraryLike> {
     const itinerary = await this.itineraries
@@ -357,7 +399,7 @@ export class BudgetsService {
       .lean<ItineraryLike>()
       .exec();
     if (!itinerary) throw notFound(ITINERARY_NOT_FOUND);
-    if (isOwner(user, itinerary.ownerId)) return itinerary;
+    if (user && isOwner(user, itinerary.ownerId)) return itinerary;
     const visible =
       itinerary.visibility === ItineraryVisibility.Public &&
       itinerary.isHidden !== true;
@@ -427,8 +469,8 @@ export class BudgetsService {
     }
   }
 
-  private async preferredCurrency(user: AuthUser): Promise<string> {
-    const profile = await this.users.findProfile(user.id);
+  private async preferredCurrency(user: AuthUser | null): Promise<string> {
+    const profile = user ? await this.users.findProfile(user.id) : null;
     return (
       profile?.preferredCurrency ??
       this.config.get('PLATFORM_CURRENCY', { infer: true })
@@ -438,6 +480,32 @@ export class BudgetsService {
 
 function notFound(message: string): AppException {
   return new AppException(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, message);
+}
+
+/** ITN-09: sums the already converted day totals per run of consecutive same-city days. */
+function cityGroupTotals(days: DayTotalDto[]): CityGroupTotalDto[] {
+  return groupConsecutiveDaysByCity(days).map((group) => {
+    const byCategory = emptyByCategory();
+    let totalMinor = 0;
+    for (const day of group.days) {
+      totalMinor += day.totalMinor;
+      for (const category of SUMMARY_CATEGORIES) {
+        byCategory[category] += day.byCategory[category];
+      }
+    }
+    const first = group.days[0];
+    const last = group.days[group.days.length - 1];
+    return {
+      cityId: group.cityId,
+      fromDay: first.order,
+      toDay: last.order,
+      dayCount: group.days.length,
+      fromDate: first.date,
+      toDate: last.date,
+      byCategory,
+      totalMinor,
+    };
+  });
 }
 
 function toEntryDto(e: EntryLike): BudgetEntryDto {

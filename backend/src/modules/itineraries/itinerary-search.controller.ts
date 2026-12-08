@@ -74,7 +74,7 @@ export class ItinerarySearchController {
   @Roles(Role.User)
   @ApiOperation({
     summary: "ITN-26 Find flights to my itinerary's first city",
-    description: `One-way (default) or round-trip flights from \`origin\` (an airport from GET /api/airports, 400 otherwise, and not in the first day's city) to any airport in the city of the itinerary's first day. The outbound date defaults to the start date and the return date to the last day's date; both can be overridden. The search reuses FLT-11/FLT-12 (passenger types adults, children, infants with no more infants than adults; optional cabin class), earliest departure first. \`page\` pages the outbound list and \`returnPage\` the return list, 10 per page. An itinerary without days is 400. ${OWNER_ONLY}`,
+    description: `One-way (default) or round-trip flights from \`origin\` (an airport from GET /api/airports, 400 otherwise, and not in the first day's city) to any airport in the city of the itinerary's first day. The outbound date defaults to the start date and the return date to the last day's date; both can be overridden. The search reuses FLT-11/FLT-12 (passenger types adults, children, infants with no more infants than adults; optional cabin class), earliest departure first. \`page\` pages the outbound list and \`returnPage\` the return list, 10 per page. An itinerary without days is 400. \`truncated\` is true when a city with several airports had more flights on a route than the merge reads (20 pages of 10 per route), so some are missing. ${OWNER_ONLY}`,
   })
   @ApiParam({ name: 'id', description: 'Itinerary id' })
   @ApiOkResponse({ type: ItineraryFlightsDto })

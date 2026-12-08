@@ -59,6 +59,17 @@ function setup(due: unknown[] = []) {
     applyRefundEvent: jest.fn(),
   };
   const flights = { getPayable: jest.fn().mockResolvedValue(snapshot()) };
+  const providers = {
+    providersOf: jest
+      .fn()
+      .mockResolvedValue({ providerType: 'AIRLINE', providerIds: ['a1'] }),
+  };
+  const airlines = {
+    findMany: jest
+      .fn()
+      .mockResolvedValue([{ id: 'a1', name: 'Air', isActive: true }]),
+  };
+  const hotelStatus = { findMany: jest.fn().mockResolvedValue([]) };
   const config = {
     get: jest.fn((key: string) =>
       key === 'STRIPE_WEBHOOK_SECRET' ? SECRET : 'USD',
@@ -73,6 +84,9 @@ function setup(due: unknown[] = []) {
     {} as never,
     config as never,
     refunds as never,
+    providers,
+    airlines as never,
+    hotelStatus as never,
   );
   const log = {
     error: jest
@@ -82,7 +96,17 @@ function setup(due: unknown[] = []) {
       .spyOn(service['logger'], 'warn')
       .mockImplementation(() => undefined),
   };
-  return { service, stripe, payments, refunds, log };
+  return {
+    service,
+    stripe,
+    payments,
+    refunds,
+    log,
+    providers,
+    airlines,
+    hotelStatus,
+    flights,
+  };
 }
 
 /** A stored payment, open unless said otherwise. */
@@ -313,5 +337,288 @@ describe('PaymentsService (PAY-01)', () => {
       stripe.retrievePaymentIntent.mockResolvedValue({ status: 'canceled' });
       await expect(service.cancelExpiredIntents()).resolves.toBe(1);
     });
+  });
+});
+
+describe('PaymentsService: ACC-15 deactivated provider', () => {
+  const dto = { bookingType: BookingType.Flight, bookingId };
+
+  it('refuses to create a payment for a booking whose airline was deactivated: 409 PROVIDER_INACTIVE, no PaymentIntent', async () => {
+    const { service, stripe, airlines } = setup();
+    airlines.findMany.mockResolvedValue([
+      { id: 'a1', name: 'Air', isActive: false },
+    ]);
+    const err = await service.create(user, dto).catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'PROVIDER_INACTIVE' });
+    expect((err as AppException).getStatus()).toBe(409);
+    expect(stripe.createPaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it('refuses when any one airline of a connecting booking is inactive, and a deactivated hotel on a hotel booking', async () => {
+    const multi = setup();
+    multi.providers.providersOf.mockResolvedValue({
+      providerType: 'AIRLINE',
+      providerIds: ['a1', 'a2'],
+    });
+    multi.airlines.findMany.mockResolvedValue([
+      { id: 'a1', name: 'Air', isActive: true },
+      { id: 'a2', name: 'Two', isActive: false },
+    ]);
+    await expect(multi.service.create(user, dto)).rejects.toMatchObject({
+      code: 'PROVIDER_INACTIVE',
+    });
+    expect(multi.airlines.findMany).toHaveBeenCalledWith(['a1', 'a2']);
+
+    const hotel = setup();
+    hotel.flights.getPayable.mockResolvedValue(
+      snapshot({ bookingType: BookingType.Hotel }),
+    );
+    hotel.providers.providersOf.mockResolvedValue({
+      providerType: 'HOTEL',
+      providerIds: ['h1'],
+    });
+    hotel.hotelStatus.findMany.mockResolvedValue([
+      { id: 'h1', name: 'Inn', isActive: false },
+    ]);
+    // The hotel contract is the second payable (a stub here), so route the type to the flights stub.
+    (hotel.service as unknown as { hotels: unknown }).hotels = hotel.flights;
+    await expect(
+      hotel.service.create(user, {
+        bookingType: BookingType.Hotel,
+        bookingId,
+      }),
+    ).rejects.toMatchObject({ code: 'PROVIDER_INACTIVE' });
+    expect(hotel.airlines.findMany).not.toHaveBeenCalled();
+  });
+
+  it('still creates the payment while every provider is active', async () => {
+    const { service, stripe, payments } = setup();
+    stripe.createPaymentIntent.mockResolvedValue({
+      id: 'pi_ok',
+      clientSecret: 'pi_ok_secret',
+      status: 'requires_payment_method',
+    });
+    payments.create.mockResolvedValue([paymentDoc()]);
+    await service.create(user, dto);
+    expect(stripe.createPaymentIntent).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a retry once the provider was deactivated', async () => {
+    const { service, stripe, payments, airlines } = setup();
+    payments.findById.mockReturnValue(
+      exec(paymentDoc({ status: PaymentStatus.Failed })) as never,
+    );
+    airlines.findMany.mockResolvedValue([
+      { id: 'a1', name: 'Air', isActive: false },
+    ]);
+    await expect(
+      service.retry(user, new Types.ObjectId().toHexString()),
+    ).rejects.toMatchObject({ code: 'PROVIDER_INACTIVE' });
+    expect(stripe.retrievePaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it('a succeeded webhook for a deactivated provider records the late refund instead of confirming', async () => {
+    const { service, payments, refunds, airlines, flights } = setup();
+    airlines.findMany.mockResolvedValue([
+      { id: 'a1', name: 'Air', isActive: false },
+    ]);
+    const doc = paymentDoc();
+    payments.findOne.mockReturnValue({
+      session: () => exec(doc),
+    } as never);
+    const markConfirmed = jest.fn();
+    (flights as Record<string, unknown>).markConfirmed = markConfirmed;
+    const inTransaction = jest
+      .spyOn(
+        service as unknown as {
+          inTransaction: (e: unknown, w: (s: unknown) => unknown) => unknown;
+        },
+        'inTransaction',
+      )
+      .mockImplementation((_e, work) => work({}));
+    const event = {
+      id: 'evt_1',
+      type: 'payment_intent.succeeded',
+      data: { object: { id: 'pi_open', amount: 10_000, currency: 'usd' } },
+    };
+    await (
+      service as unknown as { onSucceeded: (e: unknown) => Promise<void> }
+    ).onSucceeded(event);
+    expect(inTransaction).toHaveBeenCalled();
+    expect(markConfirmed).not.toHaveBeenCalled();
+    expect(refunds.recordLateRefund).toHaveBeenCalledWith(doc, {});
+    expect(refunds.sendLateRefund).toHaveBeenCalledWith(doc._id);
+  });
+});
+
+describe('PaymentsService.cancelOpenIntentForBooking (PAY-01)', () => {
+  const findOpen = (
+    payments: ReturnType<typeof setup>['payments'],
+    docs: unknown[],
+  ) => {
+    payments.find.mockReturnValue(exec(docs) as never);
+  };
+
+  it('cancels the open PaymentIntent at Stripe and closes the payment', async () => {
+    const { service, stripe, payments } = setup();
+    const doc = paymentDoc();
+    findOpen(payments, [doc]);
+    stripe.cancelPaymentIntent.mockResolvedValue({ status: 'canceled' });
+    await service.cancelOpenIntentForBooking(BookingType.Flight, bookingId);
+    expect(stripe.cancelPaymentIntent).toHaveBeenCalledWith('pi_open');
+    expect(payments.updateOne).toHaveBeenCalledWith(
+      { _id: doc._id, status: { $in: expect.any(Array) as unknown } },
+      { $set: { status: PaymentStatus.Canceled } },
+    );
+  });
+
+  it('is idempotent: nothing open means no Stripe call, and an already-cancelled intent just closes the payment', async () => {
+    const { service, stripe, payments } = setup();
+    findOpen(payments, []);
+    await service.cancelOpenIntentForBooking(BookingType.Flight, bookingId);
+    expect(stripe.cancelPaymentIntent).not.toHaveBeenCalled();
+
+    findOpen(payments, [paymentDoc()]);
+    stripe.cancelPaymentIntent.mockRejectedValue(
+      new StripeApiError('gone', 404, 'resource_missing'),
+    );
+    await service.cancelOpenIntentForBooking(BookingType.Flight, bookingId);
+    expect(payments.updateOne).toHaveBeenCalledTimes(1);
+  });
+
+  it('never throws: a Stripe failure is logged and the payment stays open for the expiry job', async () => {
+    const { service, stripe, payments, log } = setup();
+    findOpen(payments, [paymentDoc()]);
+    stripe.cancelPaymentIntent.mockRejectedValue(
+      new StripeApiError('down', 503, 'network_error'),
+    );
+    await expect(
+      service.cancelOpenIntentForBooking(BookingType.Flight, bookingId),
+    ).resolves.toBeUndefined();
+    expect(log.error).toHaveBeenCalledWith(
+      expect.stringContaining('expiry job'),
+      expect.any(String),
+    );
+    expect(payments.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('ignores a malformed booking id without touching the database or Stripe', async () => {
+    const { service, stripe, payments } = setup();
+    await service.cancelOpenIntentForBooking(BookingType.Flight, 'nope');
+    expect(payments.find).not.toHaveBeenCalled();
+    expect(stripe.cancelPaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it('applies a capture Stripe already made as the succeeded webhook would (it is then refunded)', async () => {
+    const { service, stripe, payments } = setup();
+    findOpen(payments, [paymentDoc()]);
+    stripe.cancelPaymentIntent.mockResolvedValue({ status: 'succeeded' });
+    const onSucceeded = jest.fn().mockResolvedValue(undefined);
+    (service as unknown as { onSucceeded: unknown }).onSucceeded = onSucceeded;
+    await service.cancelOpenIntentForBooking(BookingType.Flight, bookingId);
+    expect(onSucceeded).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'payment_intent.succeeded' }),
+    );
+  });
+});
+
+describe('PaymentsService: paid inside the hold (PAY-01)', () => {
+  const HOLD_END = new Date('2027-11-01T08:10:00Z');
+  const seconds = (d: Date) => Math.floor(d.getTime() / 1000);
+
+  /** onSucceeded run for one event, the booking contract mocked. */
+  async function succeed(confirm: jest.Mock, created: number | undefined) {
+    const ctx = setup();
+    const doc = paymentDoc({ holdEndsAt: HOLD_END });
+    ctx.payments.findOne.mockReturnValue({ session: () => exec(doc) } as never);
+    (ctx.flights as Record<string, unknown>).markConfirmed = confirm;
+    jest
+      .spyOn(
+        ctx.service as unknown as {
+          inTransaction: (e: unknown, w: (s: unknown) => unknown) => unknown;
+        },
+        'inTransaction',
+      )
+      .mockImplementation((_e, work) => work({}));
+    await (
+      ctx.service as unknown as { onSucceeded: (e: unknown) => Promise<void> }
+    ).onSucceeded({
+      id: 'evt_1',
+      type: 'payment_intent.succeeded',
+      created,
+      data: { object: { id: 'pi_open', amount: 10_000, currency: 'usd' } },
+    });
+    return { ...ctx, doc };
+  }
+
+  it('passes the event time as paidAt, so a webhook processed after the hold end still confirms', async () => {
+    const created = seconds(new Date(HOLD_END.getTime() - 30_000));
+    const confirm = jest.fn().mockResolvedValue(undefined);
+    const { refunds, payments } = await succeed(confirm, created);
+    expect(confirm).toHaveBeenCalledWith(
+      bookingId,
+      expect.objectContaining({ paidAt: new Date(created * 1000) }),
+      {},
+    );
+    expect(refunds.recordLateRefund).not.toHaveBeenCalled();
+    expect(payments.updateOne).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        $set: expect.objectContaining({
+          status: PaymentStatus.Succeeded,
+          paidAt: new Date(created * 1000),
+        }),
+      }),
+      expect.anything(),
+    );
+  });
+
+  it.each([
+    ['the expiry already released the booking', 'HOLD_EXPIRED'],
+    ['the payment succeeded after the hold end', 'HOLD_EXPIRED'],
+    ['the booking is no longer Pending Payment', 'INVALID_STATE_TRANSITION'],
+  ])('refunds in full when %s', async (_name, code) => {
+    const confirm = jest
+      .fn()
+      .mockRejectedValue(
+        new AppException(409, code as never, 'cannot be confirmed'),
+      );
+    const { refunds, doc } = await succeed(
+      confirm,
+      seconds(new Date(HOLD_END.getTime() + 5000)),
+    );
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(refunds.recordLateRefund).toHaveBeenCalledWith(doc, {});
+    expect(refunds.sendLateRefund).toHaveBeenCalledWith(doc._id);
+  });
+
+  it('expiry job: a PaymentIntent that already succeeded is confirmed with its success time, not cancelled', async () => {
+    const paidAt = new Date(HOLD_END.getTime() - 20_000);
+    const ctx = setup([
+      paymentDoc({ holdEndsAt: HOLD_END, stripePaymentIntentId: 'pi_late' }),
+    ]);
+    ctx.stripe.cancelPaymentIntent.mockRejectedValue(
+      new StripeApiError(
+        'already succeeded',
+        400,
+        'payment_intent_unexpected_state',
+      ),
+    );
+    ctx.stripe.retrievePaymentIntent.mockResolvedValue({
+      status: 'succeeded',
+      succeededAt: paidAt,
+    });
+    const onSucceeded = jest.fn().mockResolvedValue(undefined);
+    (ctx.service as unknown as { onSucceeded: unknown }).onSucceeded =
+      onSucceeded;
+    await expect(ctx.service.cancelExpiredIntents()).resolves.toBe(0);
+    expect(onSucceeded).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'payment_intent.succeeded',
+        created: seconds(paidAt),
+      }),
+    );
+    // Never marked CANCELED.
+    expect(ctx.payments.updateOne).not.toHaveBeenCalled();
   });
 });

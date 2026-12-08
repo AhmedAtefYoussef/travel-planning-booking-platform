@@ -233,4 +233,40 @@ describe('Budget currency conversion (e2e): ITN-18', () => {
       expect(res.body.code).toBe('EXCHANGE_RATE_UNAVAILABLE');
     });
   });
+
+  describe('ITN-21 guest budget summary of a public itinerary', () => {
+    const publish = (id: string, over: Record<string, unknown> = {}) =>
+      connection
+        .collection('itineraries')
+        .updateOne(
+          { _id: new Types.ObjectId(id) },
+          { $set: { visibility: 'PUBLIC', ...over } },
+        );
+
+    it('a guest reads the summary of a public itinerary; private, hidden and unknown ones are 404', async () => {
+      const it = await itinerary(owner);
+      await addEntry(owner, it, it.day1, {
+        category: 'FOOD',
+        amountMinor: 50000,
+        currency: 'EGP',
+      }).expect(201);
+      const url = `/api/itineraries/public/${it.id}/budget-summary`;
+
+      await http().get(url).expect(404); // private
+      await publish(it.id);
+      const res = await http().get(url).expect(200);
+      expect(res.body).toMatchObject({ currency: 'USD', totalMinor: 1000 });
+      await http().get(`${url}?currency=USD`).expect(200);
+
+      await publish(it.id, { isHidden: true });
+      await http().get(url).expect(404);
+      await http()
+        .get(
+          `/api/itineraries/public/${new Types.ObjectId().toHexString()}/budget-summary`,
+        )
+        .expect(404);
+      // The signed-in route still needs a session.
+      await http().get(`/api/itineraries/${it.id}/budget-summary`).expect(401);
+    });
+  });
 });

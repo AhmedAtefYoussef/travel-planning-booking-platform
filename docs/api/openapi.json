@@ -3,7 +3,7 @@
   "paths": {
     "/api/health": {
       "get": {
-        "description": "Used to confirm each team member’s backend reaches the shared Atlas cluster.",
+        "description": "Used to confirm each team member’s backend reaches the shared Atlas cluster. The replica set name is reported outside production only; in production replicaSet is null.",
         "operationId": "HealthController_check",
         "parameters": [],
         "responses": {
@@ -37,7 +37,7 @@
     },
     "/api/users/me": {
       "delete": {
-        "description": "Registered users only (admins and moderators get 403). The current `password` is the confirmation (400 field error when wrong). Refused with 409 UPCOMING_BOOKINGS_EXIST while the user has a Confirmed booking whose trip has not finished, or a booking still Pending Payment within its hold (the payment may be confirmed at any moment). On success the account becomes DEACTIVATED, every session is revoked and the auth cookies are cleared; a deactivated account can no longer log in (generic 401 \"Invalid email or password\").",
+        "description": "Registered users only (admins and moderators get 403). The current `password` is the confirmation (400 field error when wrong). Refused with 409 UPCOMING_BOOKINGS_EXIST while the user has a Confirmed booking whose trip has not finished, or a booking still Pending Payment within its hold (the payment may be confirmed at any moment). On success the account becomes DEACTIVATED, every session is revoked and the auth cookies are cleared; a deactivated account can no longer log in (generic 401 \"Invalid email or password\"). One IP may call this at most 10 times a minute (429 with Retry-After), like login.",
         "operationId": "UsersController_deactivate",
         "parameters": [],
         "requestBody": {
@@ -94,6 +94,16 @@
           },
           "409": {
             "description": "Conflict with current state (duplicate, inventory or lifecycle rule)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (the per-IP rate limit, or simultaneous requests for one resource); retry after the Retry-After seconds",
             "content": {
               "application/json": {
                 "schema": {
@@ -873,7 +883,7 @@
     },
     "/api/auth/change-password": {
       "patch": {
-        "description": "Any logged-in account. Needs the current password and a new one that meets the ACC-01 rules (8+ characters with a letter and a digit). A wrong current password returns 400 with a `currentPassword` field error; a weak new password, or one equal to the current password, returns 400 with a `newPassword` field error. On success every other session of the account is logged out, this one stays logged in, and `mustChangePassword` is cleared (ACC-07a, ACC-13).",
+        "description": "Any logged-in account. Needs the current password and a new one that meets the ACC-01 rules (8+ characters with a letter and a digit). A wrong current password returns 400 with a `currentPassword` field error; a weak new password, or one equal to the current password, returns 400 with a `newPassword` field error. On success every other session of the account is logged out, this one stays logged in, and `mustChangePassword` is cleared (ACC-07a, ACC-13). One IP may call this at most 10 times a minute (429 with Retry-After), like login.",
         "operationId": "AuthController_changePassword",
         "parameters": [],
         "requestBody": {
@@ -928,6 +938,16 @@
           },
           "403": {
             "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (the per-IP rate limit, or simultaneous requests for one resource); retry after the Retry-After seconds",
             "content": {
               "application/json": {
                 "schema": {
@@ -1822,6 +1842,280 @@
           }
         ],
         "summary": "FLT-21, FLT-19 Booking summary before payment (holds nothing)",
+        "tags": [
+          "flight-bookings"
+        ]
+      }
+    },
+    "/api/flight-bookings": {
+      "post": {
+        "description": "The route the project brief lists for flight booking. It is an alias of POST /api/flight-bookings/quote: same body, same guards, same response and same errors. It only returns the booking summary and creates no booking: the booking itself is created by POST /api/flight-bookings/hold and then paid (PAY-01). Passenger types follow FLT-12: adults 12+, children 2-11, infants under 2 on the departure date (local date at the departure airport); the declared type must match the date of birth (FLT-19). At least one adult, no more infants than adults. Adults and children pay the fare and take a seat; infants pay 10% and take no seat. Extra bags (FLT-08) are limited per passenger by the airline and charged on each flight. A round trip must be the reverse route and leave after the outbound lands. All amounts are minor units of the platform currency (PAY-04).",
+        "operationId": "FlightBookingsController_summary",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlightBookingRequestDto"
+              },
+              "examples": {
+                "oneWay": {
+                  "summary": "One way: an adult with an extra bag and an infant (paste flightId and cabinId from a search row)",
+                  "value": {
+                    "outbound": {
+                      "flightId": "6af0eaaec77901aa9f228658",
+                      "cabinId": "6af0ee7e65bf089ae34c728d"
+                    },
+                    "passengers": [
+                      {
+                        "type": "ADULT",
+                        "firstName": "Mona",
+                        "lastName": "Adel",
+                        "dateOfBirth": "1990-05-01",
+                        "documentNumber": "A1234567",
+                        "extraBags": 1,
+                        "extraBagsWeightKg": 20
+                      },
+                      {
+                        "type": "INFANT",
+                        "firstName": "Lina",
+                        "lastName": "Adel",
+                        "dateOfBirth": "2025-12-01",
+                        "documentNumber": "B7654321"
+                      }
+                    ]
+                  }
+                },
+                "roundTrip": {
+                  "summary": "Round trip (FLT-12): add the return flight from GET /api/flights/search/round-trip",
+                  "value": {
+                    "outbound": {
+                      "flightId": "6af0eaaec77901aa9f228658",
+                      "cabinId": "6af0ee7e65bf089ae34c728d"
+                    },
+                    "passengers": [
+                      {
+                        "type": "ADULT",
+                        "firstName": "Mona",
+                        "lastName": "Adel",
+                        "dateOfBirth": "1990-05-01",
+                        "documentNumber": "A1234567",
+                        "extraBags": 1,
+                        "extraBagsWeightKg": 20
+                      },
+                      {
+                        "type": "INFANT",
+                        "firstName": "Lina",
+                        "lastName": "Adel",
+                        "dateOfBirth": "2025-12-01",
+                        "documentNumber": "B7654321"
+                      }
+                    ],
+                    "return": {
+                      "flightId": "6af0eaaec77901aa9f228659",
+                      "cabinId": "6af0ee7e65bf089ae34c728e"
+                    }
+                  }
+                },
+                "invalid": {
+                  "summary": "Invalid: an \"adult\" born in 2020 and no real adult",
+                  "value": {
+                    "outbound": {
+                      "flightId": "6af0eaaec77901aa9f228658",
+                      "cabinId": "6af0ee7e65bf089ae34c728d"
+                    },
+                    "passengers": [
+                      {
+                        "type": "ADULT",
+                        "firstName": "Mona",
+                        "lastName": "Adel",
+                        "dateOfBirth": "2020-01-01",
+                        "documentNumber": "A1234567",
+                        "extraBags": 1,
+                        "extraBagsWeightKg": 20
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlightQuoteDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state (duplicate, inventory or lifecycle rule)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "FLT-19 FLT-21 Booking summary before payment (alias of POST /quote, holds nothing)",
+        "tags": [
+          "flight-bookings"
+        ]
+      },
+      "get": {
+        "description": "Each row shows the reference, the flight(s) with departure and arrival in each airport local time (GEN-06), the cabin, the passengers and the status. Open one with GET /api/flight-bookings/{id} for the full details, refund and e-ticket. Pick one group with ?group= (default UPCOMING). UPCOMING: confirmed and not finished yet (a trip in progress counts), soonest first, plus an unpaid hold still within its 10 minutes (holdExpiresAt) so it can be paid. PAST: completed, most recent first; a confirmed trip that has just ended is already PAST and reads COMPLETED, even before the minute job records it (GEN-11). CANCELLED: cancelled by you or by the provider, latest first. An unpaid hold that expired was never a booking and is not listed. Only your own bookings are ever read (ACC-11). 10 per page (GEN-05).",
+        "operationId": "MyFlightBookingsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (page size is fixed at 10, GEN-05)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "group",
+            "required": false,
+            "in": "query",
+            "description": "UPCOMING: confirmed and not finished (a trip in progress counts), or an unpaid hold still within its 10 minutes. PAST: completed, including a confirmed trip that has just ended. CANCELLED: cancelled by you or by the provider. An expired unpaid hold is in no group.",
+            "schema": {
+              "default": "UPCOMING",
+              "example": "UPCOMING",
+              "type": "string",
+              "enum": [
+                "UPCOMING",
+                "PAST",
+                "CANCELLED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of MyFlightBookingDto (page size 10, GEN-05)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/PaginatedResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/MyFlightBookingDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "FLT-25 My flight bookings grouped as Upcoming, Past or Cancelled",
         "tags": [
           "flight-bookings"
         ]
@@ -2779,7 +3073,7 @@
     },
     "/api/hotel-bookings": {
       "post": {
-        "description": "Books one or more rooms of the same hotel for the same dates. Each room lists its adults and the age of each child (0-17); the reservation needs at least one adult, and no room may hold more guests than its maximum occupancy. Every night of every room is held together for 10 minutes (holdExpiresAt) as one PENDING_PAYMENT reservation: if any room overlaps a confirmed reservation, an unexpired hold or a blocked night, the whole request is rejected with 409 INSUFFICIENT_INVENTORY and nothing is held. The total is the sum over rooms of nights x that room's price now; the reservation keeps that price. Dates are the hotel's local dates: check-out after check-in, at most 30 nights, check-in not before today at the hotel. At most 10 rooms. An unpaid hold becomes EXPIRED and its nights are released. Amounts are minor units of the platform currency (PAY-04).",
+        "description": "Books one or more rooms of the same hotel for the same dates. Each room lists its adults and the age of each child (0-17); the reservation needs at least one adult, and no room may hold more guests than its maximum occupancy. Every night of every room is held together for 10 minutes (holdExpiresAt) as one PENDING_PAYMENT reservation: if any room overlaps a confirmed reservation, an unexpired hold or a blocked night, the whole request is rejected with 409 INSUFFICIENT_INVENTORY and nothing is held. The total is the sum over rooms of nights x that room's price now; the reservation keeps that price. Dates are the hotel's local dates: check-out after check-in, at most 30 nights, check-in not before today at the hotel. At most 10 rooms. An unpaid hold becomes EXPIRED and its nights are released. A hotel that has not set its check-in and check-out times cannot be booked (409 HOTEL_POLICIES_INCOMPLETE, nothing held; PAY-02, HTL-09). Amounts are minor units of the platform currency (PAY-04).",
         "operationId": "HotelBookingsController_hold",
         "parameters": [],
         "requestBody": {
@@ -3675,7 +3969,7 @@
     },
     "/api/bookings/{type}/{id}/accept-policies": {
       "post": {
-        "description": "The acceptance checkbox: `accepted` must be true, and `version` must be the one GET .../policies returned, so terms that changed in between are never accepted unseen (409: review them again). The acceptance is stored with a timestamp and a snapshot of the terms, which later refunds use (PAY-03). Only while the booking is PENDING_PAYMENT with time left on its hold (409 HOLD_EXPIRED otherwise). A repeat keeps the first acceptance.",
+        "description": "The acceptance checkbox: `accepted` must be true, and `version` must be the one GET .../policies returned, so terms that changed in between are never accepted unseen (409: review them again). The acceptance is stored with a timestamp and a snapshot of the terms, which later refunds use (PAY-03). Only while the booking is PENDING_PAYMENT with time left on its hold (409 HOLD_EXPIRED otherwise). A repeat keeps the first acceptance. A hotel reservation whose hotel has not set its check-in and check-out times cannot be accepted (409 HOTEL_POLICIES_INCOMPLETE), so it cannot be paid either.",
         "operationId": "BookingPoliciesController_accept",
         "parameters": [
           {
@@ -3803,111 +4097,6 @@
         ]
       }
     },
-    "/api/flight-bookings": {
-      "get": {
-        "description": "Each row shows the reference, the flight(s) with departure and arrival in each airport local time (GEN-06), the cabin, the passengers and the status. Open one with GET /api/flight-bookings/{id} for the full details, refund and e-ticket. Pick one group with ?group= (default UPCOMING). UPCOMING: confirmed and not finished yet (a trip in progress counts), soonest first, plus an unpaid hold still within its 10 minutes (holdExpiresAt) so it can be paid. PAST: completed, most recent first; a confirmed trip that has just ended is already PAST and reads COMPLETED, even before the minute job records it (GEN-11). CANCELLED: cancelled by you or by the provider, latest first. An unpaid hold that expired was never a booking and is not listed. Only your own bookings are ever read (ACC-11). 10 per page (GEN-05).",
-        "operationId": "MyFlightBookingsController_list",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "description": "Page number (page size is fixed at 10, GEN-05)",
-            "schema": {
-              "minimum": 1,
-              "maximum": 100000,
-              "default": 1,
-              "example": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "group",
-            "required": false,
-            "in": "query",
-            "description": "UPCOMING: confirmed and not finished (a trip in progress counts), or an unpaid hold still within its 10 minutes. PAST: completed, including a confirmed trip that has just ended. CANCELLED: cancelled by you or by the provider. An expired unpaid hold is in no group.",
-            "schema": {
-              "default": "UPCOMING",
-              "example": "UPCOMING",
-              "type": "string",
-              "enum": [
-                "UPCOMING",
-                "PAST",
-                "CANCELLED"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A page of MyFlightBookingDto (page size 10, GEN-05)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/PaginatedResponseDto"
-                    },
-                    {
-                      "properties": {
-                        "items": {
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/MyFlightBookingDto"
-                          }
-                        }
-                      }
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated or session expired",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Authenticated but not allowed (role, ownership or provider scope)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "access_token": []
-          },
-          {
-            "dev-user": []
-          }
-        ],
-        "summary": "FLT-25 My flight bookings grouped as Upcoming, Past or Cancelled",
-        "tags": [
-          "flight-bookings"
-        ]
-      }
-    },
     "/api/airlines": {
       "post": {
         "description": "Name 2-100 characters; code 2-3 letters or digits, unique (409 if taken), stored in capitals; optional http(s) logo URL. New airlines are active with an empty cancellation policy.",
@@ -3926,7 +4115,7 @@
                   "value": {
                     "name": "EgyptAir",
                     "code": "MS",
-                    "logoUrl": "https://cdn.example.com/logos/egyptair.png"
+                    "logoUrl": "/uploads/airlines/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png"
                   }
                 },
                 "invalid": {
@@ -4091,7 +4280,7 @@
                 "logo": {
                   "summary": "Change the logo",
                   "value": {
-                    "logoUrl": "https://cdn.example.com/logos/egyptair-2026.png"
+                    "logoUrl": "/uploads/airlines/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png"
                   }
                 },
                 "removeLogo": {
@@ -5169,7 +5358,7 @@
         "x-public": true
       },
       "patch": {
-        "description": "Only the moderator of the flight's airline, only while the flight is Scheduled and has not departed (409 otherwise). Send any of departureLocal, arrivalLocal (airport-local \"YYYY-MM-DDTHH:mm\"), from, to; a time you do not send keeps its current local time. Same rules as creating: seeded and different airports, real local times, future departure, arrival after departure. Airports cannot be changed once any seat is booked or held (409). A time change sends an in-app notification to users with Confirmed bookings (GEN-01, once the bookings and notifications modules are available). Cabin prices and seat counts are edited with PATCH /api/flights/:id/cabins/:cabinId; price changes never affect existing bookings, which keep the price they paid.",
+        "description": "Only the moderator of the flight's airline, only while the flight is Scheduled and has not departed (409 otherwise). Send any of departureLocal, arrivalLocal (airport-local \"YYYY-MM-DDTHH:mm\"), from, to; a time you do not send keeps its current local time. Same rules as creating: seeded and different airports, real local times, future departure, arrival after departure. Airports cannot be changed once the flight has had any booking, including a cancelled one, or while any seat is booked or held (409). An expired unpaid hold never became a booking and does not count. A time change sends an in-app notification to users with Confirmed bookings (GEN-01, once the bookings and notifications modules are available). Cabin prices and seat counts are edited with PATCH /api/flights/:id/cabins/:cabinId; price changes never affect existing bookings, which keep the price they paid.",
         "operationId": "FlightsController_update",
         "parameters": [
           {
@@ -5828,7 +6017,7 @@
                     "cityId": "cairo",
                     "description": "Riverside hotel with a rooftop pool.",
                     "photos": [
-                      "https://cdn.example.com/hotels/nile-view-1.jpg"
+                      "/uploads/hotels/f903c5a7-0d37-40d7-bfa2-ad5e5aeebce6.jpg"
                     ],
                     "starClass": 4,
                     "amenities": [
@@ -6544,7 +6733,7 @@
             "name": "minPriceMinor",
             "required": false,
             "in": "query",
-            "description": "HTL-12: lowest \"from\" price per night (fromPricePerNightMinor: the cheapest rooms that hold the guests), inclusive, in minor units (5000 = 50.00)",
+            "description": "HTL-12: lowest price per night of the hotel's cheapest qualifying room (cheapestRoomPerNight, any rooms value), inclusive, in minor units (5000 = 50.00)",
             "schema": {
               "minimum": 0,
               "example": 5000,
@@ -6555,7 +6744,7 @@
             "name": "maxPriceMinor",
             "required": false,
             "in": "query",
-            "description": "HTL-12: highest \"from\" price per night (fromPricePerNightMinor), inclusive, in minor units; must be >= minPriceMinor",
+            "description": "HTL-12: highest price per night of the hotel's cheapest qualifying room (cheapestRoomPerNight), inclusive, in minor units; must be >= minPriceMinor",
             "schema": {
               "minimum": 0,
               "example": 20000,
@@ -6578,7 +6767,7 @@
             "name": "sort",
             "required": false,
             "in": "query",
-            "description": "HTL-12: price = cheapest price per night first; rating = highest average rating first (unrated last). Ties go to the cheaper hotel, then the name",
+            "description": "HTL-12: price = cheapest qualifying room per night first (cheapestRoomPerNight); rating = highest average rating first (unrated last). Ties go to the cheaper hotel, then the name",
             "schema": {
               "default": "price",
               "type": "string",
@@ -9803,7 +9992,7 @@
     },
     "/api/itineraries/{id}/flights": {
       "get": {
-        "description": "One-way (default) or round-trip flights from `origin` (an airport from GET /api/airports, 400 otherwise, and not in the first day's city) to any airport in the city of the itinerary's first day. The outbound date defaults to the start date and the return date to the last day's date; both can be overridden. The search reuses FLT-11/FLT-12 (passenger types adults, children, infants with no more infants than adults; optional cabin class), earliest departure first. `page` pages the outbound list and `returnPage` the return list, 10 per page. An itinerary without days is 400. Only for the owner of the itinerary; another user gets the same 404 as for an unknown itinerary (ACC-11). Admins and moderators get 403.",
+        "description": "One-way (default) or round-trip flights from `origin` (an airport from GET /api/airports, 400 otherwise, and not in the first day's city) to any airport in the city of the itinerary's first day. The outbound date defaults to the start date and the return date to the last day's date; both can be overridden. The search reuses FLT-11/FLT-12 (passenger types adults, children, infants with no more infants than adults; optional cabin class), earliest departure first. `page` pages the outbound list and `returnPage` the return list, 10 per page. An itinerary without days is 400. `truncated` is true when a city with several airports had more flights on a route than the merge reads (20 pages of 10 per route), so some are missing. Only for the owner of the itinerary; another user gets the same 404 as for an unknown itinerary (ACC-11). Admins and moderators get 403.",
         "operationId": "ItinerarySearchController_flights",
         "parameters": [
           {
@@ -11261,8 +11450,8 @@
             "in": "query",
             "description": "Case-insensitive part of the name, or of the airline code (1-100 characters, trimmed; taken literally, no wildcards)",
             "schema": {
-              "example": "egypt",
               "maxLength": 100,
+              "example": "egypt",
               "type": "string"
             }
           },
@@ -11619,7 +11808,7 @@
     },
     "/api/posts": {
       "post": {
-        "description": "Title (1-150 characters) and body are required; tags are optional (at most 5, 30 characters each; trimmed, lowercased, no repeats). Images are uploaded to the post afterwards (added by BLG-10, GEN-08). status DRAFT (the default) keeps the post private to its author; PUBLISHED makes it public.",
+        "description": "Title (1-150 characters) and body are required; tags are optional (at most 5, 30 characters each; trimmed, lowercased, no repeats). Send JSON, or multipart/form-data with the same fields (repeat \"tags\" or send one) plus up to 5 JPG or PNG files (5 MB each, GEN-08) in the field \"images\". Any invalid field or image refuses the whole request with 400 and nothing is created or stored. Images can also be added afterwards (BLG-10). status DRAFT (the default) keeps the post private to its author; PUBLISHED makes it public.",
         "operationId": "PostsController_create",
         "parameters": [],
         "requestBody": {
@@ -11627,7 +11816,141 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreatePostDto"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CreatePostDto"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "title",
+                      "body"
+                    ],
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 150
+                      },
+                      "body": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20000
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "DRAFT",
+                          "PUBLISHED"
+                        ]
+                      },
+                      "tags": {
+                        "type": "array",
+                        "maxItems": 5,
+                        "items": {
+                          "type": "string",
+                          "maxLength": 30
+                        }
+                      },
+                      "images": {
+                        "type": "array",
+                        "maxItems": 5,
+                        "items": {
+                          "type": "string",
+                          "format": "binary"
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "examples": {
+                "published": {
+                  "summary": "Publish a post with tags",
+                  "value": {
+                    "title": "Three days in Cairo",
+                    "body": "We started at the Egyptian Museum, then walked to Khan el-Khalili for dinner.",
+                    "tags": [
+                      "Egypt",
+                      "cairo",
+                      "food"
+                    ],
+                    "status": "PUBLISHED"
+                  }
+                },
+                "draft": {
+                  "summary": "Save a draft",
+                  "value": {
+                    "title": "Alexandria notes",
+                    "body": "To finish later."
+                  }
+                },
+                "invalid": {
+                  "summary": "Invalid: empty title, 6 tags, a tag over 30 characters",
+                  "value": {
+                    "title": "",
+                    "body": "x",
+                    "tags": [
+                      "a",
+                      "b",
+                      "c",
+                      "d",
+                      "e",
+                      "this-tag-is-longer-than-thirty-chars"
+                    ]
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CreatePostDto"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "title",
+                      "body"
+                    ],
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 150
+                      },
+                      "body": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20000
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "DRAFT",
+                          "PUBLISHED"
+                        ]
+                      },
+                      "tags": {
+                        "type": "array",
+                        "maxItems": 5,
+                        "items": {
+                          "type": "string",
+                          "maxLength": 30
+                        }
+                      },
+                      "images": {
+                        "type": "array",
+                        "maxItems": 5,
+                        "items": {
+                          "type": "string",
+                          "format": "binary"
+                        }
+                      }
+                    }
+                  }
+                ]
               },
               "examples": {
                 "published": {
@@ -12279,6 +12602,134 @@
           }
         ],
         "summary": "BLG-03 Open one of my posts, draft included",
+        "tags": [
+          "Blog"
+        ]
+      }
+    },
+    "/api/posts/mine/{id}/comments": {
+      "get": {
+        "description": "The signed-in reader’s view of GET /api/posts/:id/comments: oldest first, 10 per page, plus the caller’s own comments that an admin hid, flagged `hidden: true`. Other people’s hidden comments never appear. The author of a draft or hidden post can list its comments here (as with GET /api/posts/mine/:id); for anyone else a draft or hidden post is 404.",
+        "operationId": "PostsController_listCommentsAsReader",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Post id",
+            "examples": {
+              "valid": {
+                "summary": "A post id from GET /api/posts",
+                "value": "6af0f1c2c77901aa9f228700"
+              },
+              "invalid": {
+                "summary": "Invalid: 400 (not an id)",
+                "value": "not-an-id"
+              }
+            },
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (page size is fixed at 10, GEN-05)",
+            "examples": {
+              "first": {
+                "summary": "First page",
+                "value": 1
+              },
+              "invalid": {
+                "summary": "Invalid: 400 (pages start at 1)",
+                "value": 0
+              }
+            },
+            "schema": {
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of CommentDto (page size 10, GEN-05)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/PaginatedResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/CommentDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "GEN-10 List a post’s comments including my own hidden ones",
         "tags": [
           "Blog"
         ]
@@ -13730,6 +14181,122 @@
         "tags": [
           "Budgets"
         ]
+      },
+      "get": {
+        "description": "Every stored transport cost (id, day, mode, from-city, to-city, amount in its own currency), oldest first, 10 per page (GEN-05); an empty page means none yet. Use the ids to edit or delete (PATCH/DELETE /transport-costs/:id). Same read access as the budget summary: the owner, or signed-in users when the itinerary is public; anyone else gets 404.",
+        "operationId": "BudgetsController_listTransports",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Itinerary id",
+            "examples": {
+              "valid": {
+                "summary": "An itinerary id",
+                "value": "6af0f1c2c77901aa9f228700"
+              },
+              "invalid": {
+                "summary": "Invalid: 400 (not an id)",
+                "value": "not-an-id"
+              }
+            },
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (page size is fixed at 10, GEN-05)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of TransportCostDto (page size 10, GEN-05)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/PaginatedResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/TransportCostDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "ITN-16 List the intercity transport costs of an itinerary",
+        "tags": [
+          "Budgets"
+        ]
       }
     },
     "/api/transport-costs/{id}": {
@@ -13909,6 +14476,124 @@
         ]
       }
     },
+    "/api/itineraries/{id}/budgets": {
+      "get": {
+        "description": "Every stored budget entry (id, day, category, amount in its own currency, note), oldest first, 10 per page (GEN-05); an empty page means none yet. Use the ids to edit or delete (PATCH/DELETE /budgets/:id). Same read access as the budget summary: the owner, or signed-in users when the itinerary is public; anyone else gets 404.",
+        "operationId": "BudgetsController_listEntries",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Itinerary id",
+            "examples": {
+              "valid": {
+                "summary": "An itinerary id",
+                "value": "6af0f1c2c77901aa9f228700"
+              },
+              "invalid": {
+                "summary": "Invalid: 400 (not an id)",
+                "value": "not-an-id"
+              }
+            },
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (page size is fixed at 10, GEN-05)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of BudgetEntryDto (page size 10, GEN-05)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/PaginatedResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/BudgetEntryDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "ITN-14 List the budget entries of an itinerary",
+        "tags": [
+          "Budgets"
+        ]
+      }
+    },
     "/api/itineraries/{id}/budget-summary": {
       "get": {
         "description": "Budget entries, activity costs (counted under ACTIVITIES) and intercity transport, each converted to one currency: ?currency=, else the caller's preferred currency (ACC-09), else the platform currency. Conversion uses the newest daily cached exchange rate (the last cached one when the rate API is down) and shows the rate date. 503 EXCHANGE_RATE_UNAVAILABLE when no rate has ever been cached for a currency. Visible to the owner, and to signed-in users when the itinerary is public.",
@@ -14014,10 +14699,122 @@
             "dev-user": []
           }
         ],
-        "summary": "ITN-14 / ITN-18 Budget totals by category and by day",
+        "summary": "ITN-14 / ITN-18 Budget totals by category, day and city group",
         "tags": [
           "Budgets"
         ]
+      }
+    },
+    "/api/itineraries/public/{id}/budget-summary": {
+      "get": {
+        "description": "The same totals as GET /itineraries/:id/budget-summary, for guests viewing a public itinerary. Converted to ?currency=, else the platform currency. Only a public itinerary that an admin has not hidden and whose owner has not deactivated their account is returned; a private, hidden or unknown itinerary is 404. Signed-in users use the route without /public to also see their own private itineraries.",
+        "operationId": "BudgetsController_publicSummary",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Itinerary id",
+            "examples": {
+              "valid": {
+                "summary": "An itinerary id",
+                "value": "6af0f1c2c77901aa9f228700"
+              },
+              "invalid": {
+                "summary": "Invalid: 400 (not an id)",
+                "value": "not-an-id"
+              }
+            },
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "currency",
+            "required": false,
+            "in": "query",
+            "description": "Convert to this currency instead of the caller's preferred currency (ACC-09), which defaults to the platform currency.",
+            "schema": {
+              "example": "EUR",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetSummaryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "ITN-21 Budget summary of a public itinerary (guests allowed)",
+        "tags": [
+          "Budgets"
+        ],
+        "x-public": true
       }
     },
     "/api/reports": {
@@ -14407,6 +15204,216 @@
         ]
       }
     },
+    "/api/admin/content/{type}/{id}": {
+      "get": {
+        "description": "Admins only (anonymous 401; registered users and moderators 403). Hidden content stays visible to admins: the answer carries `hidden`, the author id, the dates and a snapshot of the title and text (cut to 500 characters), nothing else. An unknown id is 404.",
+        "operationId": "AdminModerationController_view",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Content id",
+            "examples": {
+              "valid": {
+                "summary": "An id",
+                "value": "6730c5f1e4b0a1b2c3d4e5f6"
+              },
+              "invalid": {
+                "summary": "Invalid: 400 (not an id)",
+                "value": "not-an-id"
+              }
+            },
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "required": true,
+            "in": "path",
+            "description": "Content type in lower case; anything else is 400",
+            "schema": {
+              "enum": [
+                "post",
+                "comment",
+                "review",
+                "itinerary"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "GEN-10 Admin reads a post, comment, review or itinerary, hidden or not",
+        "tags": [
+          "Admin: moderation"
+        ]
+      },
+      "delete": {
+        "description": "Admins only (anonymous 401; registered users and moderators 403). Every change and its GEN-07 audit entries commit in one transaction. No report is needed. The content and what belongs only to it are deleted; files go after the commit. Every OPEN report of the item is closed as DELETED and kept. Audit: DELETE_CONTENT. An unknown id is 404.",
+        "operationId": "AdminModerationController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Content id",
+            "examples": {
+              "valid": {
+                "summary": "An id",
+                "value": "6730c5f1e4b0a1b2c3d4e5f6"
+              },
+              "invalid": {
+                "summary": "Invalid: 400 (not an id)",
+                "value": "not-an-id"
+              }
+            },
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "required": true,
+            "in": "path",
+            "description": "Content type in lower case; anything else is 400",
+            "schema": {
+              "enum": [
+                "post",
+                "comment",
+                "review",
+                "itinerary"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentModerationResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "GEN-10 Admin deletes a post, comment, review or itinerary directly",
+        "tags": [
+          "Admin: moderation"
+        ]
+      }
+    },
     "/api/admin/content/{type}/{id}/hide": {
       "patch": {
         "description": "Admins only (anonymous 401; registered users and moderators 403). Every change and its GEN-07 audit entries commit in one transaction. No report is needed. Hidden content is visible only to its author and admins. Every OPEN report of the item is closed as HIDDEN. Audit: HIDE_CONTENT. Already hidden is 409 CONTENT_ALREADY_HIDDEN; an unknown id is 404.",
@@ -14518,112 +15525,6 @@
           }
         ],
         "summary": "GEN-10 Admin hides a post, comment, review or itinerary directly",
-        "tags": [
-          "Admin: moderation"
-        ]
-      }
-    },
-    "/api/admin/content/{type}/{id}": {
-      "delete": {
-        "description": "Admins only (anonymous 401; registered users and moderators 403). Every change and its GEN-07 audit entries commit in one transaction. No report is needed. The content and what belongs only to it are deleted; files go after the commit. Every OPEN report of the item is closed as DELETED and kept. Audit: DELETE_CONTENT. An unknown id is 404.",
-        "operationId": "AdminModerationController_remove",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Content id",
-            "examples": {
-              "valid": {
-                "summary": "An id",
-                "value": "6730c5f1e4b0a1b2c3d4e5f6"
-              },
-              "invalid": {
-                "summary": "Invalid: 400 (not an id)",
-                "value": "not-an-id"
-              }
-            },
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "type",
-            "required": true,
-            "in": "path",
-            "description": "Content type in lower case; anything else is 400",
-            "schema": {
-              "enum": [
-                "post",
-                "comment",
-                "review",
-                "itinerary"
-              ],
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContentModerationResultDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated or session expired",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Authenticated but not allowed (role, ownership or provider scope)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Resource not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "access_token": []
-          },
-          {
-            "dev-user": []
-          }
-        ],
-        "summary": "GEN-10 Admin deletes a post, comment, review or itinerary directly",
         "tags": [
           "Admin: moderation"
         ]
@@ -14771,6 +15672,7 @@
     },
     "/api/diagnostics/records": {
       "post": {
+        "description": "Requires a signed-in account: it writes to the shared database. Without a session the answer is 401.",
         "operationId": "DiagnosticsController_createRecord",
         "parameters": [],
         "requestBody": {
@@ -14804,6 +15706,26 @@
               }
             }
           },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Conflict with current state (duplicate, inventory or lifecycle rule)",
             "content": {
@@ -14815,11 +15737,18 @@
             }
           }
         },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
         "summary": "GEN-02 Create a record with a unique key (duplicate key -> 409)",
         "tags": [
           "Diagnostics (dev only)"
-        ],
-        "x-public": true
+        ]
       }
     },
     "/api/diagnostics/records/{id}": {
@@ -14876,7 +15805,7 @@
     },
     "/api/diagnostics/password-hash": {
       "post": {
-        "description": "Hashes the same password twice: the hashes differ (random salt per hash), both verify, a wrong password does not, and neither contains the plain text.",
+        "description": "Requires a signed-in account: bcrypt hashing is CPU-heavy. Without a session the answer is 401. Hashes the same password twice: the hashes differ (random salt per hash), both verify, a wrong password does not, and neither contains the plain text.",
         "operationId": "DiagnosticsController_hash",
         "parameters": [],
         "requestBody": {
@@ -14909,13 +15838,40 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
           }
         },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
         "summary": "GEN-13 Passwords are stored only as salted bcrypt hashes",
         "tags": [
           "Diagnostics (dev only)"
-        ],
-        "x-public": true
+        ]
       }
     },
     "/api/diagnostics/whoami": {
@@ -15154,6 +16110,7 @@
               "PASSWORD_CHANGE_REQUIRED",
               "EXCHANGE_RATE_UNAVAILABLE",
               "HOLD_EXPIRED",
+              "HOTEL_POLICIES_INCOMPLETE",
               "INSUFFICIENT_INVENTORY",
               "INVALID_STATE_TRANSITION",
               "ITINERARY_DAY_LIMIT",
@@ -15989,6 +16946,24 @@
             "format": "date-time",
             "type": "string"
           },
+          "departureLocal": {
+            "type": "string",
+            "example": "2027-12-01T11:00:00.000+01:00",
+            "description": "GEN-06: departure in the departure airport local time; absent when the airport time zone is unknown (UTC only)"
+          },
+          "arrivalLocal": {
+            "type": "string",
+            "example": "2027-12-02T06:00:00.000+09:00",
+            "description": "GEN-06: arrival in the arrival airport local time; absent when the airport time zone is unknown (UTC only)"
+          },
+          "departureTimeZone": {
+            "type": "string",
+            "example": "Europe/Paris"
+          },
+          "arrivalTimeZone": {
+            "type": "string",
+            "example": "Asia/Tokyo"
+          },
           "seats": {
             "type": "number",
             "example": 2,
@@ -16153,6 +17128,24 @@
           "arrivalUtc": {
             "format": "date-time",
             "type": "string"
+          },
+          "departureLocal": {
+            "type": "string",
+            "example": "2027-12-01T11:00:00.000+01:00",
+            "description": "GEN-06: departure in the departure airport local time; absent when the airport time zone is unknown (UTC only)"
+          },
+          "arrivalLocal": {
+            "type": "string",
+            "example": "2027-12-02T06:00:00.000+09:00",
+            "description": "GEN-06: arrival in the arrival airport local time; absent when the airport time zone is unknown (UTC only)"
+          },
+          "departureTimeZone": {
+            "type": "string",
+            "example": "Europe/Paris"
+          },
+          "arrivalTimeZone": {
+            "type": "string",
+            "example": "Asia/Tokyo"
           },
           "seats": {
             "type": "number",
@@ -16516,6 +17509,15 @@
             "format": "date-time",
             "type": "string"
           },
+          "departureLocal": {
+            "type": "string",
+            "example": "2027-12-01T14:30:00.000+02:00",
+            "description": "GEN-06: departure in the departure airport local time; absent when the airport time zone is unknown"
+          },
+          "departureTimeZone": {
+            "type": "string",
+            "example": "Africa/Cairo"
+          },
           "departureLocalDate": {
             "type": "string",
             "example": "2027-12-01",
@@ -16801,6 +17803,18 @@
           "timeZone": {
             "type": "string",
             "example": "Africa/Cairo"
+          },
+          "checkInTime": {
+            "type": "string",
+            "nullable": true,
+            "example": "14:00",
+            "description": "HTL-09: check-in time (HH:mm, hotel local) from the policies accepted at booking; null when the booking has no policy snapshot"
+          },
+          "checkOutTime": {
+            "type": "string",
+            "nullable": true,
+            "example": "12:00",
+            "description": "HTL-09: check-out time (HH:mm, hotel local) from the policies accepted at booking; null when the booking has no policy snapshot"
           },
           "rooms": {
             "type": "array",
@@ -17495,8 +18509,8 @@
           },
           "logoUrl": {
             "type": "string",
-            "example": "https://cdn.example.com/logos/egyptair.png",
-            "description": "Logo URL: an http(s) link or the /uploads/airlines/<id>.jpg|png URL set by PUT /api/airlines/:id/logo (GEN-08)."
+            "example": "/uploads/airlines/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png",
+            "description": "Logo URL: only a /uploads/airlines/<uuid>.jpg|png URL returned by the GEN-08 upload (PUT /api/airlines/:id/logo); external links are rejected."
           }
         },
         "required": [
@@ -17521,7 +18535,7 @@
           },
           "logoUrl": {
             "type": "string",
-            "example": "https://cdn.example.com/logos/egyptair.png",
+            "example": "/uploads/airlines/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png",
             "nullable": true
           },
           "isActive": {
@@ -17568,9 +18582,9 @@
           },
           "logoUrl": {
             "type": "string",
-            "example": "https://cdn.example.com/logos/egyptair-2026.png",
+            "example": "/uploads/airlines/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png",
             "nullable": true,
-            "description": "Logo URL: an http(s) link or the /uploads/airlines/<id>.jpg|png URL set by PUT /api/airlines/:id/logo (GEN-08). Send null to remove the logo."
+            "description": "Logo URL: only a /uploads/airlines/<uuid>.jpg|png URL returned by the GEN-08 upload (PUT /api/airlines/:id/logo); external links are rejected. Send null to remove the logo."
           }
         }
       },
@@ -17631,6 +18645,155 @@
           "tiers"
         ]
       },
+      "FlightEndpointDto": {
+        "type": "object",
+        "properties": {
+          "airport": {
+            "type": "string",
+            "example": "CAI"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Africa/Cairo"
+          },
+          "utc": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2027-12-01T12:30:00.000Z",
+            "description": "UTC instant"
+          },
+          "local": {
+            "type": "string",
+            "example": "2027-12-01T14:30:00.000+02:00",
+            "description": "The same instant in the airport's local time, with its offset"
+          }
+        },
+        "required": [
+          "airport",
+          "timeZone",
+          "utc",
+          "local"
+        ]
+      },
+      "CabinDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6730d1c5e4b0a1b2c3d4e5f7"
+          },
+          "class": {
+            "type": "string",
+            "enum": [
+              "ECONOMY",
+              "PREMIUM_ECONOMY",
+              "BUSINESS",
+              "FIRST"
+            ],
+            "example": "ECONOMY"
+          },
+          "totalSeats": {
+            "type": "number",
+            "example": 150
+          },
+          "seatsAvailable": {
+            "type": "number",
+            "example": 150,
+            "description": "Seats neither booked nor held"
+          },
+          "priceMinor": {
+            "type": "number",
+            "example": 25000,
+            "description": "Fare per seat, minor units (PAY-04)"
+          },
+          "freeBags": {
+            "type": "number",
+            "example": 1
+          },
+          "maxKgPerBag": {
+            "type": "number",
+            "example": 23
+          }
+        },
+        "required": [
+          "id",
+          "class",
+          "totalSeats",
+          "seatsAvailable",
+          "priceMinor",
+          "freeBags",
+          "maxKgPerBag"
+        ]
+      },
+      "FlightDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6730d1c5e4b0a1b2c3d4e5f8"
+          },
+          "airlineId": {
+            "type": "string",
+            "example": "6730d1c5e4b0a1b2c3d4e5f6"
+          },
+          "flightNumber": {
+            "type": "string",
+            "example": "MS777"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "CANCELLED",
+              "DEPARTED"
+            ],
+            "example": "SCHEDULED"
+          },
+          "departure": {
+            "$ref": "#/components/schemas/FlightEndpointDto"
+          },
+          "arrival": {
+            "$ref": "#/components/schemas/FlightEndpointDto"
+          },
+          "departureLocalDate": {
+            "type": "string",
+            "example": "2027-12-01",
+            "description": "Calendar date of departure at the departure airport"
+          },
+          "durationMinutes": {
+            "type": "number",
+            "example": 135
+          },
+          "cabins": {
+            "description": "Added with POST /api/flights/:id/cabins (FLT-04)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CabinDto"
+            }
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "airlineId",
+          "flightNumber",
+          "status",
+          "departure",
+          "arrival",
+          "departureLocalDate",
+          "durationMinutes",
+          "cabins",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
       "RefundPreviewDto": {
         "type": "object",
         "properties": {
@@ -17662,36 +18825,6 @@
           "daysRemaining",
           "tierApplied",
           "refundPercent"
-        ]
-      },
-      "FlightEndpointDto": {
-        "type": "object",
-        "properties": {
-          "airport": {
-            "type": "string",
-            "example": "CAI"
-          },
-          "timeZone": {
-            "type": "string",
-            "example": "Africa/Cairo"
-          },
-          "utc": {
-            "format": "date-time",
-            "type": "string",
-            "example": "2027-12-01T12:30:00.000Z",
-            "description": "UTC instant"
-          },
-          "local": {
-            "type": "string",
-            "example": "2027-12-01T14:30:00.000+02:00",
-            "description": "The same instant in the airport's local time, with its offset"
-          }
-        },
-        "required": [
-          "airport",
-          "timeZone",
-          "utc",
-          "local"
         ]
       },
       "FlightSearchResultDto": {
@@ -17871,56 +19004,6 @@
           "return"
         ]
       },
-      "CabinDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "example": "6730d1c5e4b0a1b2c3d4e5f7"
-          },
-          "class": {
-            "type": "string",
-            "enum": [
-              "ECONOMY",
-              "PREMIUM_ECONOMY",
-              "BUSINESS",
-              "FIRST"
-            ],
-            "example": "ECONOMY"
-          },
-          "totalSeats": {
-            "type": "number",
-            "example": 150
-          },
-          "seatsAvailable": {
-            "type": "number",
-            "example": 150,
-            "description": "Seats neither booked nor held"
-          },
-          "priceMinor": {
-            "type": "number",
-            "example": 25000,
-            "description": "Fare per seat, minor units (PAY-04)"
-          },
-          "freeBags": {
-            "type": "number",
-            "example": 1
-          },
-          "maxKgPerBag": {
-            "type": "number",
-            "example": 23
-          }
-        },
-        "required": [
-          "id",
-          "class",
-          "totalSeats",
-          "seatsAvailable",
-          "priceMinor",
-          "freeBags",
-          "maxKgPerBag"
-        ]
-      },
       "FlightAirlineDto": {
         "type": "object",
         "properties": {
@@ -18088,75 +19171,6 @@
           "to",
           "departureLocal",
           "arrivalLocal"
-        ]
-      },
-      "FlightDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "example": "6730d1c5e4b0a1b2c3d4e5f8"
-          },
-          "airlineId": {
-            "type": "string",
-            "example": "6730d1c5e4b0a1b2c3d4e5f6"
-          },
-          "flightNumber": {
-            "type": "string",
-            "example": "MS777"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "SCHEDULED",
-              "CANCELLED",
-              "DEPARTED"
-            ],
-            "example": "SCHEDULED"
-          },
-          "departure": {
-            "$ref": "#/components/schemas/FlightEndpointDto"
-          },
-          "arrival": {
-            "$ref": "#/components/schemas/FlightEndpointDto"
-          },
-          "departureLocalDate": {
-            "type": "string",
-            "example": "2027-12-01",
-            "description": "Calendar date of departure at the departure airport"
-          },
-          "durationMinutes": {
-            "type": "number",
-            "example": 135
-          },
-          "cabins": {
-            "description": "Added with POST /api/flights/:id/cabins (FLT-04)",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CabinDto"
-            }
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "airlineId",
-          "flightNumber",
-          "status",
-          "departure",
-          "arrival",
-          "departureLocalDate",
-          "durationMinutes",
-          "cabins",
-          "createdAt",
-          "updatedAt"
         ]
       },
       "UpdateFlightDto": {
@@ -18342,10 +19356,10 @@
           },
           "photos": {
             "example": [
-              "https://cdn.example.com/hotels/nile-view-1.jpg"
+              "/uploads/hotels/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.jpg"
             ],
             "maxItems": 5,
-            "description": "Up to 5 photo URLs: http(s) links or /uploads/hotels/<id>.jpg|png URLs returned by POST /api/hotels/:id/images (GEN-08). Sending the list replaces the current photos (e.g. to reorder them); remove an uploaded photo with DELETE /api/hotels/:id/images/:imageId so its file is deleted too.",
+            "description": "Up to 5 photo URLs: only /uploads/hotels/<uuid>.jpg|png URLs returned by POST /api/hotels/:id/images (GEN-08); external links are rejected. Sending the list replaces the current photos (e.g. to reorder them); remove an uploaded photo with DELETE /api/hotels/:id/images/:imageId so its file is deleted too.",
             "type": "array",
             "items": {
               "type": "string"
@@ -18531,7 +19545,7 @@
           },
           "photos": {
             "maxItems": 5,
-            "description": "Up to 5 photo URLs: http(s) links or /uploads/hotels/<id>.jpg|png URLs returned by POST /api/hotels/:id/images (GEN-08). Sending the list replaces the current photos (e.g. to reorder them); remove an uploaded photo with DELETE /api/hotels/:id/images/:imageId so its file is deleted too.",
+            "description": "Up to 5 photo URLs: only /uploads/hotels/<uuid>.jpg|png URLs returned by POST /api/hotels/:id/images (GEN-08); external links are rejected. Sending the list replaces the current photos (e.g. to reorder them); remove an uploaded photo with DELETE /api/hotels/:id/images/:imageId so its file is deleted too.",
             "type": "array",
             "items": {
               "type": "string"
@@ -18632,12 +19646,17 @@
           "fromPricePerNightMinor": {
             "type": "number",
             "example": 8000,
-            "description": "Price per night of the cheapest set of `rooms` free rooms that can hold the guests (all rooms together), minor units of the platform currency (PAY-04)"
+            "description": "Total price per night of the cheapest set of `rooms` free rooms that can hold the guests (all rooms together), minor units of the platform currency (PAY-04). It is not what minPriceMinor/maxPriceMinor or sort=price use: see cheapestRoomPerNight. Equal to cheapestRoomPerNight when rooms=1"
           },
           "fromPriceMinor": {
             "type": "number",
             "example": 24000,
-            "description": "Stay total of that cheapest set of rooms for these dates (nights x price per night)"
+            "description": "Total for the stay of that cheapest set of rooms (nights x fromPricePerNightMinor). Not what the price filter or sort use"
+          },
+          "cheapestRoomPerNight": {
+            "type": "number",
+            "example": 8000,
+            "description": "HTL-12: price per night of the cheapest qualifying room, minor units of the platform currency (PAY-04); the value minPriceMinor/maxPriceMinor and sort=price apply to. A qualifying room is an active room that is free (no Confirmed reservation, unexpired hold or blocked range) for every night of the stay, in a hotel that can satisfy the whole request (rooms and guests); with rooms=1 it must also hold all the guests, with rooms>1 any such free room counts"
           },
           "freeRooms": {
             "type": "number",
@@ -20416,6 +21435,11 @@
                 "$ref": "#/components/schemas/FlightResultPageDto"
               }
             ]
+          },
+          "truncated": {
+            "type": "boolean",
+            "example": false,
+            "description": "true when a city with several airports had more flights on a route than the merge reads (20 pages of 10 per route), so some flights are missing from the lists; narrow the search (dates, cabin, party) to see them. Always false for a one-airport city."
           }
         },
         "required": [
@@ -20956,28 +21980,6 @@
           "isHidden"
         ]
       },
-      "LikeStateDto": {
-        "type": "object",
-        "properties": {
-          "postId": {
-            "type": "string",
-            "example": "6af0f1c2c77901aa9f228700"
-          },
-          "liked": {
-            "type": "boolean",
-            "example": true
-          },
-          "likeCount": {
-            "type": "number",
-            "example": 5
-          }
-        },
-        "required": [
-          "postId",
-          "liked",
-          "likeCount"
-        ]
-      },
       "CommentDto": {
         "type": "object",
         "properties": {
@@ -21005,6 +22007,11 @@
             "format": "date-time",
             "type": "string",
             "example": "2026-11-15T10:20:00.000Z"
+          },
+          "hidden": {
+            "type": "boolean",
+            "example": true,
+            "description": "Only present, and true, on the caller’s own comment that an admin hid (GEN-10); public lists never contain hidden comments"
           }
         },
         "required": [
@@ -21014,6 +22021,28 @@
           "body",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "LikeStateDto": {
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "example": "6af0f1c2c77901aa9f228700"
+          },
+          "liked": {
+            "type": "boolean",
+            "example": true
+          },
+          "likeCount": {
+            "type": "number",
+            "example": 5
+          }
+        },
+        "required": [
+          "postId",
+          "liked",
+          "likeCount"
         ]
       },
       "CommentBodyDto": {
@@ -21506,6 +22535,55 @@
           "totalMinor"
         ]
       },
+      "CityGroupTotalDto": {
+        "type": "object",
+        "properties": {
+          "cityId": {
+            "type": "string",
+            "example": "cairo"
+          },
+          "fromDay": {
+            "type": "number",
+            "example": 1,
+            "description": "Day number of the first day"
+          },
+          "toDay": {
+            "type": "number",
+            "example": 3,
+            "description": "Day number of the last day"
+          },
+          "dayCount": {
+            "type": "number",
+            "example": 3
+          },
+          "fromDate": {
+            "type": "string",
+            "example": "2027-03-01"
+          },
+          "toDate": {
+            "type": "string",
+            "example": "2027-03-03"
+          },
+          "byCategory": {
+            "$ref": "#/components/schemas/CategoryTotalsDto"
+          },
+          "totalMinor": {
+            "type": "number",
+            "example": 143900,
+            "description": "Sum of the converted day totals of the group (no extra exchange-rate lookups)"
+          }
+        },
+        "required": [
+          "cityId",
+          "fromDay",
+          "toDay",
+          "dayCount",
+          "fromDate",
+          "toDate",
+          "byCategory",
+          "totalMinor"
+        ]
+      },
       "RateUsedDto": {
         "type": "object",
         "properties": {
@@ -21553,6 +22631,13 @@
               "$ref": "#/components/schemas/DayTotalDto"
             }
           },
+          "byCityGroup": {
+            "description": "One entry per run of consecutive days in the same city (ITN-09), in day order",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CityGroupTotalDto"
+            }
+          },
           "rateDate": {
             "type": "string",
             "nullable": true,
@@ -21572,6 +22657,7 @@
           "totalMinor",
           "byCategory",
           "byDay",
+          "byCityGroup",
           "rateDate",
           "rates"
         ]
@@ -21831,6 +22917,64 @@
           "resolvedBy",
           "resolvedAt",
           "otherReportsResolved"
+        ]
+      },
+      "ContentViewDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "POST",
+              "COMMENT",
+              "REVIEW",
+              "ITINERARY"
+            ],
+            "description": "Discriminator: which kind of content this is",
+            "example": "POST"
+          },
+          "id": {
+            "type": "string",
+            "example": "6730c5f1e4b0a1b2c3d4e5f6"
+          },
+          "hidden": {
+            "type": "boolean",
+            "example": true,
+            "description": "Hidden by an admin: visible only to its author and admins"
+          },
+          "authorId": {
+            "type": "string",
+            "example": "6730c5f1e4b0a1b2c3d4e5aa"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2026-11-15T10:20:00.000Z"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2026-11-15T10:20:00.000Z"
+          },
+          "title": {
+            "type": "string",
+            "example": "Three days in Cairo",
+            "description": "Only for types that have a title (POST, ITINERARY)"
+          },
+          "text": {
+            "type": "string",
+            "example": "We started at the Egyptian Museum...",
+            "description": "Snapshot of the text, cut to 500 characters"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "hidden",
+          "authorId",
+          "createdAt",
+          "updatedAt",
+          "text"
         ]
       },
       "ContentModerationResultDto": {
