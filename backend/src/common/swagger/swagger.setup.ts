@@ -5,7 +5,7 @@ import { PaginatedResponseDto } from '../pagination/pagination';
 
 export const SWAGGER_PATH = 'api/docs';
 export const AUTH_COOKIE = 'access_token';
-/** Temporary stub-auth header (TRVL-131); removed together with AuthStubGuard in ACC-11. */
+/** Dev-only stub-auth header (TRVL-131), accepted only when AUTH_STUB=true outside production. */
 export const DEV_USER_SECURITY = 'dev-user';
 
 /**
@@ -29,7 +29,7 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
         '* Errors always use the `ErrorResponseDto` shape; validation failures list `fieldErrors` (GEN-02).',
         '* Lists are paginated with a fixed page size of 10; pass `page` only (GEN-05).',
         '* Money is in integer minor units of the platform currency (PAY-04); instants are UTC ISO strings.',
-        '* Authentication uses the httpOnly `access_token` cookie set by `POST /api/auth/login` (ACC-19).',
+        '* Authentication uses the httpOnly `access_token` cookie set by `POST /api/auth/login` (ACC-19); sign in first, then call protected routes from this page. The `x-dev-user` header is a dev-only fallback that works only when the server runs with `AUTH_STUB=true`.',
       ].join('\n'),
     )
     .setVersion('0.1.0')
@@ -44,7 +44,7 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
         in: 'header',
         name: 'x-dev-user',
         description:
-          'TEMPORARY stub auth (AUTH_STUB=true, non-production, localhost only). Format ROLE, ROLE:userId or ROLE:userId:providerId (24-hex ids), e.g. ADMIN, USER, HOTEL_MODERATOR. Replaced by the access_token cookie in ACC-11.',
+          'Dev-only fallback, honoured only when AUTH_STUB=true (never in production, localhost only; requests forwarded by a proxy are refused). Real clients authenticate with the access_token cookie from POST /api/auth/login. Format ROLE, ROLE:userId or ROLE:userId:providerId (24-hex ids), e.g. ADMIN, USER, HOTEL_MODERATOR.',
       },
       DEV_USER_SECURITY,
     )
