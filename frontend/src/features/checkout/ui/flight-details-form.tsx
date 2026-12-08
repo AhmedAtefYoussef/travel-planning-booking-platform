@@ -35,6 +35,7 @@ import {
   type LegInfo,
   type PassengerType,
 } from '../model/passengers';
+import { PassengerList } from './passenger-list';
 
 const TYPE_LABEL: Record<PassengerType, string> = {
   ADULT: 'Adult',
@@ -485,6 +486,8 @@ function PriceSummary({
   );
   return (
     <div className="grid gap-2 text-sm">
+      <PassengerList passengers={quote.passengers} />
+      <Separator />
       {quote.segments.map((s) => (
         <div key={s.flightId} className="flex justify-between gap-2">
           <span>
@@ -499,12 +502,12 @@ function PriceSummary({
           <span>{money(infantTotal)}</span>
         </div>
       ) : null}
-      {quote.extraBagsMinor > 0 ? (
-        <div className="flex justify-between gap-2">
-          <span>Extra bags</span>
-          <span>{money(quote.extraBagsMinor)}</span>
-        </div>
-      ) : null}
+      <div className="flex justify-between gap-2">
+        <span>
+          Extra bags ({quote.passengers.reduce((n, p) => n + p.extraBags, 0)})
+        </span>
+        <span>{money(quote.extraBagsMinor)}</span>
+      </div>
       <Separator />
       <div
         aria-live="polite"
