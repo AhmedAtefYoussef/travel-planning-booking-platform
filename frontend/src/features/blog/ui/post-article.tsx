@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Post } from '../api/posts.server';
 import { toParagraphs } from '../model/format';
 import { PostByline, PostCounts } from './post-card';
@@ -5,10 +6,17 @@ import { TagList } from './tag-list';
 
 /**
  * A published post's page content (BLG-02): title, author, date, tags, images, body and counts.
+ * `footer` replaces the counts, e.g. with the Like and Report actions (BLG-06, GEN-09).
  * The body is plain text rendered as paragraphs (never as HTML). Images are served by the API under
  * /uploads, which the Next.js rewrite proxies, so their relative URLs work as they are (GEN-08).
  */
-export function PostArticle({ post }: { post: Post }) {
+export function PostArticle({
+  post,
+  footer,
+}: {
+  post: Post;
+  footer?: ReactNode;
+}) {
   return (
     <article className="grid gap-6">
       <header className="grid gap-3">
@@ -47,10 +55,12 @@ export function PostArticle({ post }: { post: Post }) {
       </div>
 
       <footer className="border-t pt-4">
-        <PostCounts
-          likeCount={post.likeCount}
-          commentCount={post.commentCount}
-        />
+        {footer ?? (
+          <PostCounts
+            likeCount={post.likeCount}
+            commentCount={post.commentCount}
+          />
+        )}
       </footer>
     </article>
   );

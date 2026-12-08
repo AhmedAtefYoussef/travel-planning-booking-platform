@@ -3,7 +3,7 @@ import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
-import { isPostId } from '@/features/blog';
+import { isPostId, PostActions, PostComments } from '@/features/blog';
 import { getPublishedPost, PostArticle } from '@/features/blog/server';
 import { ROUTES } from '@/shared/config/routes';
 import { Button } from '@/shared/ui/button';
@@ -50,7 +50,8 @@ export function generateStaticParams() {
  * FE-14 published post page (BLG-02). Rendering (brief section 9): ISR. The HTML of each post is
  * rendered once and cached (see generateStaticParams), from a cookie-free loader shared by every
  * visitor and revalidated by its post tag, so the page is fast and indexable. Liking, commenting
- * and reporting are Client Components added on top of this page (BLG-05, BLG-06, GEN-09).
+ * and reporting (BLG-05, BLG-06, BLG-07, GEN-09) are Client Components on top of it: they read the
+ * session and the comments in the browser, so the cached HTML holds no visitor's data (ACC-19).
  */
 export default function PostPage({ params }: PageProps<'/blog/[id]'>) {
   return (
@@ -73,7 +74,17 @@ async function PostSection({ params }: { params: Params }) {
   if (!isPostId(id)) notFound();
   const post = await getPublishedPost(id);
   if (!post) notFound();
-  return <PostArticle post={post} />;
+  // Only what the client actions need, so the post body is not sent to the browser twice.
+  const { title, likeCount } = post;
+  return (
+    <>
+      <PostArticle
+        post={post}
+        footer={<PostActions post={{ id, title, likeCount }} />}
+      />
+      <PostComments postId={post.id} />
+    </>
+  );
 }
 
 function PostSkeleton() {

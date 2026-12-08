@@ -3364,3 +3364,14 @@ Close the blog browse gaps of Milestone 2: keyword search on the listing, clicka
 How the output was used:
 Claude added keyword search to /blog (a GET form; the API order by likes plus comments is shown untouched, with a no-results state), a /blog/tags/[tag] page backed by GET /api/tags/{tag}/posts, and a cached /authors/[id] page (cookie-free loader with cacheTag, posts and itineraries paged independently). Tags and author names now link to those pages, Pagination got an optional landmark label, and unit and component tests cover the loaders, paths, query parsing and views.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Malak Hussein
+Tool: Claude Code
+Related Requirement: BLG-05, BLG-06, BLG-07, GEN-09 (TRVL-158)
+Prompt:
+Start the comments PR: implement BLG-05 (comments), BLG-06 (likes), BLG-07 (editing and deleting own comments) and GEN-09 (reporting posts and comments) on the published post page, based on the project requirements and existing code patterns, on a branch built on the blog browse PR, with tests and a live check.
+How the output was used:
+Claude added Client Components to the cached ISR post page so no visitor data enters the shared HTML: a Like toggle that reads the live count, a paged comments section (oldest first, 1-500 characters with a counter, edit and confirm-before-delete for your own comments) and a Report dialog with a required reason. Guests get login links that return to the post; admins see the post read-only. The post response has no "liked by me" field, so the Like button learns it from the API's 409 ALREADY_LIKED; this is reported as a backend gap, not changed. It checked every flow, including the duplicate-report 409, against a local API on a throwaway in-memory database, and ran lint, typecheck, the test suite with coverage, the build and the repo checks. I reviewed the diff before committing the changes.
+================================================
