@@ -3265,3 +3265,14 @@ Explain how the stale-branch issue helps the project, then open a PR to make it 
 How the output was used:
 Claude noted the report had said "none" every week: merged branches are auto-deleted, and a 14-day idle threshold cannot trigger before the 11/12 deadline, so it missed the eight branches holding unmerged work with no open PR. It moved the report into a tested script, runs it daily with a 3-day threshold, and lists every unmerged branch without a PR, longest idle first, with idle ones flagged. I checked the output against the live branches and a temporary merged ref.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-19, FLT-03
+Prompt:
+Fix two defects found in live testing: a passenger name of only spaces passed the flight quote but failed the hold with a raw Mongoose message, and a duplicate flight number returned a 409 that named internal index fields.
+How the output was used:
+Claude trimmed passenger names and document numbers in the DTO before validation, so quote and hold both answer 400 with the same field error, and turned the duplicate-key error on create and edit into one flightNumber field error with code DUPLICATE_KEY. Both fixes have e2e tests that failed first. I reviewed the diff and ran the full verify script.
+================================================
