@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/api/errors';
-import { loadBudgetSummary, loadCurrencies } from './budgets.server';
+import {
+  loadBudgetEntries,
+  loadBudgetSummary,
+  loadCurrencies,
+} from './budgets.server';
 
 vi.mock('server-only', () => ({}));
 const GET = vi.fn();
@@ -52,6 +56,43 @@ describe('loadBudgetSummary (ITN-14, ITN-18)', () => {
     const failure = loadBudgetSummary('it1');
     await expect(failure).rejects.toBeInstanceOf(ApiError);
     await expect(failure).rejects.toMatchObject({ status: 503 });
+  });
+});
+
+describe('loadBudgetEntries (ITN-14)', () => {
+  it('reads the requested page of entries', async () => {
+    const page = {
+      items: [{ id: 'e1' }],
+      page: 2,
+      limit: 10,
+      total: 11,
+      totalPages: 2,
+    };
+    GET.mockResolvedValue(reply(200, page));
+    await expect(loadBudgetEntries('it1', 2)).resolves.toEqual(page);
+    expect(GET).toHaveBeenCalledWith('/api/itineraries/{id}/budgets', {
+      params: { path: { id: 'it1' }, query: { page: 2 } },
+    });
+  });
+
+  it('treats a missing items list as an empty page', async () => {
+    GET.mockResolvedValue(
+      reply(200, { page: 1, limit: 10, total: 0, totalPages: 0 }),
+    );
+    await expect(loadBudgetEntries('it1', 1)).resolves.toMatchObject({
+      items: [],
+    });
+  });
+
+  it("returns null for someone else's itinerary and throws other failures", async () => {
+    GET.mockResolvedValueOnce(
+      reply(404, { statusCode: 404, code: 'NOT_FOUND', message: 'x' }),
+    );
+    await expect(loadBudgetEntries('it1', 1)).resolves.toBeNull();
+    GET.mockResolvedValueOnce(
+      reply(500, { statusCode: 500, code: 'INTERNAL', message: 'x' }),
+    );
+    await expect(loadBudgetEntries('it1', 1)).rejects.toBeInstanceOf(ApiError);
   });
 });
 

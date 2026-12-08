@@ -2,7 +2,8 @@ import 'server-only';
 import { cache } from 'react';
 import { toApiError } from '@/shared/api/errors';
 import { serverApi } from '@/shared/api/server';
-import type { Schemas } from '@/shared/api/types';
+import type { Page, Schemas } from '@/shared/api/types';
+import type { BudgetEntry } from '../model/entries';
 
 export type BudgetSummary = Schemas['BudgetSummaryDto'];
 export type Currency = Schemas['CurrencyDto'];
@@ -32,6 +33,25 @@ export async function loadBudgetSummary(
     },
   );
   if (data) return data;
+  const failure = toApiError(response, error);
+  if (failure.status === 404 || failure.code === 'INVALID_ID') return null;
+  throw failure;
+}
+
+/**
+ * ITN-14: one page (10, oldest first) of the itinerary's budget entries, with their ids for editing
+ * and deleting. Per request with the visitor's cookies. Fails the same way as the summary.
+ */
+export async function loadBudgetEntries(
+  itineraryId: string,
+  page: number,
+): Promise<Page<BudgetEntry> | null> {
+  const api = await serverApi();
+  const { data, error, response } = await api.GET(
+    '/api/itineraries/{id}/budgets',
+    { params: { path: { id: itineraryId }, query: { page } } },
+  );
+  if (data) return { ...data, items: data.items ?? [] };
   const failure = toApiError(response, error);
   if (failure.status === 404 || failure.code === 'INVALID_ID') return null;
   throw failure;

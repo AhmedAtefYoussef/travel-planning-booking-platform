@@ -58,5 +58,14 @@ describe('budget links (FE-13)', () => {
     expect(budgetPath('abc', 'EUR')).toBe(
       '/itineraries/mine/abc/budget?currency=EUR',
     );
+    expect(budgetPath('abc', 'EUR', 2)).toBe(
+      '/itineraries/mine/abc/budget?currency=EUR&page=2',
+    );
+    expect(budgetPath('abc', undefined, 3)).toBe(
+      '/itineraries/mine/abc/budget?page=3',
+    );
+    expect(budgetPath('abc', undefined, 1)).toBe(
+      '/itineraries/mine/abc/budget',
+    );
   });
 });

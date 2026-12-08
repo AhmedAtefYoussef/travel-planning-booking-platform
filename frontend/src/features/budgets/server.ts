@@ -1,5 +1,6 @@
 /** Server-only entry of the budgets feature (data loading and server-rendered views). */
 export {
+  loadBudgetEntries,
   loadBudgetSummary,
   loadCurrencies,
   type BudgetSummary,

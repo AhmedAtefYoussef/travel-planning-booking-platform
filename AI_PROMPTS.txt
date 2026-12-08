@@ -3572,3 +3572,14 @@ Start FE-13 with a read-only budget page: the itinerary's total budget by catego
 How the output was used:
 Claude built features/budgets (summary and currency loaders, category and currency helpers, the summary view and a no-JavaScript currency picker) and the /itineraries/mine/[id]/budget page with its error boundary, plus unit and component tests. It checked the page against a local API on a throwaway in-memory database (conversion, currency switch, empty state, another user's itinerary, guest redirect, mobile width, and the 503 error page) and rounded the displayed exchange rates after that check. I reviewed the diff before committing the changes.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Malak Hussein
+Tool: Claude Code
+Related Requirement: ITN-14 (TRVL-157)
+Prompt:
+Start FE-13 PR B: let the user add, edit and delete budget entries for each itinerary day on the budget page, using the list endpoint from #240, without changing the itinerary pages.
+How the output was used:
+Claude added the entry form (day, category, amount in the chosen currency's decimals, currency and note), the paged entry list with Edit and a confirmed Delete, the browser-side create, update and delete calls and the server loader for the list, plus unit and component tests. It checked the flow in a browser against a local API on a throwaway in-memory database: adding, the amount check, editing only the changed fields, cancelling and confirming a delete, paging with the currency kept, and mobile width. I reviewed the diff before committing the changes.
+================================================
