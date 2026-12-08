@@ -1,9 +1,10 @@
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
-import { NotebookPen } from 'lucide-react';
+import { NotebookPen, PenLine } from 'lucide-react';
 import {
   MyPostList,
   myPostsHref,
+  NEW_POST_PATH,
   parsePageParam,
 } from '@/features/blog-editor';
 import { loadMyPosts } from '@/features/blog-editor/server';
@@ -29,11 +30,21 @@ export default async function MyPostsPage({
 }: PageProps<'/blog/mine'>) {
   const page = parsePageParam((await searchParams).page);
   const result = await loadMyPosts(page);
+  const write = (
+    <Button asChild>
+      <Link href={NEW_POST_PATH as Route}>
+        <PenLine aria-hidden="true" />
+        Write a post
+      </Link>
+    </Button>
+  );
+
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8">
       <PageHeader
         title="My posts"
         description="Drafts are visible only to you. Published posts appear in the blog and in search."
+        actions={write}
       />
       {!result.ok ? (
         <ErrorState
@@ -47,14 +58,16 @@ export default async function MyPostsPage({
           description={
             page > 1
               ? 'This page is past the end of your list.'
-              : 'Posts you write appear here, drafts included.'
+              : 'Share a trip: write a post, save it as a draft and publish it when it is ready.'
           }
           action={
             page > 1 ? (
               <Button asChild variant="outline">
                 <Link href={myPostsHref() as Route}>Go to the first page</Link>
               </Button>
-            ) : undefined
+            ) : (
+              write
+            )
           }
         />
       ) : (

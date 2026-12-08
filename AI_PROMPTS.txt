@@ -3364,3 +3364,14 @@ Make the author's own posts and drafts reachable from the site navigation.
 How the output was used:
 Claude added a My posts link to the signed-in user's navigation (a new ROUTES.myPosts entry, USER role only) so the My posts list, the new post form and the editor can be reached without typing the URL, with a unit test.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Malak Hussein
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BLG-01, BLG-08 (TRVL-158)
+Prompt:
+Second editor PR, on top of the My posts page: let the author write a new post and save it as a draft or publish it, with tags, browser-side checks that match the API's limits, and the API's field errors shown on the matching inputs.
+How the output was used:
+Claude added /blog/mine/new with a react-hook-form and zod form: title up to 150 and body up to 20,000 characters with live counters, and a tag input (Enter, comma or the Add button; lowercased, no repeats, at most 5 of 30 characters). Publish and Save draft send the post to POST /api/posts, then open My posts with a confirmation. The My posts page gained the "Write a post" button. Claude wrote unit and component tests and checked the flow in a browser against the local throwaway stack. I reviewed the diff before committing the changes.
+================================================
