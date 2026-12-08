@@ -16,6 +16,7 @@ const post = (over: Partial<PostSummary> = {}): PostSummary => ({
   createdAt: '2026-11-30T10:00:00.000Z',
   likeCount: 1,
   commentCount: 3,
+  likedByMe: false,
   isHidden: false,
   ...over,
 });
