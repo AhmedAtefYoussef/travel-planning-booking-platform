@@ -3265,3 +3265,14 @@ Explain how the stale-branch issue helps the project, then open a PR to make it 
 How the output was used:
 Claude noted the report had said "none" every week: merged branches are auto-deleted, and a 14-day idle threshold cannot trigger before the 11/12 deadline, so it missed the eight branches holding unmerged work with no open PR. It moved the report into a tested script, runs it daily with a 3-day threshold, and lists every unmerged branch without a PR, longest idle first, with idle ones flagged. I checked the output against the live branches and a temporary merged ref.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BLG-06
+Prompt:
+Add a likedByMe flag to every post response (listing and search, detail, my posts, tag page, author page, like and unlike) so the blog UI can render the like toggle. It must be true only when the signed-in caller likes the post, false for guests, without making the public routes require auth, and a list page must use one batched query, never one per post.
+How the output was used:
+Claude added an @OptionalAuth() decorator and an @OptionalUser() parameter decorator: AuthGuard now resolves the cookie session on those public routes and treats a missing, invalid or expired token, a logged-out session or a suspended account as a guest instead of answering 401. PostsService.likedBy runs one find on {userId, postId in page ids}, served by the existing unique {postId, userId} index, so no new index was needed; a guest or an empty page runs no query. LikeStateDto also carries likedByMe. It wrote the guard and service unit tests and a blog-liked-by-me e2e suite (guest, liker, another user, mine, tag and author pages, like and unlike, and a spy proving one query per page). I regenerated docs/api/openapi.json and the frontend schema types and ran the backend verify and the frontend typecheck.
+================================================

@@ -6,7 +6,12 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
-import { Public } from '../../common/auth/auth.decorators';
+import {
+  OptionalAuth,
+  OptionalUser,
+  Public,
+} from '../../common/auth/auth.decorators';
+import type { AuthUser } from '../../common/auth/auth.types';
 import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe';
 import { ApiErrorResponses } from '../../common/swagger/api-responses.decorator';
 import { AuthorPageDto, AuthorPageQueryDto } from './dto/author.dto';
@@ -30,10 +35,11 @@ export class AuthorsController {
   constructor(private readonly posts: PostsService) {}
 
   @Get(':id')
+  @OptionalAuth()
   @ApiOperation({
     summary: 'BLG-12 View a public author page',
     description:
-      'The author’s name, join date, published posts (newest first; `page`) and public itineraries (ITN-20, newest update first; `itinerariesPage`), 10 per page each. An unknown or deactivated author (ACC-12) is 404.',
+      'The author’s name, join date, published posts (newest first; `page`) and public itineraries (ITN-20, newest update first; `itinerariesPage`), 10 per page each. Each post carries likedByMe (BLG-06: whether the signed-in caller likes it; false for guests). An unknown or deactivated author (ACC-12) is 404.',
   })
   @ApiParam({
     name: 'id',
@@ -49,7 +55,8 @@ export class AuthorsController {
   get(
     @Param('id', ParseObjectIdPipe) id: string,
     @Query() query: AuthorPageQueryDto,
+    @OptionalUser() viewer: AuthUser | undefined,
   ): Promise<AuthorPageDto> {
-    return this.posts.authorPage(id, query.page, query.itinerariesPage);
+    return this.posts.authorPage(id, query.page, query.itinerariesPage, viewer);
   }
 }

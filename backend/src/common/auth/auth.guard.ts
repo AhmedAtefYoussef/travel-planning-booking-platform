@@ -20,6 +20,7 @@ import { AuthStubGuard } from './auth-stub.guard';
 import {
   ALLOW_PENDING_PASSWORD_CHANGE_KEY,
   isPublicRoute,
+  OPTIONAL_AUTH_KEY,
 } from './auth.decorators';
 
 declare module 'express' {
@@ -54,9 +55,18 @@ export class AuthGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    if (isPublicRoute(this.reflector, context)) return true;
-
     const req = context.switchToHttp().getRequest<Request>();
+    if (isPublicRoute(this.reflector, context)) {
+      if (
+        this.reflector.get<boolean | undefined>(
+          OPTIONAL_AUTH_KEY,
+          context.getHandler(),
+        )
+      ) {
+        await this.attachOptionalUser(req);
+      }
+      return true;
+    }
     const token = (req.cookies as Record<string, unknown> | undefined)?.[
       ACCESS_COOKIE
     ];
@@ -90,6 +100,31 @@ export class AuthGuard implements CanActivate {
     req.user = check.user;
     req.sessionId = sessionId;
     return true;
+  }
+
+  /**
+   * @OptionalAuth() routes: set request.user when the access cookie is a valid token of a usable session
+   * and an ACTIVE account; in every other case stay a guest and never throw (no 401/403 on a public page).
+   */
+  private async attachOptionalUser(req: Request): Promise<void> {
+    const token = (req.cookies as Record<string, unknown> | undefined)?.[
+      ACCESS_COOKIE
+    ];
+    if (typeof token !== 'string' || token.length === 0) return;
+    try {
+      const claims: unknown = await this.jwt.verifyAsync(token, {
+        algorithms: ['HS256'],
+      });
+      const fromToken = authUserFromClaims(claims);
+      if (!fromToken) return;
+      const sessionId = (claims as { sid: string }).sid;
+      const check = await this.sessions.touch(sessionId, fromToken.id);
+      if (!check.valid || check.status !== 'ACTIVE') return;
+      req.user = check.user;
+      req.sessionId = sessionId;
+    } catch {
+      // A bad token on a public page is just a guest.
+    }
   }
 
   private assertUsable(
