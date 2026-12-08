@@ -5,7 +5,6 @@ import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { Globe, Lock, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { isApiError } from '@/shared/api/errors';
 import { ROUTES } from '@/shared/config/routes';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
@@ -20,6 +19,7 @@ import {
 import { Spinner } from '@/shared/ui/spinner';
 import { deleteItinerary, updateItinerary } from '../api/itineraries-api';
 import type { Itinerary } from '../model/days';
+import { errorText, withErrorText } from '../model/error-text';
 import {
   formValuesOf,
   otherVisibility,
@@ -58,9 +58,7 @@ export function ItineraryActions({ itinerary, countries }: Props) {
       );
       router.refresh();
     } catch (e) {
-      toast.error(
-        isApiError(e) ? e.message : 'The visibility could not be changed.',
-      );
+      toast.error(errorText(e));
     } finally {
       setSwitching(false);
     }
@@ -105,7 +103,7 @@ export function ItineraryActions({ itinerary, countries }: Props) {
         size="sm"
         onClick={switchVisibility}
         disabled={switching}
-        aria-label={`Make ${next === 'PUBLIC' ? 'public' : 'private'}`}
+        aria-busy={switching}
       >
         {switching ? (
           <Spinner label="Saving" />
@@ -129,7 +127,12 @@ export function ItineraryActions({ itinerary, countries }: Props) {
         confirmLabel="Delete itinerary"
         destructive
         onConfirm={async () => {
-          await deleteItinerary(itinerary.id);
+          try {
+            await deleteItinerary(itinerary.id);
+          } catch (e) {
+            // The dialog shows this message: keep the recovery hint (GEN-16).
+            throw withErrorText(e);
+          }
           toast.success('Itinerary deleted.');
           router.replace(ROUTES.myItineraries as Route);
         }}

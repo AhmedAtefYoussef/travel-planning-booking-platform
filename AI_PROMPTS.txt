@@ -3377,3 +3377,19 @@ ErrorState for "Try again" links, added break-words to titles, notes and activit
 traceability note. While writing the loader tests it found that beforeEach(() => mock.mockReset())
 returns the mock, which Vitest then runs as a cleanup hook; the hook now has a block body.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-01, ITN-20, GEN-16 (TRVL-155)
+Prompt:
+Address Ahmed's review of #217: use the shared GEN-16 helpers for form and toast errors so a lost
+session, an offline save or a conflict keeps its recovery hint, fix the toggle's aria-label and the
+visibility error's aria-describedby, and rebase the branch onto develop.
+How the output was used:
+Claude rebased the branch onto develop (the formatting commit dropped out, develop already had it),
+replaced the hand-written alert with FormAlert + formErrorFor, added an errorText helper on top of
+describeApiError for the toasts and the delete dialog, and fixed the two accessibility nits, with
+tests for the 401 case. I reviewed the diff and ran format, lint, typecheck, tests and the build.
+================================================

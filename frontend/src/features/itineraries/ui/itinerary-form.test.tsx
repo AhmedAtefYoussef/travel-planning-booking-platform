@@ -104,6 +104,23 @@ describe('ItineraryForm', () => {
     );
   });
 
+  it('keeps the recovery hint when the session has ended (GEN-16)', async () => {
+    renderForm(
+      vi.fn(async () => {
+        throw new ApiError({
+          status: 401,
+          code: 'UNAUTHENTICATED',
+          message: 'Authentication required',
+        });
+      }),
+    );
+    const user = await fillValid();
+    await user.click(screen.getByRole('button', { name: 'Create itinerary' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Please sign in again to continue.',
+    );
+  });
+
   it('gives each form instance its own checkbox ids', () => {
     renderForm();
     renderForm();

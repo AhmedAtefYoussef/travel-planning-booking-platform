@@ -4,6 +4,8 @@ import { useId, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { applyApiErrors } from '@/shared/forms/api-errors';
+import { formErrorFor } from '@/shared/forms/use-save';
+import { FormAlert } from '@/shared/ui/form-alert';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { FormField } from '@/shared/ui/form-field';
@@ -42,6 +44,7 @@ export function ItineraryForm({
   // Unique per form: the create page can stay mounted (hidden) while the edit dialog is open.
   const uid = useId();
   const errorId = `${uid}-countries-error`;
+  const visibilityErrorId = `${uid}-visibility-error`;
   const [rootError, setRootError] = useState<string | null>(null);
   const form = useForm<ItineraryFormValues>({
     resolver: zodResolver(itineraryFormSchema),
@@ -66,17 +69,19 @@ export function ItineraryForm({
     try {
       await onSubmit(values);
     } catch (e) {
-      setRootError(applyApiErrors(e, form.setError, ITINERARY_FORM_FIELDS));
+      // GEN-16: errors that belong to no field keep their recovery hint (sign in, retry, refresh).
+      setRootError(
+        formErrorFor(
+          e,
+          applyApiErrors(e, form.setError, ITINERARY_FORM_FIELDS),
+        ),
+      );
     }
   });
 
   return (
     <form onSubmit={submit} noValidate className="grid gap-5">
-      {rootError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {rootError}
-        </p>
-      ) : null}
+      <FormAlert message={rootError} />
 
       <FormField
         label="Title"
@@ -166,7 +171,10 @@ export function ItineraryForm({
         control={control}
         name="visibility"
         render={({ field }) => (
-          <fieldset className="grid gap-2">
+          <fieldset
+            className="grid gap-2"
+            aria-describedby={errors.visibility ? visibilityErrorId : undefined}
+          >
             <legend className="mb-1 text-sm font-medium">Visibility</legend>
             {(
               [
@@ -195,7 +203,7 @@ export function ItineraryForm({
               </label>
             ))}
             {errors.visibility ? (
-              <p className="text-sm text-destructive">
+              <p id={visibilityErrorId} className="text-sm text-destructive">
                 {errors.visibility.message}
               </p>
             ) : null}
