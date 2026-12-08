@@ -2,6 +2,7 @@ import {
   applyDecorators,
   createParamDecorator,
   ExecutionContext,
+  Header,
   HttpStatus,
   SetMetadata,
 } from '@nestjs/common';
@@ -16,6 +17,7 @@ import { AuthUser, Role } from './auth.types';
 
 export const IS_PUBLIC_KEY = 'auth:isPublic';
 export const ROLES_KEY = 'auth:roles';
+export const OPTIONAL_AUTH_KEY = 'auth:optional';
 
 /**
  * Opt a route (or controller) out of authentication: guests may call it (brief section 4).
@@ -25,6 +27,24 @@ export const Public = () =>
   applyDecorators(
     SetMetadata(IS_PUBLIC_KEY, true),
     ApiExtension('x-public', true),
+  );
+
+/**
+ * A @Public() route that still recognises a signed-in caller, so it can personalise the answer (for
+ * example `likedByMe`). Guests, and callers whose session or account is no longer usable, are treated as
+ * guests: the route never answers 401/403 because of the credentials. Read the caller with
+ * @OptionalUser(). The cookie session is resolved by AuthGuard like on a protected route.
+ * The answer depends on the cookie, so the route sends `Vary: Cookie` and `Cache-Control: private, no-cache`
+ * and shared caches never mix per-user bodies. Use it on a handler only, never on a class, and never
+ * together with @Roles(): the route would become public.
+ */
+export const OptionalAuth = () =>
+  applyDecorators(
+    Public(),
+    SetMetadata(OPTIONAL_AUTH_KEY, true),
+    Header('Vary', 'Cookie'),
+    Header('Cache-Control', 'private, no-cache'),
+    ApiCookieAuth(AUTH_COOKIE),
   );
 
 /**
@@ -58,6 +78,12 @@ export function currentUserFactory(
   }
   return user;
 }
+
+/** The caller of an @OptionalAuth() route, or undefined for a guest. */
+export const OptionalUser = createParamDecorator(
+  (_: unknown, ctx: ExecutionContext): AuthUser | undefined =>
+    ctx.switchToHttp().getRequest<Request>().user,
+);
 
 /** The authenticated caller: {id, role, assignedProvider?}. Only valid on protected routes. */
 export const CurrentUser = createParamDecorator(currentUserFactory);

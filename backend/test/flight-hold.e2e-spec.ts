@@ -292,6 +292,89 @@ describe('Flight seat hold (e2e): FLT-22, FLT-19, FLT-21', () => {
     );
   });
 
+  describe('passenger text fields are trimmed before validation (FLT-19)', () => {
+    const blankNames = {
+      firstName: '   ',
+      lastName: '  ',
+    };
+
+    it('quote answers 400 with the DTO field errors for whitespace-only names', async () => {
+      const res = await http()
+        .post('/api/flight-bookings/quote')
+        .set('Cookie', traveller.cookie)
+        .send({ outbound: small, passengers: [adult(blankNames)] })
+        .expect(400);
+      expect(res.body.fieldErrors).toEqual(
+        expect.arrayContaining([
+          {
+            field: 'passengers[0].firstName',
+            message: 'firstName must be 1 to 100 characters',
+          },
+          {
+            field: 'passengers[0].lastName',
+            message: 'lastName must be 1 to 100 characters',
+          },
+        ]),
+      );
+    });
+
+    it('hold answers the same 400 and holds nothing', async () => {
+      const before = await seatsLeft(small.flightId);
+      const res = await hold(traveller, {
+        outbound: small,
+        passengers: [adult(blankNames)],
+      }).expect(400);
+      expect(res.body.fieldErrors).toEqual(
+        expect.arrayContaining([
+          {
+            field: 'passengers[0].lastName',
+            message: 'lastName must be 1 to 100 characters',
+          },
+        ]),
+      );
+      expect(await seatsLeft(small.flightId)).toBe(before);
+    });
+
+    it('a whitespace-only document number is refused with the documentNumber message', async () => {
+      const res = await http()
+        .post('/api/flight-bookings/quote')
+        .set('Cookie', traveller.cookie)
+        .send({
+          outbound: small,
+          passengers: [adult({ documentNumber: '      ' })],
+        })
+        .expect(400);
+      expect(fieldsOf(res.body)).toContain('passengers[0].documentNumber');
+    });
+
+    it('stores valid names and document numbers trimmed', async () => {
+      const own = await flight(
+        'HQ450',
+        'CDG',
+        'HND',
+        '2028-05-14T10:00',
+        '2028-05-15T06:00',
+        2,
+      );
+      const res = await hold(other, {
+        outbound: own,
+        passengers: [
+          adult({
+            firstName: '  Salma ',
+            lastName: ' Nour  ',
+            documentNumber: ' b7654321 ',
+          }),
+        ],
+      }).expect(201);
+      const saved = await bookings.findById(res.body.id).lean();
+      expect(saved!.passengers[0]).toMatchObject({
+        firstName: 'Salma',
+        lastName: 'Nour',
+        documentNumber: 'B7654321',
+      });
+    });
+  });
+
   describe('POST /api/flight-bookings/hold (FLT-22)', () => {
     it('holds the seats for 10 minutes as one Pending Payment booking; infants take no seat', async () => {
       const before = Date.now();

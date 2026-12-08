@@ -34,6 +34,7 @@ import {
   type CreateModeratorValues,
 } from '../model/moderators';
 import type { AdminProvider } from '../model/types';
+import { AdminSelect } from './admin-select';
 import { ProviderPicker, type ProviderSearchFn } from './provider-picker';
 import { TemporaryPasswordField } from './temporary-password-field';
 
@@ -68,19 +69,44 @@ export function CreateModeratorDialog({
   onCreated,
   trigger = <Button>Create moderator</Button>,
   debounceMs,
+  initialProvider,
+  open: controlledOpen,
+  onOpenChange,
+  onCloseAutoFocus,
 }: {
   submit: (body: CreateModeratorBody) => Promise<unknown>;
   search: ProviderSearchFn;
   onCreated: () => void;
-  trigger?: ReactNode;
+  /** `null` renders no trigger: the dialog is opened by the parent (see `open`). */
+  trigger?: ReactNode | null;
   debounceMs?: number;
+  /** A provider to preselect, e.g. the one that was just created; it also sets the role. */
+  initialProvider?: AdminProvider;
+  /** Controlled mode: the parent owns `open` and keeps the dialog mounted, so it can animate out. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Where focus goes when it closes; the parent can send it back to the control that led here. */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [provider, setProvider] = useState<AdminProvider | null>(null);
+  const defaults: CreateModeratorValues = initialProvider
+    ? {
+        ...DEFAULTS,
+        role:
+          initialProvider.type === 'AIRLINE'
+            ? 'AIRLINE_MODERATOR'
+            : 'HOTEL_MODERATOR',
+        providerId: initialProvider.id,
+      }
+    : DEFAULTS;
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
+  const [provider, setProvider] = useState<AdminProvider | null>(
+    initialProvider ?? null,
+  );
   const [rootError, setRootError] = useState<string | null>(null);
   const form = useForm<CreateModeratorValues>({
     resolver: zodResolver(createModeratorSchema),
-    defaultValues: DEFAULTS,
+    defaultValues: defaults,
   });
   const { errors, isSubmitting } = form.formState;
   const role = useWatch({ control: form.control, name: 'role' });
@@ -90,10 +116,11 @@ export function CreateModeratorDialog({
   });
 
   function handleOpenChange(next: boolean) {
-    setOpen(next);
+    setOwnOpen(next);
+    onOpenChange?.(next);
     if (!next) {
-      form.reset(DEFAULTS);
-      setProvider(null);
+      form.reset(defaults);
+      setProvider(initialProvider ?? null);
       setRootError(null);
     }
   }
@@ -130,8 +157,13 @@ export function CreateModeratorDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      {trigger === null ? null : (
+        <DialogTrigger asChild>{trigger}</DialogTrigger>
+      )}
+      <DialogContent
+        className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DialogHeader>
           <DialogTitle>Create moderator</DialogTitle>
           <DialogDescription>
@@ -163,17 +195,13 @@ export function CreateModeratorDialog({
           </FormField>
           <FormField label="Role" error={errors.role?.message} required>
             {(control) => (
-              <select
-                {...control}
-                {...roleField}
-                className="h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
-              >
+              <AdminSelect {...control} {...roleField}>
                 {MODERATOR_ROLES.map((value) => (
                   <option key={value} value={value}>
                     {MODERATOR_ROLE_LABELS[value]}
                   </option>
                 ))}
-              </select>
+              </AdminSelect>
             )}
           </FormField>
           <ProviderPicker

@@ -90,7 +90,7 @@ export class MyFlightBookingDto {
   @ApiProperty({ example: 2 }) passengerCount!: number;
   @ApiProperty({ example: 240000, description: 'Minor units (PAY-04)' })
   totalMinor!: number;
-  @ApiProperty({ example: 'EGP' }) currency!: string;
+  @ApiProperty({ example: 'USD' }) currency!: string;
   @ApiProperty({
     nullable: true,
     type: Date,
@@ -141,7 +141,7 @@ export class MyHotelReservationDto {
   @ApiProperty({ type: MyGuestsDto }) guests!: MyGuestsDto;
   @ApiProperty({ example: 45000, description: 'Minor units (PAY-04)' })
   totalMinor!: number;
-  @ApiProperty({ example: 'EGP' }) currency!: string;
+  @ApiProperty({ example: 'USD' }) currency!: string;
   @ApiProperty({
     nullable: true,
     type: Date,

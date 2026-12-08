@@ -4,6 +4,7 @@ import { ITINERARY_BUDGETS } from '../../common/contracts/tokens';
 import { ItinerariesModule } from '../itineraries';
 import { ReferenceModule } from '../reference';
 import { BudgetsController } from './budgets.controller';
+import { PublicBudgetsController } from './public-budgets.controller';
 import { BudgetsService } from './budgets.service';
 import { ItineraryBudgetsPort } from './itinerary-budgets.port';
 import { BudgetEntry, BudgetEntrySchema } from './schemas/budget-entry.schema';
@@ -28,7 +29,7 @@ import {
     ItinerariesModule,
     ReferenceModule,
   ],
-  controllers: [BudgetsController],
+  controllers: [BudgetsController, PublicBudgetsController],
   providers: [
     BudgetsService,
     ItineraryBudgetsPort,

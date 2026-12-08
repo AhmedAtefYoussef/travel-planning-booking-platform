@@ -2,6 +2,10 @@ import { api, unwrap } from '@/shared/api/client';
 import type { Schemas } from '@/shared/api/types';
 import { reasonBody } from '../model/account-actions';
 import type { CreateModeratorBody } from '../model/moderators';
+import type {
+  CreateAirlineBody,
+  CreateHotelBody,
+} from '../model/provider-create';
 import type { ProviderKind } from '../model/providers-filters';
 import type { AdminProvider } from '../model/types';
 
@@ -91,4 +95,14 @@ export function setProviderActive(
       ? api.PATCH('/api/admin/providers/{type}/{id}/reactivate', params)
       : api.PATCH('/api/admin/providers/{type}/{id}/deactivate', params),
   );
+}
+
+/** POST /api/airlines (FLT-01): 201, 400 field errors, 409 code already used. The logo is uploaded later (GEN-08). */
+export function createAirline(body: CreateAirlineBody) {
+  return unwrap(api.POST('/api/airlines', { body }));
+}
+
+/** POST /api/hotels (HTL-01): 201, 400 field errors (including an unknown city). Photos are uploaded later (GEN-08). */
+export function createHotel(body: CreateHotelBody) {
+  return unwrap(api.POST('/api/hotels', { body }));
 }

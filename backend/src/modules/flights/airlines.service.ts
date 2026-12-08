@@ -1,8 +1,8 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Connection, Model, Types } from 'mongoose';
+import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { assertProviderScope } from '../../common/auth/access';
-import { AuthUser, ProviderType } from '../../common/auth/auth.types';
+import { AuthUser, ProviderType, Role } from '../../common/auth/auth.types';
 import {
   cancellationTierFieldErrors,
   selectCancellationTier,
@@ -129,13 +129,38 @@ export class AirlinesService {
     });
     let previous: AirlineDocument | null;
     try {
-      previous = await this.airlines
-        .findOneAndUpdate(
-          { _id: id },
-          { $set: { logoUrl: logo.url } },
-          { new: false },
-        )
-        .exec();
+      const swap = (session?: ClientSession) =>
+        this.airlines
+          .findOneAndUpdate(
+            { _id: id },
+            { $set: { logoUrl: logo.url } },
+            { new: false, session },
+          )
+          .exec();
+      // GEN-07: an admin's change and its audit entry commit together; the airline's own moderator
+      // is not an admin action. The entry holds the image id only, never the stored path.
+      previous =
+        user.role === Role.Admin
+          ? await this.connection.transaction(async (session) => {
+              const row = await swap(session);
+              if (row) {
+                await this.audit.record(
+                  {
+                    actor: { id: user.id, role: user.role },
+                    action: AuditAction.SetAirlineLogo,
+                    targetType: AuditTargetType.Airline,
+                    targetId: id,
+                    metadata: {
+                      imageId: logo.imageId,
+                      replaced: Boolean(row.logoUrl),
+                    },
+                  },
+                  session,
+                );
+              }
+              return row;
+            })
+          : await swap();
     } catch (err) {
       await this.uploads.deleteImage(logo.url);
       throw err;

@@ -271,6 +271,13 @@ export class PostSummaryDto {
   commentCount!: number;
 
   @ApiProperty({
+    example: true,
+    description:
+      'BLG-06: true when the signed-in caller currently likes this post; always false for guests',
+  })
+  likedByMe!: boolean;
+
+  @ApiProperty({
     example: false,
     description:
       'Hidden by an admin (GEN-10); only the author and admins see it',
