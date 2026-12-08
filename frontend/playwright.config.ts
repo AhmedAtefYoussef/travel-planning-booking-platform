@@ -5,8 +5,8 @@ import { defineConfig, devices } from '@playwright/test';
  * (backend/scripts/start-e2e-server.ts) behind the built Next.js app, which proxies /api exactly as in
  * production. Run `npm run build` first, then `npm run test:e2e`.
  */
-const API_PORT = 3100;
-const WEB_PORT = 3101;
+const API_PORT = Number(process.env.E2E_API_PORT ?? 3100);
+const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3101);
 const CI = Boolean(process.env.CI);
 
 export default defineConfig({
