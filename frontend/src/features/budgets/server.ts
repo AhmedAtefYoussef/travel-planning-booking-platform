@@ -3,6 +3,7 @@ export {
   loadBudgetEntries,
   loadBudgetSummary,
   loadCurrencies,
+  loadTransportCosts,
   type BudgetSummary,
   type Currency,
 } from './api/budgets.server';

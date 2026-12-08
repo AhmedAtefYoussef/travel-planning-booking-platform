@@ -54,6 +54,33 @@ function amountHint(minorUnits: number): string {
     : `Enter an amount of 0 or more with up to ${minorUnits} decimals.`;
 }
 
+/**
+ * Adds an issue on `amount` when it is not a valid amount in the chosen currency's decimals or is
+ * above the API limit. Shared by the entry and transport cost forms.
+ */
+export function checkAmount(
+  values: { amount: string; currency: string },
+  ctx: z.RefinementCtx,
+  minorUnitsOf: MinorUnitsOf,
+): void {
+  if (!values.amount) return;
+  const units = minorUnitsOf(values.currency);
+  const minor = toMinorUnits(values.amount, units);
+  if (minor === null) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['amount'],
+      message: amountHint(units),
+    });
+  } else if (minor > MAX_AMOUNT_MINOR) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['amount'],
+      message: 'That amount is too large.',
+    });
+  }
+}
+
 /** The entry form's checks; the amount's decimals depend on the chosen currency. */
 export function entryFormSchema(minorUnitsOf: MinorUnitsOf) {
   return z
@@ -67,24 +94,7 @@ export function entryFormSchema(minorUnitsOf: MinorUnitsOf) {
         .trim()
         .max(NOTE_MAX, `Keep the note to ${NOTE_MAX} characters or fewer.`),
     })
-    .superRefine((values, ctx) => {
-      if (!values.amount) return;
-      const units = minorUnitsOf(values.currency);
-      const minor = toMinorUnits(values.amount, units);
-      if (minor === null) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['amount'],
-          message: amountHint(units),
-        });
-      } else if (minor > MAX_AMOUNT_MINOR) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['amount'],
-          message: 'That amount is too large.',
-        });
-      }
-    });
+    .superRefine((values, ctx) => checkAmount(values, ctx, minorUnitsOf));
 }
 
 export type EntryFormValues = z.input<ReturnType<typeof entryFormSchema>>;

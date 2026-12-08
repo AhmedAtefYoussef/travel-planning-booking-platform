@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
   BudgetEntries,
+  TransportCosts,
   budgetPath,
   dayOptions,
   parseCurrencyParam,
@@ -14,7 +15,9 @@ import {
   loadBudgetEntries,
   loadBudgetSummary,
   loadCurrencies,
+  loadTransportCosts,
 } from '@/features/budgets/server';
+import { listDestinations } from '@/features/hotels/server';
 import { myItineraryPath, parsePageParam } from '@/features/itineraries';
 import { loadMyItinerary } from '@/features/itineraries/server';
 import { PageHeader } from '@/shared/ui/page-header';
@@ -35,7 +38,8 @@ export async function generateMetadata({
 /**
  * FE-13 budget page (ITN-14, ITN-18): the itinerary's total budget by category, city stay and day,
  * converted to the user's preferred currency or the one picked here, with the date of the exchange
- * rates; below it the budget entries themselves, 10 per page, to add, edit and delete. Rendering (brief section 9): dynamic SSR per request behind the
+ * rates; below it the budget entries (ITN-14) and intercity transport costs (ITN-16), each 10 per
+ * page with its own page param, to add, edit and delete. Rendering (brief section 9): dynamic SSR per request behind the
  * /itineraries/mine guard, since it is private and changes with every entry. Someone else's or an
  * unknown itinerary is "not found" (ACC-11); other failures go to error.tsx with Retry (GEN-16).
  */
@@ -44,9 +48,11 @@ export default async function BudgetPage({
   searchParams,
 }: PageProps<'/itineraries/mine/[id]/budget'>) {
   const { id } = await params;
-  const [itinerary, currencies, query] = await Promise.all([
+  const [itinerary, currencies, destinations, query] = await Promise.all([
     loadMyItinerary(id),
     loadCurrencies(),
+    // Reference data for the transport city pickers; without it the form explains and the rest works.
+    listDestinations().catch(() => []),
     searchParams,
   ]);
   if (!itinerary.ok) {
@@ -58,11 +64,17 @@ export default async function BudgetPage({
     currencies.map((c) => c.code),
   );
   const page = parsePageParam(query.page);
-  const [summary, entries] = await Promise.all([
+  const transportPage = parsePageParam(query.transportPage);
+  const [summary, entries, transport] = await Promise.all([
     loadBudgetSummary(id, currency),
     loadBudgetEntries(id, page),
+    loadTransportCosts(id, transportPage),
   ]);
-  if (!summary || !entries) notFound();
+  if (!summary || !entries || !transport) notFound();
+  const days = dayOptions(itinerary.data.days);
+  const cities = destinations
+    .filter((country) => country.cities.length > 0)
+    .map((country) => ({ country: country.name, cities: country.cities }));
 
   const cityNames = new Map(
     itinerary.data.days.flatMap((day) =>
@@ -92,14 +104,32 @@ export default async function BudgetPage({
         <BudgetEntries
           itineraryId={id}
           entries={entries.items}
-          days={dayOptions(itinerary.data.days)}
+          days={days}
           currencies={currencies}
           defaultCurrency={summary.currency}
         />
         <Pagination
           page={entries.page}
           totalPages={entries.totalPages}
-          hrefFor={(p) => budgetPath(id, currency, p)}
+          hrefFor={(p) => budgetPath(id, currency, p, transportPage)}
+        />
+      </section>
+      <section aria-labelledby="transport-heading" className="grid gap-4">
+        <h2 id="transport-heading" className="text-lg font-semibold">
+          Transport between cities
+        </h2>
+        <TransportCosts
+          itineraryId={id}
+          costs={transport.items}
+          days={days}
+          cities={cities}
+          currencies={currencies}
+          defaultCurrency={summary.currency}
+        />
+        <Pagination
+          page={transport.page}
+          totalPages={transport.totalPages}
+          hrefFor={(p) => budgetPath(id, currency, page, p)}
         />
       </section>
     </main>

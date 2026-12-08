@@ -4,6 +4,7 @@ import { toApiError } from '@/shared/api/errors';
 import { serverApi } from '@/shared/api/server';
 import type { Page, Schemas } from '@/shared/api/types';
 import type { BudgetEntry } from '../model/entries';
+import type { TransportCost } from '../model/transport';
 
 export type BudgetSummary = Schemas['BudgetSummaryDto'];
 export type Currency = Schemas['CurrencyDto'];
@@ -49,6 +50,25 @@ export async function loadBudgetEntries(
   const api = await serverApi();
   const { data, error, response } = await api.GET(
     '/api/itineraries/{id}/budgets',
+    { params: { path: { id: itineraryId }, query: { page } } },
+  );
+  if (data) return { ...data, items: data.items ?? [] };
+  const failure = toApiError(response, error);
+  if (failure.status === 404 || failure.code === 'INVALID_ID') return null;
+  throw failure;
+}
+
+/**
+ * ITN-16: one page (10, oldest first) of the itinerary's intercity transport costs, with their ids.
+ * Fails the same way as the summary.
+ */
+export async function loadTransportCosts(
+  itineraryId: string,
+  page: number,
+): Promise<Page<TransportCost> | null> {
+  const api = await serverApi();
+  const { data, error, response } = await api.GET(
+    '/api/itineraries/{id}/transport-costs',
     { params: { path: { id: itineraryId }, query: { page } } },
   );
   if (data) return { ...data, items: data.items ?? [] };

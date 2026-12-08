@@ -4,6 +4,7 @@ import {
   loadBudgetEntries,
   loadBudgetSummary,
   loadCurrencies,
+  loadTransportCosts,
 } from './budgets.server';
 
 vi.mock('server-only', () => ({}));
@@ -93,6 +94,34 @@ describe('loadBudgetEntries (ITN-14)', () => {
       reply(500, { statusCode: 500, code: 'INTERNAL', message: 'x' }),
     );
     await expect(loadBudgetEntries('it1', 1)).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('loadTransportCosts (ITN-16)', () => {
+  it('reads the requested page of transport costs', async () => {
+    const page = {
+      items: [{ id: 't1' }],
+      page: 1,
+      limit: 10,
+      total: 1,
+      totalPages: 1,
+    };
+    GET.mockResolvedValue(reply(200, page));
+    await expect(loadTransportCosts('it1', 1)).resolves.toEqual(page);
+    expect(GET).toHaveBeenCalledWith('/api/itineraries/{id}/transport-costs', {
+      params: { path: { id: 'it1' }, query: { page: 1 } },
+    });
+  });
+
+  it("returns null for someone else's itinerary and throws other failures", async () => {
+    GET.mockResolvedValueOnce(
+      reply(404, { statusCode: 404, code: 'NOT_FOUND', message: 'x' }),
+    );
+    await expect(loadTransportCosts('it1', 1)).resolves.toBeNull();
+    GET.mockResolvedValueOnce(
+      reply(500, { statusCode: 500, code: 'INTERNAL', message: 'x' }),
+    );
+    await expect(loadTransportCosts('it1', 1)).rejects.toBeInstanceOf(ApiError);
   });
 });
 

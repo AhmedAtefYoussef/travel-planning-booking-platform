@@ -38,7 +38,8 @@ type EntryFormProps = {
 
 const FIELDS = ['dayId', 'category', 'amount', 'currency', 'note'] as const;
 
-const selectClass =
+/** The look of the kit's inputs, for the native selects in the budget forms. */
+export const selectClass =
   'h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive';
 
 /**
