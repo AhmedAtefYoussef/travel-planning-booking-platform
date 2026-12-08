@@ -48,7 +48,6 @@ import { HotelsService } from './hotels.service';
 
 /**
  * Hotel profiles (HTL-01). Admins create hotels; the moderator assigned to a hotel edits it.
- * Stub auth until ACC-11: x-dev-user `ADMIN` or `HOTEL_MODERATOR:<userId>:<hotelId>`.
  */
 @ApiTags('Hotels')
 @Controller('hotels')
