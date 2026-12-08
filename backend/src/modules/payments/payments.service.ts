@@ -34,6 +34,7 @@ import {
   STRIPE_GATEWAY,
   StripeApiError,
   type IntentStatus,
+  type PaymentIntentInfo,
   type StripeGateway,
   type StripeWebhookEvent,
 } from './stripe-gateway';
@@ -49,6 +50,12 @@ export const JOB_BATCH = 100;
 const MAX_BACKOFF_MS = 60 * 60_000;
 
 const OPEN = [PaymentStatus.RequiresPayment, PaymentStatus.Failed];
+
+/** Stripe's answer to a request whose idempotency key another request is still using. */
+const KEY_IN_USE = 'idempotency_key_in_use';
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms));
 
 /** One answer for an unknown id and for someone else's payment, so a stranger learns nothing (ACC-11). */
 const PAYMENT_NOT_FOUND = 'Payment not found';
@@ -73,6 +80,8 @@ class EventReplay extends Error {}
 @Injectable()
 export class PaymentsService implements PaymentIntents {
   private readonly logger = new Logger(PaymentsService.name);
+  /** Waits (ms) between looks for the payment a concurrent request is creating; bounded, ~1.5 s in all. */
+  private readonly keyInUseWaitsMs: readonly number[] = [100, 200, 400, 800];
 
   constructor(
     @InjectModel(Payment.name) private readonly payments: Model<Payment>,
@@ -130,16 +139,46 @@ export class PaymentsService implements PaymentIntents {
     const generation = await this.payments
       .countDocuments({ ...forBooking, status: { $nin: OPEN } })
       .exec();
-    const intent = await this.gateway(
-      `creating a PaymentIntent for ${bookingType} booking ${bookingId}`,
-      () =>
-        this.stripe.createPaymentIntent({
-          amountMinor: booking.amountMinor,
-          currency: booking.currency,
-          metadata: { bookingType, bookingId, userId: user.id },
-          idempotencyKey: `checkout:${bookingType}:${bookingId}:${generation}`,
-        }),
-    );
+    const createIntent = (): Promise<PaymentIntentInfo | null> =>
+      this.gateway(
+        `creating a PaymentIntent for ${bookingType} booking ${bookingId}`,
+        async () => {
+          try {
+            return await this.stripe.createPaymentIntent({
+              amountMinor: booking.amountMinor,
+              currency: booking.currency,
+              metadata: { bookingType, bookingId, userId: user.id },
+              idempotencyKey: `checkout:${bookingType}:${bookingId}:${generation}`,
+            });
+          } catch (e) {
+            // A concurrent request holds this key right now: not an outage, see below.
+            if (e instanceof StripeApiError && e.code === KEY_IN_USE) {
+              return null;
+            }
+            throw e;
+          }
+        },
+      );
+    let intent = await createIntent();
+    // Stripe answers `idempotency_key_in_use` while another request is still creating the SAME
+    // PaymentIntent. That request will store the payment, so wait briefly (bounded) and hand back its
+    // open payment; never a 503, which would claim Stripe is down.
+    for (const wait of this.keyInUseWaitsMs) {
+      if (intent) break;
+      await sleep(wait);
+      const open = await this.payments
+        .findOne({ ...forBooking, status: { $in: OPEN } })
+        .exec();
+      if (open) return this.view(open, booking.reference, true, now, true);
+      intent = await createIntent();
+    }
+    if (!intent) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCode.PAYMENT_IN_PROGRESS,
+        'A payment for this booking is being created by another request. Try again in a moment',
+      );
+    }
     try {
       const [created] = await this.payments.create([
         {
@@ -774,7 +813,7 @@ export class PaymentsService implements PaymentIntents {
   }
 
   /**
-   * A Stripe outage (network, rate limit, 5xx, a concurrent request on the same key) is a 503 the user
+   * A Stripe outage (network, rate limit, 5xx) is a 503 the user
    * can retry. Any other rejection means our request or configuration is wrong (e.g. amount_too_small,
    * a revoked key): retrying can't help, so it stays a loud, logged 500.
    */
@@ -805,10 +844,7 @@ export class PaymentsService implements PaymentIntents {
 /** Stripe failures a later attempt can get past. */
 function isRetryable(e: StripeApiError): boolean {
   return (
-    e.code === 'network_error' ||
-    e.code === 'idempotency_key_in_use' ||
-    e.httpStatus === 429 ||
-    e.httpStatus >= 500
+    e.code === 'network_error' || e.httpStatus === 429 || e.httpStatus >= 500
   );
 }
 
