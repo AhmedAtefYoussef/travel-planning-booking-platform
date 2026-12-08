@@ -4381,7 +4381,7 @@
     },
     "/api/airlines/{id}/logo": {
       "put": {
-        "description": "Send exactly one JPG or PNG file, at most 5 MB, in the multipart field \"logo\"; an airline has one logo. The type is read from the file content (a text file renamed .png is refused). A second file in the same request, a larger file or another type is 400 with fieldErrors on \"logo\" and nothing changes. The file is stored on the server under a new random name and logoUrl becomes /uploads/airlines/<id>.jpg|png (served without the /api prefix); the previous uploaded logo file is deleted. Allowed: an admin, or the moderator assigned to this airline (the moderator of another airline gets 403).",
+        "description": "Send exactly one JPG or PNG file, at most 5 MB, in the multipart field \"logo\"; an airline has one logo. The type is read from the file content (a text file renamed .png is refused). A second file in the same request, a larger file or another type is 400 with fieldErrors on \"logo\" and nothing changes. The file is stored on the server under a new random name and logoUrl becomes /uploads/airlines/<id>.jpg|png (served without the /api prefix); the previous uploaded logo file is deleted. Allowed: an admin, or the moderator assigned to this airline (the moderator of another airline gets 403). A change by an admin is recorded in the audit log as SET_AIRLINE_LOGO (GEN-07), with the image id only; changes by the airline moderator are not.",
         "operationId": "AirlinesController_setLogo",
         "parameters": [
           {
@@ -6303,7 +6303,7 @@
     },
     "/api/hotels/{id}/images": {
       "post": {
-        "description": "Send 1-5 JPG or PNG files in the multipart field \"images\", each at most 5 MB. A hotel has at most 5 photos in all, so the batch is refused when it would take the hotel past 5. The type is read from the file content: a text file renamed .png is refused, as is a file whose Content-Type does not match its content. Any problem refuses the whole batch with 400 and fieldErrors on \"images\"; nothing is stored. The files are stored on the server under new random names and their public URLs (/uploads/hotels/<imageId>.jpg|png, served without the /api prefix) are added to photos. Allowed: an admin, or the moderator assigned to this hotel (the moderator of another hotel gets 403) while it is active (ACC-15).",
+        "description": "Send 1-5 JPG or PNG files in the multipart field \"images\", each at most 5 MB. A hotel has at most 5 photos in all, so the batch is refused when it would take the hotel past 5. The type is read from the file content: a text file renamed .png is refused, as is a file whose Content-Type does not match its content. Any problem refuses the whole batch with 400 and fieldErrors on \"images\"; nothing is stored. The files are stored on the server under new random names and their public URLs (/uploads/hotels/<imageId>.jpg|png, served without the /api prefix) are added to photos. Allowed: an admin, or the moderator assigned to this hotel (the moderator of another hotel gets 403) while it is active (ACC-15). An upload by an admin is recorded in the audit log as ADD_HOTEL_IMAGES (GEN-07), with image ids only; uploads by the hotel moderator are not.",
         "operationId": "HotelsController_addImages",
         "parameters": [
           {
@@ -6409,7 +6409,7 @@
     },
     "/api/hotels/{id}/images/{imageId}": {
       "delete": {
-        "description": "Removes the uploaded photo from the hotel and deletes its file from the server. imageId is the UUID in the photo URL (/uploads/hotels/<imageId>.png); a malformed id is 400, an id this hotel does not have is 404. Same access as the upload.",
+        "description": "Removes the uploaded photo from the hotel and deletes its file from the server. imageId is the UUID in the photo URL (/uploads/hotels/<imageId>.png); a malformed id is 400, an id this hotel does not have is 404. Same access as the upload. A deletion by an admin is recorded in the audit log as REMOVE_HOTEL_IMAGE (GEN-07); deletions by the hotel moderator are not.",
         "operationId": "HotelsController_removeImage",
         "parameters": [
           {

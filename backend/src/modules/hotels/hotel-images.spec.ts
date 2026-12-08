@@ -186,6 +186,25 @@ describe('HotelsService images (GEN-08 / HTL-01)', () => {
     expect(asModerator.audit.record).not.toHaveBeenCalled();
   });
 
+  it('GEN-07 audits an admin image removal only when the conditional update succeeds', async () => {
+    const ok = setup(fakeHotel([urlOf(1)]));
+    await ok.service.removeImage(admin, id, IMG(1));
+    expect(ok.audit.record).toHaveBeenCalledTimes(1);
+    expect(ok.audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'REMOVE_HOTEL_IMAGE',
+        metadata: { imageId: IMG(1) },
+      }),
+      'session',
+    );
+
+    const lost = setup(fakeHotel([urlOf(1)]), { writeResult: null });
+    await expect(
+      lost.service.removeImage(admin, id, IMG(1)),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(lost.audit.record).not.toHaveBeenCalled();
+  });
+
   it('a moderator cannot upload to a deactivated hotel (ACC-15)', async () => {
     const { service, uploads } = setup(fakeHotel([], false));
     await expect(service.addImages(own, id, [file])).rejects.toMatchObject({

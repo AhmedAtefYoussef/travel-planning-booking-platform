@@ -451,6 +451,27 @@ describe('Image uploads (e2e): GEN-08', () => {
       expect(await entries(hotelId)).toHaveLength(3);
     });
 
+    it('GEN-07 two concurrent admin deletes of one image give 200 and 404 and exactly one audit entry', async () => {
+      const hotelId = await newHotel();
+      const up = await uploadHotel(hotelId, admin, [png(1)]).expect(201);
+      const imageId = fileOf(up.body.photos[0]).split('.')[0];
+
+      const results = await Promise.all([
+        http()
+          .delete(`/api/hotels/${hotelId}/images/${imageId}`)
+          .set('x-dev-user', admin),
+        http()
+          .delete(`/api/hotels/${hotelId}/images/${imageId}`)
+          .set('x-dev-user', admin),
+      ]);
+      expect(results.map((r) => r.status).sort()).toEqual([200, 404]);
+      const removed = (await entries(hotelId)).filter(
+        (e) => e.action === AuditAction.RemoveHotelImage,
+      );
+      expect(removed).toHaveLength(1);
+      expect(removed[0].metadata).toEqual({ imageId });
+    });
+
     it('GEN-07 a rejected or failed hotel image request writes no audit entry', async () => {
       const hotelId = await newHotel();
       await uploadHotel(hotelId, admin, [Buffer.from('not an image')]).expect(

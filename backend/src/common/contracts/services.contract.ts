@@ -176,7 +176,7 @@ export enum AuditAction {
   AddHotelImages = 'ADD_HOTEL_IMAGES',
   /** GEN-08 / HTL-01: an admin deleted an uploaded hotel photo (target HOTEL). */
   RemoveHotelImage = 'REMOVE_HOTEL_IMAGE',
-  /** GEN-08 / FLT-01: an admin set or replaced an airline logo (target AIRLINE). */
+  /** GEN-08 / FLT-01: an admin set or replaced an airline logo (target AIRLINE); metadata.replaced = there was a previous logo. */
   SetAirlineLogo = 'SET_AIRLINE_LOGO',
 }
 
