@@ -35,7 +35,7 @@ export class HealthController {
   @ApiOperation({
     summary: 'TRVL-128 Liveness and MongoDB Atlas connectivity',
     description:
-      'Used to confirm each team member’s backend reaches the shared Atlas cluster.',
+      'Used to confirm each team member’s backend reaches the shared Atlas cluster. The replica set name is reported outside production only; in production replicaSet is null.',
   })
   @ApiOkResponse({ type: HealthReportDto })
   @ApiServiceUnavailableResponse({

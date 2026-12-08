@@ -263,10 +263,11 @@ export class BudgetsService {
   /**
    * Totals by category and by day, converted to `target` (else the caller's preferred currency, else
    * the platform currency). Budget entries, activity costs (under ACTIVITIES) and intercity transport
-   * all count. Amounts on a day that no longer exists are left out.
+   * all count. Amounts on a day that no longer exists are left out. `user` is null for a guest, who
+   * sees public itineraries only (ITN-21) and gets the platform currency by default.
    */
   async summary(
-    user: AuthUser,
+    user: AuthUser | null,
     itineraryId: string,
     target?: string,
   ): Promise<BudgetSummaryDto> {
@@ -390,7 +391,7 @@ export class BudgetsService {
    * deactivated their account (ACC-12): the same rule as the public itinerary pages (ITN-21).
    */
   private async loadViewable(
-    user: AuthUser,
+    user: AuthUser | null,
     itineraryId: string,
   ): Promise<ItineraryLike> {
     const itinerary = await this.itineraries
@@ -398,7 +399,7 @@ export class BudgetsService {
       .lean<ItineraryLike>()
       .exec();
     if (!itinerary) throw notFound(ITINERARY_NOT_FOUND);
-    if (isOwner(user, itinerary.ownerId)) return itinerary;
+    if (user && isOwner(user, itinerary.ownerId)) return itinerary;
     const visible =
       itinerary.visibility === ItineraryVisibility.Public &&
       itinerary.isHidden !== true;
@@ -468,8 +469,8 @@ export class BudgetsService {
     }
   }
 
-  private async preferredCurrency(user: AuthUser): Promise<string> {
-    const profile = await this.users.findProfile(user.id);
+  private async preferredCurrency(user: AuthUser | null): Promise<string> {
+    const profile = user ? await this.users.findProfile(user.id) : null;
     return (
       profile?.preferredCurrency ??
       this.config.get('PLATFORM_CURRENCY', { infer: true })

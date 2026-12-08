@@ -21,15 +21,12 @@ const post = (over: Partial<PostSummary> = {}): PostSummary => ({
 });
 
 const page = (items: PostSummary[], over = {}) => ({
-  ok: true as const,
-  data: {
-    items,
-    page: 1,
-    limit: 10,
-    total: items.length,
-    totalPages: 1,
-    ...over,
-  },
+  items,
+  page: 1,
+  limit: 10,
+  total: items.length,
+  totalPages: 1,
+  ...over,
 });
 
 const empty = { title: 'No posts yet', description: 'Nothing here.' };
@@ -46,7 +43,7 @@ describe('PostCard (BLG-02)', () => {
       '2026-12-01T10:00:00.000Z',
     );
     expect(screen.getByText(/Pyramids at sunrise/)).toBeInTheDocument();
-    const tags = screen.getByRole('list', { name: 'Tags' });
+    const tags = screen.getByRole('list', { name: 'Tags for A week in Cairo' });
     expect(within(tags).getByText('#street food')).toBeInTheDocument();
     // Tags are labels until tag pages exist (BLG-08, next PR).
     expect(within(tags).queryByRole('link')).not.toBeInTheDocument();
@@ -55,7 +52,7 @@ describe('PostCard (BLG-02)', () => {
   });
 });
 
-describe('PostResults states (GEN-04, GEN-05, GEN-16)', () => {
+describe('PostResults states (GEN-04, GEN-05)', () => {
   const hrefFor = blogHref;
 
   it('lists the posts with the total and pagination', () => {
@@ -64,12 +61,11 @@ describe('PostResults states (GEN-04, GEN-05, GEN-16)', () => {
         result={page([post()], { total: 11, totalPages: 2 })}
         hrefFor={hrefFor}
         empty={empty}
-        errorTitle="Failed"
       />,
     );
     expect(screen.getByText('11 posts')).toBeInTheDocument();
     expect(screen.getAllByRole('article')).toHaveLength(1);
-    expect(screen.getByRole('link', { name: /2/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Page 2' })).toHaveAttribute(
       'href',
       '/blog?page=2',
     );
@@ -81,7 +77,6 @@ describe('PostResults states (GEN-04, GEN-05, GEN-16)', () => {
         result={page([])}
         hrefFor={hrefFor}
         empty={{ title: 'No results', description: 'No posts match.' }}
-        errorTitle="Failed"
       />,
     );
     expect(screen.getByText('No results')).toBeInTheDocument();
@@ -94,26 +89,10 @@ describe('PostResults states (GEN-04, GEN-05, GEN-16)', () => {
         result={page([], { page: 5, total: 12, totalPages: 2 })}
         hrefFor={hrefFor}
         empty={empty}
-        errorTitle="Failed"
       />,
     );
     expect(
       screen.getByRole('link', { name: 'Go to the first page' }),
     ).toHaveAttribute('href', '/blog');
-  });
-
-  it("shows the API's own message when the list cannot load", () => {
-    render(
-      <PostResults
-        result={{ ok: false, reason: 'page must not be less than 1' }}
-        hrefFor={hrefFor}
-        empty={empty}
-        errorTitle="Posts could not be loaded"
-      />,
-    );
-    expect(screen.getByText('Posts could not be loaded')).toBeInTheDocument();
-    expect(
-      screen.getByText('page must not be less than 1'),
-    ).toBeInTheDocument();
   });
 });

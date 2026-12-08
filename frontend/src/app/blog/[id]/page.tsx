@@ -31,18 +31,26 @@ export async function generateMetadata({
       description: post.excerpt,
       publishedTime: post.publishedAt ?? undefined,
       tags: post.tags,
-      // No og:image yet: image URLs are relative (/uploads/...), and turning them into absolute URLs
-      // needs `metadataBase` in the root layout (app/layout.tsx, FE-01), which is not set. Tracked
-      // as a dependency in the PR; add `images: post.images.slice(0, 1)` once it exists.
+      // Relative /uploads/... URL, made absolute by the root layout's metadataBase (SITE_URL).
+      images: post.images.slice(0, 1),
     },
   };
 }
 
 /**
- * FE-14 published post page (BLG-02). Rendering (brief section 9): ISR / static rendering. The post
- * comes from a cached, cookie-free loader shared by every visitor and revalidated by its post tag,
- * so the page is fast and indexable. Liking, commenting and reporting are Client Components added
- * on top of this page (BLG-05, BLG-06, GEN-09).
+ * ISR needs at least one param at build time (Cache Components). This placeholder fails isPostId,
+ * so the build renders the not-found page without calling the API; each real post is rendered on
+ * its first visit and then served from the ISR cache.
+ */
+export function generateStaticParams() {
+  return [{ id: '__placeholder__' }];
+}
+
+/**
+ * FE-14 published post page (BLG-02). Rendering (brief section 9): ISR. The HTML of each post is
+ * rendered once and cached (see generateStaticParams), from a cookie-free loader shared by every
+ * visitor and revalidated by its post tag, so the page is fast and indexable. Liking, commenting
+ * and reporting are Client Components added on top of this page (BLG-05, BLG-06, GEN-09).
  */
 export default function PostPage({ params }: PageProps<'/blog/[id]'>) {
   return (

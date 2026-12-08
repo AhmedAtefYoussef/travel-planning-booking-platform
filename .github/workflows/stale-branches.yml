@@ -1,12 +1,15 @@
 name: Stale branches
 
-# Weekly report (never deletes anything) of branches that can likely go: branches already merged into
-# develop, and branches with no commit for 14+ days and no open PR. The report is one issue labelled
-# "stale-branches", updated in place, so the team leader decides what to delete (brief 10.3:
-# feature branches are short-lived).
+# Daily report (never deletes anything) for the team leader, kept in one issue labelled "stale-branches"
+# and updated in place (brief 10.3: feature branches are short-lived; 10.7: never lose a teammate's work):
+# - branches already merged into develop: safe to delete;
+# - branches with commits not in develop and no open PR, whatever their age: unfinished work nobody is
+#   reviewing, to chase with its author. Those idle for IDLE_DAYS+ days are flagged and listed first.
+# Final sprint before the Milestone 2 deadline (11/12): daily, with a 3-day threshold. Afterwards, go
+# back to weekly ('0 7 * * 1') and a longer threshold.
 on:
   schedule:
-    - cron: '0 7 * * 1'
+    - cron: '0 7 * * *'
   workflow_dispatch:
 
 permissions:
@@ -20,7 +23,7 @@ jobs:
       contents: read
       issues: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -29,34 +32,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          IDLE_DAYS: '14'
+          IDLE_DAYS: '3'
+          KEEP: '^(main|develop|docs/milestone-1-swagger-evidence)$'
         run: |
           set -euo pipefail
-          keep='^(main|develop|docs/milestone-1-swagger-evidence)$'
           open_heads=$(gh pr list --repo "$REPO" --state open --limit 200 --json headRefName --jq '.[].headRefName')
-          cutoff=$(date -d "-$IDLE_DAYS days" +%s)
-
-          merged=""; idle=""
-          while read -r ref date author; do
-            name=${ref#origin/}
-            [[ "$name" =~ $keep || "$name" == HEAD ]] && continue
-            grep -qxF "$name" <<<"$open_heads" && continue
-            if git merge-base --is-ancestor "$ref" origin/develop; then
-              merged+="| \`$name\` | $(date -d "@$date" +%F) | $author |\n"
-            elif [ "$date" -lt "$cutoff" ]; then
-              idle+="| \`$name\` | $(date -d "@$date" +%F) | $author | $(git rev-list --count origin/develop.."$ref") |\n"
-            fi
-          done < <(git for-each-ref --format='%(refname:short) %(committerdate:unix) %(authorname)' refs/remotes/origin | tr -s ' ' | awk '{d=$2; $2=""; print $1, d, substr($0, index($0,$3))}')
-
-          body="<!-- stale-branches-report -->\nGenerated $(date -u +'%F %H:%M UTC') by the weekly **Stale branches** workflow. Nothing is deleted automatically.\n\n"
-          body+="### Merged into develop (safe to delete)\n| Branch | Last commit | Author |\n|---|---|---|\n${merged:-| none | | |\n}\n"
-          body+="### No commit for ${IDLE_DAYS}+ days and no open PR\n| Branch | Last commit | Author | Commits not in develop |\n|---|---|---|---|\n${idle:-| none | | | |\n}\n"
-          body+="Delete one with \`git push origin --delete <branch>\` after checking with its author."
-          printf '%b' "$body" > report.md
+          bash .github/scripts/stale-branches-report.sh "$open_heads" > report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
 
           gh label create stale-branches --repo "$REPO" --color C5DEF5 \
-            --description "Weekly stale-branch report" 2>/dev/null || true
+            --description "Daily stale-branch report" 2>/dev/null || true
           issue=$(gh issue list --repo "$REPO" --label stale-branches --state open --json number --jq '.[0].number // empty')
           if [ -n "$issue" ]; then
             gh issue edit "$issue" --repo "$REPO" --body-file report.md >/dev/null

@@ -13,6 +13,7 @@ import {
   type PayableBooking,
 } from '../src/common/contracts';
 import { FlightBooking, HotelReservation } from '../src/modules/bookings';
+import { Hotel } from '../src/modules/hotels';
 import {
   loadReferenceDataset,
   ReferenceSeedService,
@@ -291,6 +292,43 @@ describe('Booking policies (e2e): PAY-02, PAY-04', () => {
         version: 'ffffffffffffffff',
       }).expect(409);
       expect(other.body.code).toBe('POLICIES_CHANGED');
+    });
+
+    it('refuses acceptance of a hold whose hotel has no check-in/check-out times (409 HOTEL_POLICIES_INCOMPLETE), so it cannot be paid (HTL-09)', async () => {
+      const hotels = app.get<Model<Hotel>>(getModelToken(Hotel.name));
+      const id = await holdHotel(owner); // held while the hotel still had its times
+      const shown = await policies(owner, 'hotel', id).expect(200);
+      await hotels.updateOne(
+        { _id: hotelId },
+        { $set: { checkInTime: null, checkOutTime: null } },
+      );
+      try {
+        const res = await accept(owner, 'hotel', id, {
+          accepted: true,
+          version: shown.body.version,
+        }).expect(409);
+        expect(res.body.code).toBe('HOTEL_POLICIES_INCOMPLETE');
+        expect(
+          (await reservations.findById(id).lean())?.policiesAcceptedAt,
+        ).toBeNull();
+        // Payment requires the acceptance (PAY-01 gate), so it is refused too.
+        const pay = await http()
+          .post('/api/payments')
+          .set('Cookie', owner.cookie)
+          .send({ bookingType: 'HOTEL', bookingId: id })
+          .expect(409);
+        expect(pay.body.code).toBe('POLICIES_NOT_ACCEPTED');
+      } finally {
+        await hotels.updateOne(
+          { _id: hotelId },
+          { $set: { checkInTime: '14:00', checkOutTime: '12:00' } },
+        );
+      }
+      // With its times back the same hold can be accepted.
+      await accept(owner, 'hotel', id, {
+        accepted: true,
+        version: shown.body.version,
+      }).expect(200);
     });
 
     it('requires the checkbox: accepted must be true (400 on accepted), and a version', async () => {

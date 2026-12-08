@@ -14,8 +14,7 @@ import type {
 } from '../model/types';
 
 export type LoadResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; status: number; code?: string };
+  { ok: true; data: T } | { ok: false; status: number; code?: string };
 
 const NETWORK_FAILURE = { ok: false, status: 0 } as const;
 

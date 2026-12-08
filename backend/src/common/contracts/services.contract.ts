@@ -249,6 +249,11 @@ export interface FlightBookingsLookup {
   /** Bookings on this flight whose status is Confirmed (GEN-11). */
   confirmedBookings(flightId: string): Promise<ConfirmedFlightBooking[]>;
   /**
+   * FLT-05: whether the flight has ever had a booking, whatever its status now (Pending Payment,
+   * Confirmed, Completed, Cancelled). An Expired hold never became a booking, so it does not count.
+   */
+  hasEverBeenBooked(flightId: string): Promise<boolean>;
+  /**
    * FLT-05: copy a flight's new times into the Pending Payment and Confirmed bookings that hold it
    * (the segment times, and the booking's startsAt/endsAt). Completion (GEN-11), the cancellation
    * window and refund tier (FLT-26), My bookings grouping (FLT-25) and the e-ticket (FLT-23) all read

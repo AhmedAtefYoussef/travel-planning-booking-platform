@@ -25,6 +25,7 @@ describe('FlightScheduleNotifier (FLT-05)', () => {
   it('notifies every user with a Confirmed booking, linking to their booking', async () => {
     const bookings: FlightBookingsLookup = {
       syncFlightTimes: jest.fn(),
+      hasEverBeenBooked: jest.fn(),
       confirmedBookings: jest.fn(() =>
         Promise.resolve([
           { bookingId: 'b1', userId: 'u1' },
@@ -59,6 +60,7 @@ describe('FlightScheduleNotifier (FLT-05)', () => {
       {
         confirmedBookings: () => Promise.resolve([]),
         syncFlightTimes: jest.fn(),
+        hasEverBeenBooked: jest.fn(),
       },
       { notify: jest.fn(), notifyMany },
     );
@@ -77,6 +79,7 @@ describe('FlightScheduleNotifier (FLT-05)', () => {
     const notifier = new FlightScheduleNotifier(
       {
         syncFlightTimes: jest.fn(),
+        hasEverBeenBooked: jest.fn(),
         confirmedBookings: () =>
           Promise.resolve([{ bookingId: 'b', userId: 'u' }]),
       },
@@ -92,7 +95,11 @@ describe('FlightScheduleNotifier (FLT-05)', () => {
   it('syncs the bookings through the lookup and lets a failure through (FLT-05)', async () => {
     const syncFlightTimes = jest.fn(() => Promise.resolve(2));
     const notifier = new FlightScheduleNotifier(
-      { confirmedBookings: jest.fn(), syncFlightTimes },
+      {
+        confirmedBookings: jest.fn(),
+        syncFlightTimes,
+        hasEverBeenBooked: jest.fn(),
+      },
       { notify: jest.fn(), notifyMany: jest.fn() },
     );
     const dep = new Date('2027-12-01T14:00:00Z');

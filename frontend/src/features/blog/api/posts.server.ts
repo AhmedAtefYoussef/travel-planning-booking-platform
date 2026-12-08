@@ -1,19 +1,13 @@
 import 'server-only';
 import { cacheLife, cacheTag } from 'next/cache';
 import createClient from 'openapi-fetch';
+import { toApiError } from '@/shared/api/errors';
 import type { Page, paths, Schemas } from '@/shared/api/types';
 import { readServerEnv } from '@/shared/config/env';
 import { postCacheTag } from '../model/paths';
 
 export type PostSummary = Schemas['PostSummaryDto'];
 export type Post = Schemas['PostDto'];
-
-export type LoadResult<T> =
-  { ok: true; data: T } | { ok: false; reason: string };
-
-/** Shown when the API cannot be reached at all (connection refused, reset, DNS). */
-const UNREACHABLE =
-  'The blog is not reachable right now. Please try again in a moment.';
 
 /**
  * The public blog endpoints need no session, so these loaders send no cookies (the pages stay
@@ -24,46 +18,31 @@ function publicApi() {
   return createClient<paths>({ baseUrl: readServerEnv().BACKEND_URL });
 }
 
-function reasonOf(error: unknown): string {
-  return error && typeof error === 'object' && 'message' in error
-    ? String(error.message)
-    : UNREACHABLE;
-}
-
-type PageBody = Omit<Page<PostSummary>, 'items'> & { items?: PostSummary[] };
-
-async function loadPage(
-  call: () => Promise<{ data?: PageBody; error?: unknown }>,
-): Promise<LoadResult<Page<PostSummary>>> {
-  try {
-    const { data, error } = await call();
-    return data
-      ? { ok: true, data: { ...data, items: data.items ?? [] } }
-      : { ok: false, reason: reasonOf(error) };
-  } catch {
-    return { ok: false, reason: UNREACHABLE };
-  }
-}
-
 /**
  * BLG-02: one page of published posts, newest first. Rendered per request (dynamic SSR), so counts
- * and new posts are always live.
+ * and new posts are always live. A failure throws (an ApiError, or the network error), so the
+ * route's error boundary shows what went wrong with a Retry button (GEN-16).
  */
-export function listPosts(page: number) {
-  return loadPage(() =>
-    publicApi().GET('/api/posts', { params: { query: { page } } }),
-  );
+export async function listPosts(page: number): Promise<Page<PostSummary>> {
+  const { data, error, response } = await publicApi().GET('/api/posts', {
+    params: { query: { page } },
+  });
+  if (!data) throw toApiError(response, error);
+  return { ...data, items: data.items ?? [] };
 }
 
 /**
- * BLG-02: one published post, cached and shared by all visitors (ISR, brief section 9). It is tagged
- * with the post id so an edit, delete or new comment can revalidate exactly this post; otherwise it
- * refreshes within minutes. Drafts, hidden posts and unknown ids are null ("not found"). A failure
- * throws instead of returning, so an outage is never cached; the route's error boundary offers a retry.
+ * BLG-02: one published post, cached and shared by all visitors (ISR, brief section 9). Drafts,
+ * hidden posts and unknown ids are null ("not found"). A failure throws instead of returning, so an
+ * outage is never cached; the route's error boundary offers a retry.
+ *
+ * The cache is short so a post an admin hides (GEN-10), its author deletes (BLG-04) or whose author
+ * is deactivated (ACC-12) disappears within minutes even without revalidation. The Server Actions
+ * for those changes must also call `updateTag(postCacheTag(id))`, which drops it at once.
  */
 export async function getPublishedPost(id: string): Promise<Post | null> {
   'use cache';
-  cacheLife('minutes');
+  cacheLife({ stale: 60, revalidate: 60, expire: 300 });
   cacheTag(postCacheTag(id));
   const { data, response } = await publicApi().GET('/api/posts/{id}', {
     params: { path: { id } },

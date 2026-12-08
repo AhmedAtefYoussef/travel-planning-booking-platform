@@ -1,6 +1,7 @@
 import { Heart, MessageSquare } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { Card } from '@/shared/ui/card';
 import type { PostSummary } from '../api/posts.server';
 import { countLabel, formatPostDate } from '../model/format';
 import { postPath } from '../model/paths';
@@ -46,22 +47,27 @@ export function PostByline({
  */
 export function PostCard({ post }: { post: PostSummary }) {
   return (
-    <article className="grid gap-3 rounded-xl border bg-card p-5 text-card-foreground">
-      <div className="grid gap-1">
-        <h2 className="text-lg leading-snug font-semibold">
-          <Link
-            href={postPath(post.id) as Route}
-            className="rounded-sm hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-          >
-            {post.title}
-          </Link>
-        </h2>
-        <PostByline post={post} />
-      </div>
-      <p className="text-muted-foreground">{post.excerpt}</p>
-      <TagList tags={post.tags} />
-      <PostCounts likeCount={post.likeCount} commentCount={post.commentCount} />
-    </article>
+    <Card className="text-base">
+      <article className="grid gap-3 px-5 py-1">
+        <div className="grid gap-1">
+          <h2 className="text-lg leading-snug font-semibold">
+            <Link
+              href={postPath(post.id) as Route}
+              className="rounded-sm hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              {post.title}
+            </Link>
+          </h2>
+          <PostByline post={post} />
+        </div>
+        <p className="text-muted-foreground">{post.excerpt}</p>
+        <TagList tags={post.tags} postTitle={post.title} />
+        <PostCounts
+          likeCount={post.likeCount}
+          commentCount={post.commentCount}
+        />
+      </article>
+    </Card>
   );
 }
 

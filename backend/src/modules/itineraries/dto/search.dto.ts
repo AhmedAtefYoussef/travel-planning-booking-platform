@@ -374,4 +374,11 @@ export class ItineraryFlightsDto {
     description: 'Destination city -> origin (ROUND_TRIP only)',
   })
   return!: FlightResultPageDto | null;
+
+  @ApiPropertyOptional({
+    example: false,
+    description:
+      'true when a city with several airports had more flights on a route than the merge reads (20 pages of 10 per route), so some flights are missing from the lists; narrow the search (dates, cabin, party) to see them. Always false for a one-airport city.',
+  })
+  truncated?: boolean;
 }

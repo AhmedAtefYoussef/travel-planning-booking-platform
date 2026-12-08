@@ -222,13 +222,16 @@ export class UsersService {
   }
 
   /**
-   * BLG-09: ids of the accounts whose name matches `pattern`, at most `limit` of them, so the blog can
+   * BLG-09: ids of the accounts among `candidateIds` whose name matches `pattern`, so the blog can
    * search posts by author name without reading the users collection itself. Only ids leave this module.
    */
-  async findIdsByName(pattern: RegExp, limit: number): Promise<string[]> {
+  async findIdsByName(
+    pattern: RegExp,
+    candidateIds: string[],
+  ): Promise<string[]> {
+    if (candidateIds.length === 0) return [];
     const users = await this.users
-      .find({ name: pattern }, { _id: 1 })
-      .limit(limit)
+      .find({ _id: { $in: candidateIds }, name: pattern }, { _id: 1 })
       .lean<{ _id: Types.ObjectId }[]>()
       .exec();
     return users.map((u) => u._id.toHexString());

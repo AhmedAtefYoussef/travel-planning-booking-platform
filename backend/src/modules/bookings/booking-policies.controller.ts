@@ -84,7 +84,7 @@ export class BookingPoliciesController {
     summary:
       "PAY-02 Accept the provider's policies (payment is blocked until then)",
     description:
-      'The acceptance checkbox: `accepted` must be true, and `version` must be the one GET .../policies returned, so terms that changed in between are never accepted unseen (409: review them again). The acceptance is stored with a timestamp and a snapshot of the terms, which later refunds use (PAY-03). Only while the booking is PENDING_PAYMENT with time left on its hold (409 HOLD_EXPIRED otherwise). A repeat keeps the first acceptance.',
+      'The acceptance checkbox: `accepted` must be true, and `version` must be the one GET .../policies returned, so terms that changed in between are never accepted unseen (409: review them again). The acceptance is stored with a timestamp and a snapshot of the terms, which later refunds use (PAY-03). Only while the booking is PENDING_PAYMENT with time left on its hold (409 HOLD_EXPIRED otherwise). A repeat keeps the first acceptance. A hotel reservation whose hotel has not set its check-in and check-out times cannot be accepted (409 HOTEL_POLICIES_INCOMPLETE), so it cannot be paid either.',
   })
   @ApiParam(TYPE_PARAM)
   @ApiParam({ name: 'id', description: 'Booking or reservation id' })

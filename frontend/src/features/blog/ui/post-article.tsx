@@ -16,7 +16,7 @@ export function PostArticle({ post }: { post: Post }) {
           {post.title}
         </h1>
         <PostByline post={post} />
-        <TagList tags={post.tags} />
+        <TagList tags={post.tags} postTitle={post.title} />
       </header>
 
       {post.images.length > 0 ? (
@@ -25,7 +25,7 @@ export function PostArticle({ post }: { post: Post }) {
           className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
         >
           {post.images.map((src, index) => (
-            <li key={src}>
+            <li key={`${index}-${src}`}>
               {/* eslint-disable-next-line @next/next/no-img-element -- user uploads served by the API, sizes unknown */}
               <img
                 src={src}

@@ -90,7 +90,7 @@ describe('HotelBookingCard', () => {
   });
 });
 
-describe('BookingListView', () => {
+describe('BookingListView (GEN-04 empty states, GEN-16 error states)', () => {
   it('shows the empty state of the group with a search action', () => {
     render(
       <BookingListView

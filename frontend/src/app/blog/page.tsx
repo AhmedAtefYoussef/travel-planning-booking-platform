@@ -16,7 +16,8 @@ type SearchParams = Record<string, string | string[] | undefined>;
  * FE-14 blog listing (BLG-02): published posts, newest first, 10 per page (GEN-05). Rendering
  * (brief section 9): dynamic SSR. The header is the static shell; the list depends on the URL and on
  * live likes and comments, so it renders per request inside Suspense and is never cached. The page
- * lives in the URL, so Back returns to it (GEN-14).
+ * lives in the URL, so Back returns to it (GEN-14). A load failure is thrown to error.tsx, which
+ * offers Retry (GEN-16).
  */
 export default function BlogPage({ searchParams }: PageProps<'/blog'>) {
   return (
@@ -38,12 +39,10 @@ async function Results({
   searchParams: Promise<SearchParams>;
 }) {
   const page = parsePage((await searchParams).page);
-  const result = await listPosts(page);
   return (
     <PostResults
-      result={result}
+      result={await listPosts(page)}
       hrefFor={blogHref}
-      errorTitle="Posts could not be loaded"
       empty={{
         title: 'No posts yet',
         description: 'Published travel stories will appear here, newest first.',
