@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { applyApiErrors } from '@/shared/forms/api-errors';
+import { formErrorFor } from '@/shared/forms/use-save';
 import { Button } from '@/shared/ui/button';
+import { FormAlert } from '@/shared/ui/form-alert';
 import { FormField } from '@/shared/ui/form-field';
 import {
   Select,
@@ -28,6 +30,10 @@ import {
 
 type DayFormProps = {
   cities: readonly City[];
+  /** Why the city list is missing, if it failed to load; the form then offers "Try again". */
+  citiesError?: string | null;
+  /** Reloads the page's data (and with it the city list). */
+  onRetryCities?: () => void;
   /** The itinerary's countries, in order: the picker lists their cities. */
   countryCodes: readonly string[];
   countryNames: Readonly<Record<string, string>>;
@@ -45,6 +51,8 @@ type DayFormProps = {
  */
 export function DayForm({
   cities,
+  citiesError = null,
+  onRetryCities,
   countryCodes,
   countryNames,
   defaultValues,
@@ -71,16 +79,29 @@ export function DayForm({
     try {
       await onSubmit(values);
     } catch (e) {
-      setRootError(applyApiErrors(e, form.setError, DAY_FORM_FIELDS));
+      setRootError(
+        formErrorFor(e, applyApiErrors(e, form.setError, DAY_FORM_FIELDS)),
+      );
     }
   });
 
   return (
     <form onSubmit={submit} noValidate className="grid gap-5">
-      {rootError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {rootError}
-        </p>
+      <FormAlert message={rootError} />
+      {citiesError ? (
+        <div className="grid justify-items-start gap-2">
+          <FormAlert message={citiesError} className="w-full" />
+          {onRetryCities ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onRetryCities}
+            >
+              Try again
+            </Button>
+          ) : null}
+        </div>
       ) : null}
 
       <FormField
@@ -108,9 +129,11 @@ export function DayForm({
                 >
                   <SelectValue
                     placeholder={
-                      groups.length === 0
-                        ? 'No cities available for these countries'
-                        : 'Choose a city'
+                      citiesError
+                        ? 'Cities could not be loaded'
+                        : groups.length === 0
+                          ? 'No cities available for these countries'
+                          : 'Choose a city'
                     }
                   />
                 </SelectTrigger>
@@ -167,7 +190,11 @@ export function DayForm({
         >
           Cancel
         </Button>
-        <Button type="submit" disabled={isSubmitting}>
+        <Button
+          type="submit"
+          // Without the city list a new day has no city to choose; an existing day keeps its own.
+          disabled={isSubmitting || (citiesError !== null && !currentCity)}
+        >
           {isSubmitting ? <Spinner label="Saving" /> : null}
           {submitLabel}
         </Button>

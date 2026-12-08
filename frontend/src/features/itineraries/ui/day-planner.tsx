@@ -60,12 +60,15 @@ import {
   type Itinerary,
   type ItineraryDay,
 } from '../model/days';
+import { errorText, withErrorText } from '../model/error-text';
 import { DayForm } from './day-form';
 import { CityGroupSection, DayCard } from './itinerary-days-view';
 
 type DayPlannerProps = {
   itinerary: Itinerary;
   cities: readonly City[];
+  /** Set when the city list failed to load: the day dialog says so and offers "Try again". */
+  citiesError?: string | null;
   countryNames: Readonly<Record<string, string>>;
 };
 
@@ -79,6 +82,7 @@ type DayPlannerProps = {
 export function DayPlanner({
   itinerary,
   cities,
+  citiesError = null,
   countryNames,
 }: DayPlannerProps) {
   const router = useRouter();
@@ -107,7 +111,7 @@ export function DayPlanner({
       startTransition(() => router.refresh());
       return;
     }
-    toast.error(isApiError(e) ? e.message : fallback);
+    toast.error(isApiError(e) ? errorText(e) : fallback);
   }
 
   async function move(change: MoveDayBody | null) {
@@ -215,7 +219,7 @@ export function DayPlanner({
                         } catch (e) {
                           if (isApiError(e) && e.status === 409)
                             startTransition(() => router.refresh());
-                          throw e;
+                          throw withErrorText(e);
                         }
                       }}
                     />
@@ -238,6 +242,8 @@ export function DayPlanner({
           {adding ? (
             <DayForm
               cities={cities}
+              citiesError={citiesError}
+              onRetryCities={() => startTransition(() => router.refresh())}
               countryCodes={plan.countries}
               countryNames={countryNames}
               defaultValues={{
@@ -272,6 +278,8 @@ export function DayPlanner({
           {editing ? (
             <DayForm
               cities={cities}
+              citiesError={citiesError}
+              onRetryCities={() => startTransition(() => router.refresh())}
               countryCodes={plan.countries}
               countryNames={countryNames}
               defaultValues={{ cityId: editing.cityId, notes: editing.notes }}
@@ -335,16 +343,17 @@ function SortableDay({
         isDragging && 'relative z-10 shadow-lg ring-2 ring-ring/40',
       )}
       handle={
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon-sm"
           ref={setActivatorNodeRef}
           {...attributes}
           {...listeners}
           aria-label={`Reorder ${name}`}
-          className="mt-0.5 flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-0.5 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
         >
-          <GripVertical aria-hidden="true" className="size-4" />
-        </button>
+          <GripVertical aria-hidden="true" />
+        </Button>
       }
       actions={
         <>
@@ -370,6 +379,7 @@ function SortableDay({
             variant="ghost"
             size="icon-sm"
             aria-label={`Edit ${name}`}
+            disabled={disabled}
             onClick={onEdit}
           >
             <Pencil aria-hidden="true" />
@@ -380,6 +390,7 @@ function SortableDay({
                 variant="ghost"
                 size="icon-sm"
                 aria-label={`Delete ${name}`}
+                disabled={disabled}
                 className="text-destructive hover:text-destructive"
               >
                 <Trash2 aria-hidden="true" />

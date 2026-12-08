@@ -3411,3 +3411,22 @@ subagent wrote most model tests. Browser testing found and fixed a hydration mis
 ids, and confirmed the drag, keyboard, button, rollback-on-error and 60-day paths. I reviewed the
 code and ran lint, typecheck, tests, the build and the flows against a local throwaway database.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-05, ITN-08, GEN-16 (TRVL-155)
+Prompt:
+Address Ahmed's review of #218: when the city list fails, say so in the day dialog with "Try again"
+instead of an empty picker, use the shared GEN-16 helpers for the day form and the planner's toasts,
+keep Edit and Delete disabled while a move is in flight, make the drag handle a ghost Button, and
+add an RTL test for Move up with the optimistic order and its rollback. Rebase onto develop.
+How the output was used:
+Claude rebuilt the branch on the rebased #217 with only its own changes, made loadCitiesFor return
+a failure (any failed page fails the list, no memoisation), showed FormAlert + Try again in the
+day dialog and blocked adding a day without cities, switched the form and toasts to FormAlert,
+formErrorFor and errorText, and added day-planner.test.tsx (optimistic move, rollback with a toast,
+keyboard pick-up, city-list failure). I reviewed the diff and ran format, lint, typecheck, tests and
+the build.
+================================================

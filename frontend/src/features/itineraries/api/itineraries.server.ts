@@ -73,29 +73,34 @@ export const loadCountries = cache(async (): Promise<Country[]> => {
   }
 });
 
+/** Shown in the day dialog when the city list could not be loaded (GEN-16). */
+export const CITIES_UNAVAILABLE =
+  "The city list could not be loaded, so a day's city cannot be chosen right now.";
+
 /**
  * ITN-05: the predefined cities (Cities.csv, shared with hotels and airports) of the given countries,
- * for the day city picker. A country whose list fails to load contributes no cities.
+ * for the day city picker. Any failed page makes the whole result a failure, so the picker never
+ * shows a silently shortened list; the day dialog then offers "Try again". Called once per page
+ * render, so it is not memoised.
  */
-export const loadCitiesFor = cache(
-  async (countryCodes: readonly string[]): Promise<City[]> => {
-    try {
-      const api = await serverApi();
-      const lists = await Promise.all(
-        countryCodes.map((countryCode) =>
-          fetchAllPages(
-            async (page) =>
-              (
-                await api.GET('/api/cities', {
-                  params: { query: { countryCode, page } },
-                })
-              ).data,
-          ),
-        ),
-      );
-      return lists.flat();
-    } catch {
-      return [];
-    }
-  },
-);
+export async function loadCitiesFor(
+  countryCodes: readonly string[],
+): Promise<LoadResult<City[]>> {
+  try {
+    const api = await serverApi();
+    const lists = await Promise.all(
+      countryCodes.map((countryCode) =>
+        fetchAllPages(async (page) => {
+          const { data, response } = await api.GET('/api/cities', {
+            params: { query: { countryCode, page } },
+          });
+          if (!response.ok || !data) throw new Error(CITIES_UNAVAILABLE);
+          return data;
+        }),
+      ),
+    );
+    return { ok: true, data: lists.flat() };
+  } catch {
+    return { ok: false, reason: CITIES_UNAVAILABLE };
+  }
+}

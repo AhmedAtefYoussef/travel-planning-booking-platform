@@ -50,7 +50,7 @@ export default async function MyItineraryPage({
   ]);
   if (!result.ok && result.notFound) notFound();
   const countryNames = new Map(countries.map((c) => [c.code, c.name]));
-  const cities = result.ok ? await loadCitiesFor(result.data.countries) : [];
+  const cities = result.ok ? await loadCitiesFor(result.data.countries) : null;
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
@@ -127,7 +127,8 @@ export default async function MyItineraryPage({
           <DayPlanner
             key={result.data.updatedAt}
             itinerary={result.data}
-            cities={cities}
+            cities={cities?.ok ? cities.data : []}
+            citiesError={cities && !cities.ok ? cities.reason : null}
             countryNames={Object.fromEntries(countryNames)}
           />
         </>
