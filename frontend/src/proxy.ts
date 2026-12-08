@@ -67,6 +67,9 @@ const DETAIL_PAGES: readonly { page: RegExp; api: string }[] = [
 const MONGO_ID = /^[a-f0-9]{24}$/i;
 
 /** A 404 response when the page's resource does not exist; undefined to render the page as usual. */
+/** Upper bound for the detail-page existence check before the page streams. */
+const PRECHECK_TIMEOUT_MS = 3000;
+
 async function missingResource(request: NextRequest) {
   const { pathname } = request.nextUrl;
   for (const { page, api } of DETAIL_PAGES) {
@@ -77,6 +80,8 @@ async function missingResource(request: NextRequest) {
       const res = await fetch(`${readServerEnv().BACKEND_URL}${api}${id}`, {
         headers: { cookie: request.headers.get('cookie') ?? '' },
         cache: 'no-store',
+        // A slow API must not hold up the page: on timeout the page renders as before.
+        signal: AbortSignal.timeout(PRECHECK_TIMEOUT_MS),
       });
       // Any other answer (401, 5xx) is left to the page, which shows its own state.
       return res.status === 404 || res.status === 400
@@ -114,7 +119,8 @@ function limitRequestBody(request: NextRequest) {
       error: 'Payload Too Large',
       code: 'PAYLOAD_TOO_LARGE',
       message,
-      fieldErrors: [{ field: 'images', message }],
+      // The body is rejected as a whole, so no single form field is blamed (posts send `images`, airlines `logo`).
+      fieldErrors: [],
       path: request.nextUrl.pathname,
       timestamp: new Date().toISOString(),
     },

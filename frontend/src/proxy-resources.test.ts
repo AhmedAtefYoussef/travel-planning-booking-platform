@@ -71,6 +71,20 @@ describe('FLT-17 and HTL-02 detail pages answer 404 before streaming', () => {
     expect(isNext(await proxy(req(`/hotels/${ID}`)))).toBe(true);
   });
 
+  it('gives up on a slow API and renders the page as usual', async () => {
+    const fetchMock = vi.fn(
+      async (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('timed out', 'TimeoutError')),
+          );
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    expect(isNext(await proxy(req(`/flights/${ID}`)))).toBe(true);
+    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
+  }, 10_000);
+
   it('does not check the list pages', async () => {
     const fetchMock = stubApi(() => 404);
     expect(isNext(await proxy(req('/flights?from=CAI')))).toBe(true);
@@ -126,9 +140,7 @@ describe('GEN-08 oversized uploads', () => {
       path: '/api/posts/abc/images',
     });
     expect(typeof body.message).toBe('string');
-    expect(body.fieldErrors).toEqual([
-      { field: 'images', message: body.message },
-    ]);
+    expect(body.fieldErrors).toEqual([]);
   });
 
   it('lets a body at the limit through, the API stays the authority', async () => {
