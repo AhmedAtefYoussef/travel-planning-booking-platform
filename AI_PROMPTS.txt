@@ -3265,3 +3265,14 @@ Explain how the stale-branch issue helps the project, then open a PR to make it 
 How the output was used:
 Claude noted the report had said "none" every week: merged branches are auto-deleted, and a 14-day idle threshold cannot trigger before the 11/12 deadline, so it missed the eight branches holding unmerged work with no open PR. It moved the report into a tested script, runs it daily with a 3-day threshold, and lists every unmerged branch without a PR, longest idle first, with idle ones flagged. I checked the output against the live branches and a temporary merged ref.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5 subagent, Claude Opus 5.5 lead)
+Related Requirement: FLT-01, HTL-01, ACC-13
+Prompt:
+Close FE-8: add the admin's "New airline" and "New hotel" forms on /admin/providers, with client-side validation that mirrors the backend DTOs, server error mapping, tests, and a shortcut to create the new provider's moderator.
+How the output was used:
+Claude added two dialogs on the providers page that call POST /api/airlines and POST /api/hotels through the typed client. They validate name, code, address, city (country and city selects from the cached reference data), star class, description and amenities with the DTO limits, show the API's fieldErrors and a duplicate airline code next to their inputs, disable the buttons while saving, toast on success and refresh the list. After creating, a panel offers "Create moderator for this airline/hotel", which opens the existing create-moderator dialog with that provider and role preselected (the dialog gained optional initialProvider, defaultOpen and onClose props). Logo and photos are not part of creation because the API accepts only URLs returned by the GEN-08 upload after the provider exists. I reviewed the diff and ran format, lint, typecheck, the vitest suite with coverage and next build.
+================================================
