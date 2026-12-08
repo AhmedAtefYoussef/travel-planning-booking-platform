@@ -3265,3 +3265,14 @@ Explain how the stale-branch issue helps the project, then open a PR to make it 
 How the output was used:
 Claude noted the report had said "none" every week: merged branches are auto-deleted, and a 14-day idle threshold cannot trigger before the 11/12 deadline, so it missed the eight branches holding unmerged work with no open PR. It moved the report into a tested script, runs it daily with a 3-day threshold, and lists every unmerged branch without a PR, longest idle first, with idle ones flagged. I checked the output against the live branches and a temporary merged ref.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5 lead, Sonnet 5.5 fix subagent)
+Related Requirement: ITN-21, ITN-14, HTL-16, GEN-02
+Prompt:
+Fix the Swagger document of the public budget summary (GET /api/itineraries/public/{id}/budget-summary listed cookie security and 401/403 although guests can call it), remove stale "stub auth until ACC-11" comments, describe the real cookie auth in the Swagger text, and complete the env example.
+How the output was used:
+The class-level Roles(User) of BudgetsController could not be undone by a method-level Public(), so the guest route moved into its own PublicBudgetsController (the PublicItinerariesController pattern): same path, same behaviour, now documented with no security and no 401/403, while every protected budget route keeps its docs. A new unit spec asserts both, and the existing e2e still covers guest 200 and private/hidden/unknown 404. The Swagger description now names the access_token cookie from POST /api/auth/login and mentions x-dev-user only as a dev-only fallback under AUTH_STUB=true; RATE_LIMIT_ENABLED and TRUST_PROXY are now real lines in .env.example (SWAGGER_ENABLED stays commented so production keeps Swagger off by default), and the HTL-16 two-room example now points at GET /api/hotels/{id}/rooms/available. I regenerated docs/api/openapi.json and ran format, lint, typecheck, unit and e2e tests and npm run verify.
+================================================
