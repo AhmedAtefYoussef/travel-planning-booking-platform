@@ -28,7 +28,10 @@ export function NotificationBell({
   className?: string;
 }) {
   const { state } = useAuth();
-  const signedIn = state.status === 'authenticated';
+  // While an admin-set password is pending every API call but the change is refused with 403
+  // PASSWORD_CHANGE_REQUIRED (ACC-07a), so there is nothing to poll and no page to link to yet.
+  const signedIn =
+    state.status === 'authenticated' && !state.user.mustChangePassword;
   const [count, setCount] = useState(0);
 
   const refresh = useCallback(async () => {

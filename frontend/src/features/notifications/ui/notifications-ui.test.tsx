@@ -9,10 +9,14 @@ const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh }) }));
 
 let status = 'authenticated';
+let mustChangePassword = false;
 vi.mock('@/features/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/auth')>()),
   useAuth: () => ({
-    state: { status, user: status === 'authenticated' ? {} : null },
+    state: {
+      status,
+      user: status === 'authenticated' ? { mustChangePassword } : null,
+    },
   }),
 }));
 
@@ -44,6 +48,7 @@ const NOW = '2026-12-03T12:00:00.000Z';
 
 beforeEach(() => {
   status = 'authenticated';
+  mustChangePassword = false;
   push.mockReset();
   refresh.mockReset();
   toast.success.mockReset();
@@ -53,6 +58,13 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('NotificationBell (FE-04)', () => {
+  it('stays away while a temporary password is pending (ACC-07a)', () => {
+    mustChangePassword = true;
+    render(<NotificationBell />);
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(apiMocks.fetchUnreadCount).not.toHaveBeenCalled();
+  });
+
   it('shows the unread count and links to the page', async () => {
     apiMocks.fetchUnreadCount.mockResolvedValue(3);
     render(<NotificationBell />);
