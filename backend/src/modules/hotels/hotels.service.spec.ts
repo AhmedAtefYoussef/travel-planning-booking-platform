@@ -132,7 +132,7 @@ describe('HotelsService (HTL-01)', () => {
     expect(model.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: id, isActive: true },
       { $set: { name: 'Nile View Grand', amenities: ['WiFi'] } },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
     expect(hotel.address).toBe('12 Corniche El Nil');
     expect(dto).toMatchObject({ name: 'Nile View Grand', amenities: ['WiFi'] });
@@ -220,7 +220,7 @@ describe('HotelsService.setPolicies: HTL-09, HTL-10', () => {
     expect(model.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: id, isActive: true },
       { $set: policy },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
     expect(dto).toMatchObject(policy);
   });

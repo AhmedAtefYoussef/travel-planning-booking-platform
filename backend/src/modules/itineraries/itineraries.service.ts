@@ -144,7 +144,7 @@ export class ItinerariesService {
       .findOneAndUpdate(
         { _id: id, ownerId: new Types.ObjectId(user.id) },
         { $set: changes },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
       .exec();
     if (!updated) throw itineraryNotFound();
@@ -177,7 +177,7 @@ export class ItinerariesService {
         .deleteMany({ itineraryId: itinerary._id }, { session })
         .exec();
     });
-    await this.budgets?.deleteForItinerary(itinerary.id as string);
+    await this.budgets?.deleteForItinerary(itinerary.id);
     await this.deleteUnusedImages(activities.flatMap((a) => a.images ?? []));
   }
 
