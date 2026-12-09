@@ -23,6 +23,12 @@ git push -u origin feature/FLT-11-flight-search
 
 Sync with `develop` often (`git pull --rebase origin develop`). Resolve conflicts carefully and never drop a teammate's work.
 
+**Never rewrite history someone else depends on.**
+- Rebase and force-push (`--force-with-lease`, never plain `--force`) only on your own branch, and only while no one else has built on it.
+- Do not force-push a teammate's branch, a branch another PR is stacked on, `develop` or `main`. To update one of those, merge `develop` into it (`git merge origin/develop`) and push normally.
+- Before pushing a conflict resolution, check that every one of the teammate's changes is still there (`git diff origin/develop...HEAD`).
+- A PR merges only when every required check is green. If a check is wrong, fix the check in its own PR; do not merge past it.
+
 ## Commits
 
 [Conventional Commits](https://www.conventionalcommits.org/) with a module scope, plus the requirement ID at the end:
@@ -53,7 +59,7 @@ The allowed scopes are listed in `commitlint.config.cjs`. The husky `commit-msg`
 | `workflow-lint` | actionlint; every action pinned to a full commit SHA; tests of the governance scripts |
 | `secrets-scan`, `dependency-review`, `dependency-audit`, `codeql` | Secret leaks, vulnerable or GPL dependencies, code scanning |
 
-3. Request a review from the team leader (@AhmedAtefYoussef). They are the only reviewer, the only approval that counts (CODEOWNERS), and the only person who merges. **Do not press Merge yourself**, even when the PR shows as mergeable. Check your own diff against [docs/process/review-checklist.md](docs/process/review-checklist.md) before you ask, and resolve every important comment. Merges use **"Create a merge commit"** (what the history uses since #1). Sync your branch with `git pull --rebase origin develop` rather than merging `develop` into it, so the history does not fill with "bring develop into this branch" commits.
+3. Request a review from the team leader (@AhmedAtefYoussef). They are the only reviewer, the only approval that counts (CODEOWNERS), and the only person who merges. **Do not press Merge yourself**, even when the PR shows as mergeable. Check your own diff against [docs/process/review-checklist.md](docs/process/review-checklist.md) before you ask, and resolve every important comment. Merges use **"Create a merge commit"** (what the history uses since #1). Sync your own branch with `git pull --rebase origin develop` rather than merging `develop` into it, so the history does not fill with "bring develop into this branch" commits. A branch others depend on is the exception: merge `develop` into it (see "Never rewrite history someone else depends on").
 4. Add the label `no-trace` only for pure refactors that change no requirement behaviour.
 5. Keep PRs small and open them early: one requirement per PR, opened within a day of starting. Never stack a PR on another feature branch: CI, CodeQL and gitleaks only run for PRs into `develop` or `main`.
 6. Automation you will see on your PR:
