@@ -3447,3 +3447,22 @@ form by content type and id, with a reusable AdminContentActions component for c
 such as an already resolved report or already hidden content get clear messages. I reviewed the code,
 ran the tests, lint, typecheck and build, and resolved real reports against a local backend.
 ================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: GEN-10, GEN-09, ACC-14
+Prompt:
+Rebase the admin moderation frontend onto the stacked notifications branch and the latest develop, close the
+gaps from the verification (the admin accounts list shows a raw provider id, GEN-09 and GEN-10 are traced to a
+closed pull request) and check the reports page against the real API.
+How the output was used:
+Claude rebased the branch and kept both sides of the admin API client. The accounts section now looks up each
+moderator's airline or hotel name once through the public provider endpoints and shows it instead of the id,
+keeping the id when a provider cannot be read, with unit tests. The traceability rows for GEN-10 and ACC-14 take
+the #PR placeholder, and GEN-09 is marked partial: report buttons exist for blog posts and comments in #263,
+none for reviews and itineraries. I added a Playwright spec that creates public itineraries, reports them as
+another user, then dismisses one and hides the other as the admin after the confirmations, and ran lint,
+typecheck, unit tests and the build.
+================================================
