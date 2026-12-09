@@ -3489,3 +3489,28 @@ none for reviews and itineraries. I added a Playwright spec that creates public 
 another user, then dismisses one and hides the other as the admin after the confirmations, and ran lint,
 typecheck, unit tests and the build.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-15 (TRVL-152)
+Prompt:
+Add the free rooms for the chosen dates to the hotel page and a room picker that leads to hotel checkout.
+How the output was used:
+Claude added the stay and room-selection model (stay checks, a starting split of guests per room and the
+checkout link, tested against checkout's own parser), the free-rooms loader, the stay form, the paged room
+list and the picker with its selection bar. I checked search -> hotel -> two rooms -> checkout against the
+local demo API and ran lint, typecheck, tests and build.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5 subagent, Claude Opus 5.5 lead)
+Related Requirement: HTL-02, HTL-15, HTL-16
+Prompt:
+Close the hotel detail gaps from the Milestone 2 V&V report on Sandra's room-picker branch: rebase it onto develop, give the hotel page a title that carries the hotel's name, and prove the picked rooms reach the checkout link.
+How the output was used:
+Claude replaced the static page title with generateMetadata that reads the memoised hotel details (a hotel the API hides gets "Hotel not found", an unreachable API a generic title), and added a Playwright spec that opens the seeded hotel from a search, checks the title, picks a free room and checks that the checkout link carries the stay dates and one rooms=<id>:<adults> entry. I ran prettier, lint, typecheck, the Vitest coverage run and the new spec against the in-memory API.
+================================================
