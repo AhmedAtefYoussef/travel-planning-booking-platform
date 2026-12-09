@@ -4,8 +4,7 @@ import { ChevronDown, LogOut, UserRound } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useAuth } from '@/features/auth';
-import { ROUTES } from '@/shared/config/routes';
-import { Button } from '@/shared/ui/button';
+import { Button, buttonVariants } from '@/shared/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +15,7 @@ import {
 } from '@/shared/ui/dropdown-menu';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { ACCOUNT_LINKS } from '../model/nav';
+import { SignInLink } from './sign-in-link';
 
 /** Right side of the header: sign-in buttons for guests, the account menu for signed-in users. */
 export function AccountMenu() {
@@ -28,12 +28,15 @@ export function AccountMenu() {
   if (state.status === 'guest') {
     return (
       <div className="flex items-center gap-2">
-        <Button asChild variant="ghost">
-          <Link href={ROUTES.login as Route}>Log in</Link>
-        </Button>
-        <Button asChild>
-          <Link href={ROUTES.register as Route}>Sign up</Link>
-        </Button>
+        <SignInLink
+          page="/login"
+          className={buttonVariants({ variant: 'ghost' })}
+        >
+          Log in
+        </SignInLink>
+        <SignInLink page="/register" className={buttonVariants()}>
+          Sign up
+        </SignInLink>
       </div>
     );
   }

@@ -119,7 +119,7 @@ export class SessionsService {
           rotatedAt: now,
         },
       },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (session) {
       return {

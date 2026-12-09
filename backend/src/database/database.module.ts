@@ -1,3 +1,4 @@
+import * as os from 'node:os';
 import { Logger, Module, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection, MongooseModule } from '@nestjs/mongoose';
@@ -17,6 +18,9 @@ import { EnvironmentVariables } from '../config/env.validation';
         // Indexes (unique emails, unique room nights, ...) are part of the business rules: build them.
         autoIndex: true,
         serverSelectionTimeoutMS: 10_000,
+        // mongodb 7 loads `os` with a dynamic import(), which fails under Jest's CommonJS sandbox and leaves the
+        // handshake without client metadata (the server then rejects it). Handing the module over avoids that.
+        runtimeAdapters: { os },
         connectionFactory: (connection: Connection) => {
           connection.on('connected', () =>
             Logger.log(`MongoDB connected (${connection.name})`, 'Database'),
