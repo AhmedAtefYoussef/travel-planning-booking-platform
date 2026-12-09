@@ -81,6 +81,7 @@ export default async function ManageRoomPage({
               bookable.
             </p>
             <BookableDates
+              key={JSON.stringify(room.availability)}
               hotelId={hotelId}
               room={room}
               initialRanges={room.availability}

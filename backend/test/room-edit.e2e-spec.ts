@@ -248,9 +248,12 @@ describe('Room edit (e2e): HTL-05', () => {
       }).expect(404);
       const hotels = app.get<Model<Hotel>>(getModelToken(Hotel.name));
       await hotels.updateOne({ _id: hotelId }, { isActive: false });
-      await replace(id, mod(), { ranges: [] }).expect(403);
-      await edit(id, mod(), { beds: 3 }).expect(403);
-      await hotels.updateOne({ _id: hotelId }, { isActive: true });
+      try {
+        await replace(id, mod(), { ranges: [] }).expect(403);
+        await edit(id, mod(), { beds: 3 }).expect(403);
+      } finally {
+        await hotels.updateOne({ _id: hotelId }, { isActive: true });
+      }
     });
   });
 
@@ -274,8 +277,11 @@ describe('Room edit (e2e): HTL-05', () => {
       });
       const hotels = app.get<Model<Hotel>>(getModelToken(Hotel.name));
       await hotels.updateOne({ _id: hotelId }, { isActive: false });
-      await read(id, mod()).expect(200);
-      await hotels.updateOne({ _id: hotelId }, { isActive: true });
+      try {
+        await read(id, mod()).expect(200);
+      } finally {
+        await hotels.updateOne({ _id: hotelId }, { isActive: true });
+      }
       expect((await rooms().findById(id).lean())?.updatedAt).toEqual(
         before?.updatedAt,
       );
