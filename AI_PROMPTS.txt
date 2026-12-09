@@ -4072,6 +4072,22 @@ Claude added GET /api/hotels/{id}/rooms/{roomId} for the hotel moderator (inacti
 
 ================================================
 Date: 2026-12-09
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-16 (TRVL-115)
+Prompt:
+Do the GEN-16 responsive pass on the merged hotel pages: check every state at phone, tablet and desktop
+widths, fix what is missing and keep it from regressing.
+How the output was used:
+Claude loaded the hotel search (empty, results, refused filters, bad dates, no results) and the details page
+(reviews pages, unknown hotel) at 375, 768 and 1280 px against the local demo API and found no sideways
+scrolling. It found that a past check-in hid a backwards check-out, so the stay check now reports both at once,
+with a unit test, and added a Playwright spec that guards the widths and that message. I read the screenshots
+and ran lint, typecheck, tests, build and the new spec.
+================================================
+
+================================================
+Date: 2026-12-09
 Student: Ahmed Youssef
 Tool: Claude Code (Claude Opus 5.5)
 Related Requirement: TRVL-160 (GEN-13)
