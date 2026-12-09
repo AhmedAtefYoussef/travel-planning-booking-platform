@@ -3342,3 +3342,19 @@ Fix the frontend defects found in the live check: unknown or foreign detail page
 How the output was used:
 Claude made proxy.ts ask the API about a flight, hotel or booking detail page before rendering, so an unknown id or another traveller's booking gets a real 404 with the not-found page and no data, while the rest of the page still streams. It also answers 413 in the API error shape for multipart bodies above the proxy limit, shows each passenger with type and extra bags and the baggage cost line in the checkout review, reads the clock lazily in the passenger form and moves serverApi() to request time with connection() to remove the prerender warnings, shares one in-flight POST /api/payments per booking, and retries once after a second on 409 PAYMENT_IN_PROGRESS. I reproduced the Date.now warning in next dev with and without the change and ran the new Vitest tests, lint, typecheck, coverage, build and the Playwright spec on spare ports.
 ================================================
+
+================================================
+Date: 2026-12-09
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-16 (TRVL-115)
+Prompt:
+Do the GEN-16 responsive pass on the merged hotel pages: check every state at phone, tablet and desktop
+widths, fix what is missing and keep it from regressing.
+How the output was used:
+Claude loaded the hotel search (empty, results, refused filters, bad dates, no results) and the details page
+(reviews pages, unknown hotel) at 375, 768 and 1280 px against the local demo API and found no sideways
+scrolling. It found that a past check-in hid a backwards check-out, so the stay check now reports both at once,
+with a unit test, and added a Playwright spec that guards the widths and that message. I read the screenshots
+and ran lint, typecheck, tests, build and the new spec.
+================================================
