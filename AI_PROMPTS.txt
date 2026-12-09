@@ -3838,3 +3838,47 @@ Rebase the itinerary and budget frontend PRs onto the latest develop and integra
 How the output was used:
 Claude put the budget stack on top of the rebased itinerary stack, added a Budget button to the itinerary page header (the budget page stays the one place for the per-day entries, the transport costs and the summary), and replaced the raw budgetTotal on the cached public page with the converted budget from the public budget-summary route, fetched without cookies and tagged with the itinerary's cache tag. A small client component lets a visitor pick another currency, and a signed-in visitor sees their preferred currency. Saving or deleting a budget entry or transport cost now expires the cached public page like the day planner does. It added unit and component tests and a Playwright spec, and checked the pages against a local API and a fake exchange-rate source on throwaway ports. I reviewed the diff before committing it.
 ================================================
+
+================================================
+Date: 2026-12-06
+Student: Malak Hussein
+Tool: Claude Code
+Related Requirement: BLG-02 (TRVL-158)
+Prompt:
+Start FE-14 with the blog browse PR: the paged blog listing and the published post page, following the brief's rendering strategies, with tests and a live check against the API. Split search and tag pages (BLG-08, BLG-09) into a second PR so each stays under 800 lines.
+How the output was used:
+Claude built the blog feature (cookie-free loaders, a cached and tagged post loader for ISR, post cards, results states) and the /blog and /blog/[id] pages with SEO metadata, loading, error and not-found states. It checked them against a local API on a throwaway in-memory database at three screen sizes. After the team lead's review it made the post page true ISR (generateStaticParams placeholder; verified a cache HIT on the second visit), shortened the post cache to 5 minutes, threw listing failures to the route error boundary for Retry, restored og:image now that metadataBase exists, used the UI kit Badge and Card, and added loader and PostArticle tests. I reviewed the diff before committing the changes. The changes were reviewed locally and are ready for commit and team-lead review.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: BLG-02, BLG-08, BLG-09, BLG-12
+Prompt:
+Close the blog browse gaps of Milestone 2: keyword search on the listing, clickable tag pages, and the public author page, all typed against the API and rendered as the project brief requires.
+How the output was used:
+Claude added keyword search to /blog (a GET form; the API order by likes plus comments is shown untouched, with a no-results state), a /blog/tags/[tag] page backed by GET /api/tags/{tag}/posts, and a cached /authors/[id] page (cookie-free loader with cacheTag, posts and itineraries paged independently). Tags and author names now link to those pages, Pagination got an optional landmark label, and unit and component tests cover the loaders, paths, query parsing and views.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Malak Hussein
+Tool: Claude Code
+Related Requirement: BLG-05, BLG-06, BLG-07, GEN-09 (TRVL-158)
+Prompt:
+Start the comments PR: implement BLG-05 (comments), BLG-06 (likes), BLG-07 (editing and deleting own comments) and GEN-09 (reporting posts and comments) on the published post page, based on the project requirements and existing code patterns, on a branch built on the blog browse PR, with tests and a live check.
+How the output was used:
+Claude added Client Components to the cached ISR post page so no visitor data enters the shared HTML: a Like toggle that reads the live count, a paged comments section (oldest first, 1-500 characters with a counter, edit and confirm-before-delete for your own comments) and a Report dialog with a required reason. Guests get login links that return to the post; admins see the post read-only. The post response has no "liked by me" field, so the Like button learns it from the API's 409 ALREADY_LIKED; this is reported as a backend gap, not changed. It checked every flow, including the duplicate-report 409, against a local API on a throwaway in-memory database, and ran lint, typecheck, the test suite with coverage, the build and the repo checks. I reviewed the diff before committing the changes.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: BLG-06, GEN-09
+Prompt:
+Close the blog interaction gaps of Milestone 2: the like button must use the likedByMe field the API now returns, and an expired access cookie must not make a signed-in user see the guest view.
+How the output was used:
+Claude replaced the like button's guessing (it started unpressed and learned from a 409) with a read of likedByMe and the live count from GET /api/posts/{id}, taken after a single-flight session refresh because that public endpoint answers an expired cookie with the guest view. The button is disabled until the status is known, still treats 409 ALREADY_LIKED as liked, and the tests cover the pressed start, the refresh order and the failure path.
+================================================
