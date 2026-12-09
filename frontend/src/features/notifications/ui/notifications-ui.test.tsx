@@ -104,6 +104,40 @@ describe('NotificationBell (FE-04)', () => {
     await screen.findByRole('link', { name: 'Notifications' });
   });
 
+  it('stops polling after 25 idle minutes and resumes on interaction (ACC-06)', async () => {
+    vi.useFakeTimers();
+    apiMocks.fetchUnreadCount.mockResolvedValue(1);
+    render(<NotificationBell intervalMs={60_000} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const calls = () => apiMocks.fetchUnreadCount.mock.calls.length;
+    expect(calls()).toBe(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(25 * 60_000);
+    });
+    const atLimit = calls();
+    expect(atLimit).toBeGreaterThan(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+    });
+    expect(calls()).toBe(atLimit);
+
+    act(() => {
+      window.dispatchEvent(new Event('pointerdown'));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(calls()).toBe(atLimit + 1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(calls()).toBe(atLimit + 2);
+  });
+
   it('keeps the last count when a poll fails', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     apiMocks.fetchUnreadCount

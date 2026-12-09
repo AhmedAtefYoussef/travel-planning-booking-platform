@@ -76,6 +76,13 @@ export function badgeText(count: number): string | null {
 /** How often the bell asks for the unread count while the tab is visible. */
 export const POLL_INTERVAL_MS = 30_000;
 
+/**
+ * The bell stops polling after this long without a click, key press or the tab coming back. Every
+ * poll refreshes the server session, so polling an unattended tab would defeat the 30-minute idle
+ * expiry (ACC-06); 25 minutes leaves the session its own margin.
+ */
+export const POLL_IDLE_LIMIT_MS = 25 * 60_000;
+
 /** Window event the notifications page fires after marking items read, so the bell updates at once. */
 export const NOTIFICATIONS_CHANGED = 'notifications:changed';
 

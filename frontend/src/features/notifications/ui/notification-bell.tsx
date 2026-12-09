@@ -11,6 +11,7 @@ import { buttonVariants } from '@/shared/ui/button';
 import { fetchUnreadCount } from '../api/notifications-api';
 import {
   NOTIFICATIONS_CHANGED,
+  POLL_IDLE_LIMIT_MS,
   POLL_INTERVAL_MS,
   badgeText,
 } from '../model/notifications';
@@ -45,21 +46,35 @@ export function NotificationBell({
   useEffect(() => {
     if (!signedIn) return;
     const visible = () => document.visibilityState === 'visible';
+    // Polling counts as session activity on the server, so it stops after a quiet spell (ACC-06).
+    let lastInteraction = Date.now();
+    const idle = () => Date.now() - lastInteraction > POLL_IDLE_LIMIT_MS;
+    const interacted = () => {
+      const wasIdle = idle();
+      lastInteraction = Date.now();
+      if (wasIdle && visible()) void refresh();
+    };
     // setState runs after the awaited request, not synchronously in the effect body.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
     const timer = window.setInterval(() => {
-      if (visible()) void refresh();
+      if (visible() && !idle()) void refresh();
     }, intervalMs);
     const onVisibility = () => {
-      if (visible()) void refresh();
+      if (!visible()) return;
+      lastInteraction = Date.now();
+      void refresh();
     };
     const onChanged = () => void refresh();
     document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pointerdown', interacted);
+    window.addEventListener('keydown', interacted);
     window.addEventListener(NOTIFICATIONS_CHANGED, onChanged);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pointerdown', interacted);
+      window.removeEventListener('keydown', interacted);
       window.removeEventListener(NOTIFICATIONS_CHANGED, onChanged);
     };
   }, [signedIn, intervalMs, refresh]);

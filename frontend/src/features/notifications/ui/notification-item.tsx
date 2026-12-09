@@ -83,6 +83,7 @@ export function NotificationItem({
           <p className="text-sm text-muted-foreground">{notification.body}</p>
           <time
             dateTime={notification.createdAt}
+            suppressHydrationWarning
             title={new Date(notification.createdAt).toLocaleString('en')}
             className="text-xs text-muted-foreground"
           >
