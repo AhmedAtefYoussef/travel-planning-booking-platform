@@ -4098,6 +4098,28 @@ Claude found that deactivation already notified travellers but reactivation only
 ================================================
 
 ================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-13
+Prompt:
+Apply all open Dependabot updates in one PR (backend mongodb-memory-server 12 and dev tooling, frontend next, dev tooling, radix-ui, @hookform/resolvers and lucide-react) so they can be closed together, and confirm the dev-only mongodb below 7.8.0 critical alert is cleared.
+How the output was used:
+Claude read each Dependabot diff for the exact versions, applied them to backend/package.json and frontend/package.json, regenerated both lockfiles with npm install, and ran npm ci, lint, format check, typecheck, unit tests and build in each package. In the backend, npm ls mongodb shows only 7.9.1 (mongoose) and 7.10.0 (mongodb-memory-server-core), and npm audit and npm audit --omit=dev report 0 vulnerabilities.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: TRVL-160 (GEN-13)
+Prompt:
+Audit the repository before the Milestone 2 release: force-pushes to teammates' branches and PRs merged with failing CI slipped in under deadline pressure. Stabilise branches without destructive history rewrites and make sure every merged PR passes its required checks.
+How the output was used:
+Claude found the force-push events on feature branches and four PRs merged on 2026-12-02 with pr-governance red, and drafted two CONTRIBUTING rules: rebase or force-push only your own branch while no one depends on it (merge develop into shared or stacked branches), and merge only on green required checks. Claude checked the wording against the existing workflow section; the team leader reviews it in the PR.
+================================================
+
+================================================
 Date: 2026-12-10
 Student: Ahmed Youssef
 Tool: Claude Code (Claude Opus 5.5)
