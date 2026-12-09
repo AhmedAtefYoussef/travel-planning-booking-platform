@@ -126,7 +126,7 @@ export class HotelsService {
       .findOneAndUpdate(
         { _id: id, ...ACTIVE_PROVIDER_FILTER },
         { $set: changes },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
       .exec();
     if (hotel) return toHotelDto(hotel);
@@ -182,7 +182,7 @@ export class HotelsService {
             cancellationTiers,
           },
         },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
       .exec();
     if (hotel) return toHotelDto(hotel);
@@ -274,7 +274,7 @@ export class HotelsService {
                 },
               },
               { $push: { photos: { $each: urls } } },
-              { new: true, session },
+              { returnDocument: 'after', session },
             )
             .exec(),
         {
@@ -328,7 +328,7 @@ export class HotelsService {
               .findOneAndUpdate(
                 { _id: id, ...this.writableFilter(user), photos: url },
                 { $pull: { photos: url } },
-                { new: true, session },
+                { returnDocument: 'after', session },
               )
               .exec(),
           {
@@ -432,7 +432,7 @@ export class HotelsService {
 
 export function toHotelDto(hotel: HotelDocument): HotelDto {
   return {
-    id: hotel.id as string,
+    id: hotel.id,
     name: hotel.name,
     address: hotel.address,
     cityId: hotel.cityId,

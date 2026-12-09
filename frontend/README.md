@@ -83,6 +83,25 @@ How a private page is protected (ACC-10, ACC-11):
    `@/features/auth/server`) inside a `<Suspense>` boundary.
 3. The API authorises every request again. The frontend checks only shape navigation.
 
+After logging in (or registering), the user lands on `next` when their role may open it, otherwise on
+their role's home page; a temporary password is changed first and `next` is kept. The header's "Log in"
+and "Sign up" links carry the current page as `next`.
+
+**Restricted actions on public pages (ACC-10).** A guest who clicks Book, Review, Post, Like, Report or
+Clone must be sent to log in and brought back. Links to private pages (checkout, bookings) already do
+this through the proxy. For a button, use the hook:
+
+```tsx
+import { useRequireSignIn } from '@/features/auth';
+
+const { requireSignIn, signInIfUnauthenticated } = useRequireSignIn();
+<Button onClick={() => requireSignIn() && setReviewOpen(true)}>
+  Write a review
+</Button>;
+// in a catch block, when the session ended while the page was open:
+if (signInIfUnauthenticated(error)) return;
+```
+
 The private sections already have a guarded layout and a placeholder page. To build your page, replace
 the section's `page.tsx` (or add pages below it); the guard applies automatically. A new private
 section needs one entry in `PROTECTED_SECTIONS` (`src/features/auth/model/roles.ts`) and one in the

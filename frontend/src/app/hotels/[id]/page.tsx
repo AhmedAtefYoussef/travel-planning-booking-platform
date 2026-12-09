@@ -4,32 +4,57 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import {
   isHotelId,
+  listHref,
+  parseStay,
   reviewsHref,
   reviewsPage,
+  RoomSelection,
+  roomsPage,
   searchQuery,
+  SelectionBar,
+  StayForm,
+  type Stay,
 } from '@/features/hotels';
 import {
+  FreeRooms,
+  getFreeRooms,
   getHotelDetails,
   getHotelReviews,
   HotelPolicies,
   HotelProfile,
   HotelReviews,
 } from '@/features/hotels/server';
+import { publicEnv } from '@/shared/config/env';
 import { ROUTES } from '@/shared/config/routes';
+import { nightsBetween } from '@/shared/lib/dates';
 import { BackLink } from '@/shared/ui/back-link';
 import { EmptyState } from '@/shared/ui/empty-state';
+import { FormAlert } from '@/shared/ui/form-alert';
 import { Skeleton } from '@/shared/ui/skeleton';
 
-export const metadata: Metadata = {
-  title: 'Hotel details',
-  description:
-    'Photos, amenities, check-in times, cancellation policy and guest reviews of a hotel.',
-};
+/**
+ * HTL-02: the title carries the hotel's name. getHotelDetails is memoised per request, so this and
+ * the page share one API call; an unreachable API falls back to a generic title instead of failing.
+ */
+export async function generateMetadata({
+  params,
+}: PageProps<'/hotels/[id]'>): Promise<Metadata> {
+  const { id } = await params;
+  const details = isHotelId(id)
+    ? await getHotelDetails(id).catch(() => undefined)
+    : null;
+  if (details === null) return { title: 'Hotel not found' };
+  if (details === undefined) return { title: 'Hotel details' };
+  return {
+    title: details.hotel.name,
+    description: `${details.hotel.name}: photos, amenities, policies, guest reviews and the rooms free for your stay.`,
+  };
+}
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
 /**
- * FE-08 hotel details (HTL-02, HTL-09, HTL-10, HTL-24). Rendering (brief section 9): dynamic SSR.
+ * FE-08 hotel details (HTL-02, HTL-09, HTL-10, HTL-15, HTL-24). Rendering (brief section 9): dynamic SSR.
  * The profile and reviews are public but live (a moderator can edit or deactivate the hotel, guests
  * add reviews), so they render per request inside Suspense and are never cached. Reviews have their
  * own boundary keyed by page, so paging through them never reloads the profile skeleton. The search
@@ -65,6 +90,13 @@ async function HotelSection({
 
   const search = searchQuery(query);
   const page = reviewsPage(query);
+  const freePage = roomsPage(query);
+  const stay = parseStay(query);
+  const stayKey =
+    stay.status === 'ok'
+      ? `${stay.stay.checkIn}:${stay.stay.checkOut}:${stay.stay.guests}`
+      : stay.status;
+  const currency = publicEnv.NEXT_PUBLIC_PLATFORM_CURRENCY;
   return (
     <>
       <BackLink href={search ? `${ROUTES.hotels}?${search}` : ROUTES.hotels}>
@@ -76,12 +108,36 @@ async function HotelSection({
           <h2 id="rooms-heading" className="text-lg font-semibold">
             Rooms
           </h2>
-          {/* HTL-15 free rooms and the room picker that leads to checkout are the next FE-08 PR. */}
-          <EmptyState
-            icon={BedDouble}
-            title="Rooms and booking coming soon"
-            description="You will choose rooms for your dates here and continue to checkout."
+          <StayForm
+            key={`stay:${stayKey}`}
+            hotelId={id}
+            values={stay.status === 'ok' ? stay.stay : stay.values}
+            searchQuery={search}
+            errors={stay.status === 'invalid' ? stay.errors : undefined}
           />
+          {stay.status === 'ok' ? (
+            // Keyed by the stay: new dates start a new pick; paging rooms keeps it.
+            <RoomSelection key={`pick:${stayKey}`}>
+              <Suspense
+                key={`rooms:${stayKey}:${freePage}`}
+                fallback={<RoomsSkeleton />}
+              >
+                <Rooms
+                  hotelId={id}
+                  stay={stay.stay}
+                  page={freePage}
+                  query={query}
+                />
+              </Suspense>
+              <SelectionBar hotelId={id} stay={stay.stay} currency={currency} />
+            </RoomSelection>
+          ) : (
+            <EmptyState
+              icon={BedDouble}
+              title="Choose your dates"
+              description="Pick check-in and check-out dates and the number of guests to see the rooms free for your stay."
+            />
+          )}
         </section>
         <HotelPolicies hotel={details.hotel} />
       </div>
@@ -89,6 +145,48 @@ async function HotelSection({
         <Reviews hotelId={id} page={page} query={query} />
       </Suspense>
     </>
+  );
+}
+
+async function Rooms({
+  hotelId,
+  stay,
+  page,
+  query,
+}: {
+  hotelId: string;
+  stay: Stay;
+  page: number;
+  query: SearchParams;
+}) {
+  const outcome = await getFreeRooms(hotelId, stay, page);
+  if (!outcome.ok && 'notFound' in outcome) notFound();
+  if (!outcome.ok)
+    return (
+      <FormAlert
+        message={
+          Object.values(outcome.errors).filter(Boolean).join(' ') ||
+          `${outcome.message} Please choose other dates.`
+        }
+      />
+    );
+  return (
+    <FreeRooms
+      rooms={outcome.page}
+      currency={publicEnv.NEXT_PUBLIC_PLATFORM_CURRENCY}
+      nights={nightsBetween(stay.checkIn, stay.checkOut)}
+      hrefFor={(p) => listHref(hotelId, query, 'roomsPage', p)}
+    />
+  );
+}
+
+function RoomsSkeleton() {
+  return (
+    <div role="status" aria-label="Loading free rooms" className="grid gap-3">
+      {[0, 1].map((i) => (
+        <Skeleton key={i} className="h-24 w-full rounded-xl" />
+      ))}
+    </div>
   );
 }
 

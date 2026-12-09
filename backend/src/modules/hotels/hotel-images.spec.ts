@@ -126,7 +126,7 @@ describe('HotelsService images (GEN-08 / HTL-01)', () => {
         $expr: { $lte: [{ $size: '$photos' }, 3] },
       },
       { $push: { photos: { $each: [urlOf(11), urlOf(12)] } } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     expect(dto.photos).toHaveLength(5);
   });

@@ -1,7 +1,7 @@
 import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { DateTime } from 'luxon';
-import { Model, Types, type FilterQuery } from 'mongoose';
+import { Model, Types, type QueryFilter } from 'mongoose';
 import { assertProviderScope } from '../../common/auth/access';
 import { AuthUser, ProviderType } from '../../common/auth/auth.types';
 import {
@@ -264,7 +264,7 @@ export class FlightsService {
             departureLocalDate: newLocalDate,
           },
         },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
       .exec()
       .catch((err: unknown) => {
@@ -343,7 +343,7 @@ export class FlightsService {
             },
           },
         },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
       .exec();
     if (!updated) {
@@ -430,7 +430,7 @@ export class FlightsService {
           cabins: { $elemMatch: elem },
         },
         update,
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
       .exec();
     if (!updated) {
@@ -477,7 +477,7 @@ export class FlightsService {
     return {
       ...base,
       airline: {
-        id: airline.id as string,
+        id: airline.id,
         name: airline.name,
         code: airline.code,
         logoUrl: airline.logoUrl ?? null,
@@ -517,7 +517,7 @@ export class FlightsService {
     const airline = await this.airlines.load(airlineId);
     // Built from the stored airline and the enum's own values, so no request value reaches the query
     // (CodeQL js/sql-injection), even though both were validated already.
-    const filter: FilterQuery<Flight> = { airlineId: airline._id };
+    const filter: QueryFilter<Flight> = { airlineId: airline._id };
     const status = Object.values(FlightStatus).find((s) => s === query.status);
     if (status) filter.status = status;
     const [docs, total] = await Promise.all([

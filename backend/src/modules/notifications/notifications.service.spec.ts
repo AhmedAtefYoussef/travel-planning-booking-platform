@@ -261,7 +261,7 @@ describe('InAppNotificationsService (GEN-01)', () => {
       expect(model.findOneAndUpdate).toHaveBeenCalledWith(
         { _id: d._id, readAt: null },
         { $set: { readAt: now } },
-        { new: true },
+        { returnDocument: 'after' },
       );
       expect(dto.readAt).toBe(now);
     });
