@@ -3353,3 +3353,14 @@ Continue the remaining FE-14 tasks on a separate branch from the latest develop,
 How the output was used:
 Claude added the blog-editor feature with /blog/mine: a paged list of the author's posts from GET /api/posts/mine with Published, Draft and "Hidden by an admin" badges, the date, like and comment counts and tags, a View link only when readers can see the post, and Delete behind a confirmation dialog that also refreshes the cached public post page. /blog/mine was added to the USER-only sections in roles.ts and the proxy matcher, with a test. Claude wrote unit and component tests and checked the page in a browser against a local API on a throwaway in-memory database. I reviewed the diff before committing the changes.
 ================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: BLG-03
+Prompt:
+Make the author's own posts and drafts reachable from the site navigation.
+How the output was used:
+Claude added a My posts link to the signed-in user's navigation (a new ROUTES.myPosts entry, USER role only) so the My posts list, the new post form and the editor can be reached without typing the URL, with a unit test.
+================================================
