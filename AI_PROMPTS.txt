@@ -3514,3 +3514,14 @@ Close the hotel detail gaps from the Milestone 2 V&V report on Sandra's room-pic
 How the output was used:
 Claude replaced the static page title with generateMetadata that reads the memoised hotel details (a hotel the API hides gets "Hotel not found", an unreachable API a generic title), and added a Playwright spec that opens the seeded hotel from a search, checks the title, picks a free room and checks that the checkout link carries the stay dates and one rooms=<id>:<adults> entry. I ran prettier, lint, typecheck, the Vitest coverage run and the new spec against the in-memory API.
 ================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: TRVL-160 (GEN-13)
+Prompt:
+Audit the repository before the Milestone 2 release: force-pushes to teammates' branches and PRs merged with failing CI slipped in under deadline pressure. Stabilise branches without destructive history rewrites and make sure every merged PR passes its required checks.
+How the output was used:
+Claude found the force-push events on feature branches and four PRs merged on 2026-12-02 with pr-governance red, and drafted two CONTRIBUTING rules: rebase or force-push only your own branch while no one depends on it (merge develop into shared or stacked branches), and merge only on green required checks. I reviewed the wording against the existing workflow section before opening the PR.
+================================================
