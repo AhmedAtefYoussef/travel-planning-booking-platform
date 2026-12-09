@@ -4,7 +4,12 @@
  * &adults=&children=&infants=
  */
 import { ROUTES } from '@/shared/config/routes';
-import type { FlightSearch, SearchFormValues } from './search-params';
+import {
+  parseSearch,
+  toQueryString,
+  type FlightSearch,
+  type SearchFormValues,
+} from './search-params';
 
 export type LegChoice = { flightId: string; cabinId: string };
 
@@ -56,6 +61,8 @@ export function detailsHref(
     cabinId?: string;
     pairedWith?: LegChoice | null;
     leg?: 'outbound' | 'return';
+    /** The search the user came from (its query string), so "Back to search" restores it. */
+    back?: string;
   } = {},
 ): string {
   const q = new URLSearchParams();
@@ -65,7 +72,31 @@ export function detailsHref(
     q.set('leg', options.leg ?? 'outbound');
     q.set('paired', legParam(options.pairedWith));
   }
+  if (options.back) q.set('back', options.back);
   return `${ROUTES.flights}/${flightId}?${q.toString()}`;
+}
+
+/** Longest `back` value accepted; a real search query is far shorter. */
+const MAX_BACK_LENGTH = 1000;
+
+/**
+ * GEN-15: where "Back to search" goes. The `back` value is only trusted after `parseSearch` accepts
+ * it, and the link is rebuilt from the parsed values, so it can only ever point to `/flights` with
+ * known search fields (page numbers and round-trip choices included). Anything else is plain
+ * `/flights`. Reads today's date (parseSearch defaults), so call it at request time.
+ */
+export function backToSearchHref(raw: string | string[] | undefined): string {
+  const value = first(raw);
+  if (!value || value.length > MAX_BACK_LENGTH) return ROUTES.flights;
+  const params = Object.fromEntries(new URLSearchParams(value));
+  const parsed = parseSearch(params);
+  if (parsed.status !== 'ok') return ROUTES.flights;
+  const out = parseLeg(params.out);
+  const ret = parseLeg(params.ret);
+  return `${ROUTES.flights}?${toQueryString(parsed.search, parsed.search, {
+    out: out ? legParam(out) : undefined,
+    ret: ret ? legParam(ret) : undefined,
+  })}`;
 }
 
 /** The API query for one-way or round-trip search; prices go out in minor units (PAY-04). */

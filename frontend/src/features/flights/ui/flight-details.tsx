@@ -80,7 +80,9 @@ export function FlightDetails({
             name={flight.airline.name}
           />
           <div className="grid">
-            <CardTitle>{flight.airline.name}</CardTitle>
+            <CardTitle>
+              <h2>{flight.airline.name}</h2>
+            </CardTitle>
             <p className="text-sm text-muted-foreground">
               {flight.airline.code} · Flight {flight.flightNumber}
             </p>
@@ -128,7 +130,9 @@ export function FlightDetails({
 
       <Card>
         <CardHeader>
-          <CardTitle>Cabins and fares</CardTitle>
+          <CardTitle>
+            <h2>Cabins and fares</h2>
+          </CardTitle>
           <p className="text-sm text-muted-foreground">
             Fares are per passenger. Infants under 2 sit on a lap and pay 10% of
             the fare.
@@ -156,8 +160,10 @@ export function FlightDetails({
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Luggage aria-hidden="true" className="size-4" /> Extra baggage
+            <CardTitle>
+              <h2 className="flex items-center gap-2">
+                <Luggage aria-hidden="true" className="size-4" /> Extra baggage
+              </h2>
             </CardTitle>
           </CardHeader>
           <CardContent className="text-sm">
@@ -177,9 +183,11 @@ export function FlightDetails({
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ReceiptText aria-hidden="true" className="size-4" /> Cancellation
-              refunds
+            <CardTitle>
+              <h2 className="flex items-center gap-2">
+                <ReceiptText aria-hidden="true" className="size-4" />{' '}
+                Cancellation refunds
+              </h2>
             </CardTitle>
           </CardHeader>
           <CardContent className="text-sm">
