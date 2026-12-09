@@ -179,10 +179,7 @@ export class HotelBookingsService implements PayableBooking {
     // PAY-03: the refund block, read through REFUNDS_SERVICE (never the payments module).
     return toDto(
       reservation,
-      await this.refunds.summaryFor(
-        BookingType.Hotel,
-        reservation.id as string,
-      ),
+      await this.refunds.summaryFor(BookingType.Hotel, reservation.id),
     );
   }
 
@@ -786,7 +783,7 @@ function toDto(
   refund: RefundSummary | null = null,
 ): HotelReservationDto {
   return {
-    id: r.id as string,
+    id: r.id,
     status: r.status,
     hotelId: r.hotelId.toHexString(),
     hotelName: r.hotelName,

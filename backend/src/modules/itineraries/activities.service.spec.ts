@@ -191,7 +191,7 @@ describe('ActivitiesService (ITN-10, ITN-12)', () => {
           $set: { name: 'New' },
           $unset: { time: '', costMinor: '', currency: '' },
         },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       );
     });
 
@@ -297,7 +297,7 @@ describe('ActivitiesService (ITN-10, ITN-12)', () => {
           $expr: { $lte: [{ $size: '$images' }, 3] },
         },
         { $push: { images: { $each: [urlOf(11), urlOf(12)] } } },
-        { new: true },
+        { returnDocument: 'after' },
       ]);
     });
 
@@ -330,7 +330,7 @@ describe('ActivitiesService (ITN-10, ITN-12)', () => {
       expect(activities.findOneAndUpdate).toHaveBeenCalledWith(
         { _id: stored._id, images: urlOf(2) },
         { $pull: { images: urlOf(2) } },
-        { new: true },
+        { returnDocument: 'after' },
       );
       expect(itineraryService.deleteUnusedImages).toHaveBeenCalledWith([
         urlOf(2),

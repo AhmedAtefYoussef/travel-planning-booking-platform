@@ -158,7 +158,7 @@ export class ItineraryDaysService {
         .exec();
     });
     const deleted = saved as ItineraryDocument;
-    await this.budgets?.deleteForDays(deleted.id as string, [dayId]);
+    await this.budgets?.deleteForDays(deleted.id, [dayId]);
     await this.itineraryService.deleteUnusedImages(images);
     return this.itineraryService.toDetail(deleted);
   }
@@ -222,7 +222,7 @@ export class ItineraryDaysService {
             __v: itinerary.__v,
           },
           { $set: { days: next }, $inc: { __v: 1 } },
-          { new: true, runValidators: true, session },
+          { returnDocument: 'after', runValidators: true, session },
         )
         .exec();
       if (saved) return saved;

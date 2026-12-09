@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { ClientSession, FilterQuery, Model, Types } from 'mongoose';
+import { ClientSession, QueryFilter, Model, Types } from 'mongoose';
 import type { AuditEntry, AuditService } from '../../common/contracts';
 import { paginate, type Page } from '../../common/pagination/pagination';
 import type { AuditLogDto } from './dto/audit-log.dto';
@@ -46,7 +46,7 @@ export class AuditLogService implements AuditService {
           targetId: new Types.ObjectId(entry.targetId),
           reason: entry.reason,
           metadata: entry.metadata
-            ? sanitizeMetadata(entry.metadata)
+            ? (sanitizeMetadata(entry.metadata) as Record<string, unknown>)
             : undefined,
         },
       ],
@@ -56,7 +56,7 @@ export class AuditLogService implements AuditService {
 
   /** GEN-07: newest first (createdAt, then _id), 10 per page; filters combine. */
   async list(query: ListAuditLogsQueryDto): Promise<Page<AuditLogDto>> {
-    const filter: FilterQuery<AuditLog> = {};
+    const filter: QueryFilter<AuditLog> = {};
     if (query.action) filter.action = query.action;
     if (query.targetType) filter.targetType = query.targetType;
     if (query.actorId) filter.actorId = new Types.ObjectId(query.actorId);

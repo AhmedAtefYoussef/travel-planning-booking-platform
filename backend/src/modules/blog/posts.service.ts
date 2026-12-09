@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Connection, FilterQuery, Model, SortOrder, Types } from 'mongoose';
+import { Connection, QueryFilter, Model, SortOrder, Types } from 'mongoose';
 import { isOwner } from '../../common/auth/access';
 import type { AuthUser } from '../../common/auth/auth.types';
 import {
@@ -158,7 +158,7 @@ export class PostsService {
       .findOneAndUpdate(
         { _id: id, authorId: post.authorId },
         { $set: set },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
       .exec();
     if (!updated) throw notFound();
@@ -227,7 +227,7 @@ export class PostsService {
             },
           },
           { $push: { images: { $each: urls } } },
-          { new: true },
+          { returnDocument: 'after' },
         )
         .exec();
     } catch (err) {
@@ -268,7 +268,7 @@ export class PostsService {
           .findOneAndUpdate(
             { _id: id, authorId: post.authorId, images: url },
             { $pull: { images: url } },
-            { new: true },
+            { returnDocument: 'after' },
           )
           .exec()
       : null;
@@ -357,7 +357,7 @@ export class PostsService {
   }
 
   private async page(
-    filter: FilterQuery<Post>,
+    filter: QueryFilter<Post>,
     page: number,
     sort: Record<string, SortOrder>,
     viewerId?: string,
@@ -382,7 +382,7 @@ export class PostsService {
    * What anyone may read: published, not hidden by an admin (GEN-10) and not written by a deactivated
    * account (ACC-12: "their posts ... are hidden"). Browse, the post page, comments and likes all use it.
    */
-  async publicFilter(): Promise<FilterQuery<Post>> {
+  async publicFilter(): Promise<QueryFilter<Post>> {
     const deactivated = await this.users.deactivatedIds();
     return {
       ...PUBLIC_POST_FILTER,
@@ -398,7 +398,7 @@ export class PostsService {
     query: ListPostsQueryDto,
     viewer?: AuthUser,
   ): Promise<Page<PostSummaryDto>> {
-    const filter: FilterQuery<Post> = await this.publicFilter();
+    const filter: QueryFilter<Post> = await this.publicFilter();
     // $eq keeps the tag a literal even if a non-string ever got past the DTO (NoSQL injection).
     if (query.tag) filter.tags = { $eq: query.tag };
     let sort: Record<string, SortOrder> = { publishedAt: -1 };
