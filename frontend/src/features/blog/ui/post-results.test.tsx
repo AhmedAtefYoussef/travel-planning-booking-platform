@@ -1,0 +1,105 @@
+import { render, screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import type { PostSummary } from '../api/posts.server';
+import { blogHref } from '../model/paths';
+import { PostCard } from './post-card';
+import { PostResults } from './post-results';
+
+const post = (over: Partial<PostSummary> = {}): PostSummary => ({
+  id: '64b7f0c2a1b2c3d4e5f60718',
+  title: 'A week in Cairo',
+  excerpt: 'Pyramids at sunrise, koshary at night...',
+  author: { id: '64b7f0c2a1b2c3d4e5f60001', name: 'Malak' },
+  tags: ['cairo', 'street food'],
+  status: 'PUBLISHED',
+  publishedAt: '2026-12-01T10:00:00.000Z',
+  createdAt: '2026-11-30T10:00:00.000Z',
+  likeCount: 1,
+  commentCount: 3,
+  likedByMe: false,
+  isHidden: false,
+  ...over,
+});
+
+const page = (items: PostSummary[], over = {}) => ({
+  items,
+  page: 1,
+  limit: 10,
+  total: items.length,
+  totalPages: 1,
+  ...over,
+});
+
+const empty = { title: 'No posts yet', description: 'Nothing here.' };
+
+describe('PostCard (BLG-02)', () => {
+  it('shows title, author, date, excerpt, tags and counts', () => {
+    render(<PostCard post={post()} />);
+    expect(
+      screen.getByRole('link', { name: 'A week in Cairo' }),
+    ).toHaveAttribute('href', '/blog/64b7f0c2a1b2c3d4e5f60718');
+    expect(screen.getByText('Malak')).toBeInTheDocument();
+    expect(screen.getByText('Dec 1, 2026')).toHaveAttribute(
+      'datetime',
+      '2026-12-01T10:00:00.000Z',
+    );
+    expect(screen.getByText(/Pyramids at sunrise/)).toBeInTheDocument();
+    const tags = screen.getByRole('list', { name: 'Tags for A week in Cairo' });
+    expect(within(tags).getByText('#street food')).toBeInTheDocument();
+    // Each tag links to its tag page (BLG-08), the author to their page (BLG-12).
+    expect(
+      within(tags).getByRole('link', { name: '#street food' }),
+    ).toHaveAttribute('href', '/blog/tags/street%20food');
+    expect(screen.getByRole('link', { name: 'Malak' })).toHaveAttribute(
+      'href',
+      '/authors/64b7f0c2a1b2c3d4e5f60001',
+    );
+    expect(screen.getByText('1 like')).toBeInTheDocument();
+    expect(screen.getByText('3 comments')).toBeInTheDocument();
+  });
+});
+
+describe('PostResults states (GEN-04, GEN-05)', () => {
+  const hrefFor = blogHref;
+
+  it('lists the posts with the total and pagination', () => {
+    render(
+      <PostResults
+        result={page([post()], { total: 11, totalPages: 2 })}
+        hrefFor={hrefFor}
+        empty={empty}
+      />,
+    );
+    expect(screen.getByText('11 posts')).toBeInTheDocument();
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Page 2' })).toHaveAttribute(
+      'href',
+      '/blog?page=2',
+    );
+  });
+
+  it('shows the friendly empty state when nothing matches', () => {
+    render(
+      <PostResults
+        result={page([])}
+        hrefFor={hrefFor}
+        empty={{ title: 'No results', description: 'No posts match.' }}
+      />,
+    );
+    expect(screen.getByText('No results')).toBeInTheDocument();
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+  });
+
+  it('offers the first page when the page is past the end', () => {
+    render(
+      <PostResults
+        result={page([], { page: 5, total: 12, totalPages: 2 })}
+        hrefFor={hrefFor}
+        empty={empty}
+      />,
+    );
+    expect(
+      screen.getByRole('link', { name: 'Go to the first page' }),
+    ).toHaveAttribute('href', '/blog');
+  });
+});

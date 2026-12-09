@@ -7,7 +7,7 @@ import type {
   AdministeredAccount,
   SessionAccountStatus,
 } from '../../common/contracts';
-import { User } from './schemas/user.schema';
+import { AccountStatus, User } from './schemas/user.schema';
 import { SessionsService } from './sessions.service';
 
 /**
@@ -49,7 +49,7 @@ export class AccountAdminService implements AccountAdmin {
   ): Promise<boolean> {
     const res = await this.users
       .updateOne(
-        { _id: new Types.ObjectId(userId), status: from },
+        { _id: new Types.ObjectId(userId), status: from as AccountStatus },
         { $set: { status: to } },
         { session },
       )

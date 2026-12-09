@@ -3,6 +3,7 @@ import { getModelToken } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { App } from 'supertest/types';
 import { Airline, Flight } from '../src/modules/flights';
+import { FlightStatus } from '../src/modules/flights/schemas/flight.schema';
 import { createTestApp } from './support/create-test-app';
 
 /** TRVL-138: the indexes that enforce the flight rules exist in MongoDB, not just in the schema. */
@@ -94,7 +95,7 @@ describe('Airlines and flights schemas (e2e): TRVL-138', () => {
       flights.updateOne(
         {
           _id: created._id,
-          status: 'SCHEDULED',
+          status: FlightStatus.Scheduled,
           cabins: {
             $elemMatch: { class: 'ECONOMY', seatsAvailable: { $gte: n } },
           },
@@ -117,7 +118,7 @@ describe('Airlines and flights schemas (e2e): TRVL-138', () => {
         .findOneAndUpdate(
           { _id: created._id, 'cabins._id': cabinId },
           { $set: { [`cabins.$.${path}`]: value } },
-          { new: true, runValidators: true },
+          { returnDocument: 'after', runValidators: true },
         )
         .exec();
     await expect(setCabin('totalSeats', 1e20)).rejects.toThrow(
