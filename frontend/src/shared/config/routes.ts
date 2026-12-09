@@ -21,6 +21,7 @@ export const ROUTES = {
   myItineraries: '/itineraries/mine',
   newItinerary: '/itineraries/mine/new',
   myPosts: '/blog/mine',
+  newPost: '/blog/mine/new',
   checkoutFlight: '/checkout/flight',
   checkoutHotel: '/checkout/hotel',
 

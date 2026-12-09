@@ -4131,6 +4131,17 @@ Claude moved the generic report button, rules and API call out of the blog featu
 ================================================
 
 ================================================
+Date: 2026-12-09
+Student: Malak Hussein
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-14 (TRVL-113)
+Prompt:
+Finish my GEN-14 navigation task now that #258 and the blog editor are in develop: add "Write a post" to the navigation and guard the post editor against losing unsaved changes with the shared helpers.
+How the output was used:
+Claude added ROUTES.newPost, used ROUTES.myPosts and ROUTES.newPost for the editor paths and added "Write a post" to the signed-in user's navigation, so only the most specific link is marked current. In the post form, Cancel now uses DiscardChangesLink and the form calls useUnsavedChanges while a field is edited or a photo is picked and no save is running. A browser check showed the signed-in header already overflowed between 768 and about 900 px, pushing the account menu off screen, so the full header now starts at 1024 px with the menu sheet below that. Claude wrote unit tests for the link and the guard and checked in a browser against a local API on a throwaway in-memory database at 375, 768, 1024 and 1280 px. I reviewed the diff before committing the changes.
+================================================
+
+================================================
 Date: 2026-12-10
 Student: Sandra George
 Tool: Claude Code (Claude Opus 5.5)

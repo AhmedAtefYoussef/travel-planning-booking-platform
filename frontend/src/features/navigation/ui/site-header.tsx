@@ -25,7 +25,8 @@ const MOBILE_LINK =
 
 /**
  * Global header (GEN-14, GEN-16): discovery links for everyone, the role's own area once signed in,
- * the notifications bell (FE-04), and a sheet menu on small screens. The session comes from GET /api/auth/me on the client, so the
+ * the notifications bell (FE-04), and a sheet menu below 1024 px (lg), where a signed-in user's links
+ * would not fit on one row. The session comes from GET /api/auth/me on the client, so the
  * pages under it can stay static or cached (brief section 9).
  */
 export function SiteHeader() {
@@ -45,7 +46,7 @@ export function SiteHeader() {
           Travel Platform
         </Link>
 
-        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
           {links.map((link) => (
             <NavItem key={link.href} link={link} />
           ))}
@@ -54,7 +55,7 @@ export function SiteHeader() {
         <div className="ml-auto flex items-center gap-1">
           <NotificationBell />
 
-          <div className="hidden md:block">
+          <div className="hidden lg:block">
             <AccountMenu />
           </div>
 
@@ -63,7 +64,7 @@ export function SiteHeader() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="md:hidden"
+                className="lg:hidden"
                 aria-label="Open menu"
               >
                 <Menu aria-hidden="true" />
