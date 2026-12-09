@@ -1476,6 +1476,7 @@ edit, DELETE .../rooms/:roomId, all inside one transaction that first writes the
 conflicts, plus unit and e2e tests. I chose separate /blocks routes over PATCH .../availability because that
 route already replaces the bookable ranges (HTL-05).
 ================================================
+
 ================================================
 Date: 2026-11-18
 Student: Ahmed Atef Youssef
@@ -3344,6 +3345,28 @@ Claude made proxy.ts ask the API about a flight, hotel or booking detail page be
 ================================================
 
 ================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-13
+Prompt:
+The CI job dependency-audit (backend) fails on two critical advisories in the mongodb driver (GHSA-qmhq-mh7j-xr7c and GHSA-77w5-j825-v4qm, mongodb below 7.8.0), pulled in by mongoose 8. Upgrade to a Mongoose release that uses a fixed driver and adapt the code without changing behaviour.
+How the output was used:
+Claude upgraded mongoose to 9.13.3 (mongodb 7.9) after reading the Mongoose 9 migration guide, and changed only what it affects: the audit-log pre('bulkWrite') hook no longer receives next() and now throws, FilterQuery became QueryFilter, new: true became returnDocument: 'after', and a few typed test fixtures and enum filters were adjusted to the stricter query typing. The seat-hold $inc updates, the unique room-night index, runInTransaction, pagination and timestamps are untouched. I ran the full backend verify (format, lint, typecheck, coverage, e2e on the in-memory replica set, build, OpenAPI check, architecture check) and npm audit --omit=dev --audit-level=high.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-23
+Prompt:
+After the mongoose 9 upgrade CI's backend e2e failed one test, "FLT-23 e-ticket prints a Latin Extended name and replaces an Arabic one with a safe fallback", with the PDF text decoded as replacement characters. It passed locally. Find the root cause and fix it without weakening the test.
+How the output was used:
+Claude reproduced it by rendering the e-ticket with random booking references: about 1 PDF in 200 failed to decode, on any Mongoose version, so the upgrade was not the cause. The test reader (test/support/pdf-text.ts) cut each PDF stream at the first CR LF "endstream" match, which also eats the last byte of a deflate stream when that byte is 0x0D (1 in 256, driven by the random reference in the text). The stream then failed to inflate and its font's CMap came out empty. The reader now cuts streams by their declared /Length, and a new unit test builds a stream ending in 0x0D to cover it. I ran the renderer and e-ticket e2e specs, lint, format, typecheck and the full backend unit suite.
+================================================
+
+================================================
 Date: 2026-12-03
 Student: Abdelrahman Aly
 Tool: Claude Code (Claude Opus)
@@ -3446,14 +3469,6 @@ page, each open report resolvable with an optional note after a confirmation, an
 form by content type and id, with a reusable AdminContentActions component for content pages. Conflicts
 such as an already resolved report or already hidden content get clear messages. I reviewed the code,
 ran the tests, lint, typecheck and build, and resolved real reports against a local backend.
-Date: 2026-12-09
-Student: Ahmed Youssef
-Tool: Claude Code (Claude Opus 5.5)
-Related Requirement: GEN-13
-Prompt:
-The CI job dependency-audit (backend) fails on two critical advisories in the mongodb driver (GHSA-qmhq-mh7j-xr7c and GHSA-77w5-j825-v4qm, mongodb below 7.8.0), pulled in by mongoose 8. Upgrade to a Mongoose release that uses a fixed driver and adapt the code without changing behaviour.
-How the output was used:
-Claude upgraded mongoose to 9.13.3 (mongodb 7.9) after reading the Mongoose 9 migration guide, and changed only what it affects: the audit-log pre('bulkWrite') hook no longer receives next() and now throws, FilterQuery became QueryFilter, new: true became returnDocument: 'after', and a few typed test fixtures and enum filters were adjusted to the stricter query typing. The seat-hold $inc updates, the unique room-night index, runInTransaction, pagination and timestamps are untouched. I ran the full backend verify (format, lint, typecheck, coverage, e2e on the in-memory replica set, build, OpenAPI check, architecture check) and npm audit --omit=dev --audit-level=high.
 ================================================
 
 ================================================
@@ -3473,10 +3488,4 @@ the #PR placeholder, and GEN-09 is marked partial: report buttons exist for blog
 none for reviews and itineraries. I added a Playwright spec that creates public itineraries, reports them as
 another user, then dismisses one and hides the other as the admin after the confirmations, and ran lint,
 typecheck, unit tests and the build.
-Tool: Claude Code (Claude Opus 5.5)
-Related Requirement: FLT-23
-Prompt:
-After the mongoose 9 upgrade CI's backend e2e failed one test, "FLT-23 e-ticket prints a Latin Extended name and replaces an Arabic one with a safe fallback", with the PDF text decoded as replacement characters. It passed locally. Find the root cause and fix it without weakening the test.
-How the output was used:
-Claude reproduced it by rendering the e-ticket with random booking references: about 1 PDF in 200 failed to decode, on any Mongoose version, so the upgrade was not the cause. The test reader (test/support/pdf-text.ts) cut each PDF stream at the first CR LF "endstream" match, which also eats the last byte of a deflate stream when that byte is 0x0D (1 in 256, driven by the random reference in the text). The stream then failed to inflate and its font's CMap came out empty. The reader now cuts streams by their declared /Length, and a new unit test builds a stream ending in 0x0D to cover it. I ran the renderer and e-ticket e2e specs, lint, format, typecheck and the full backend unit suite.
 ================================================
