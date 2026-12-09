@@ -141,12 +141,16 @@ test.describe('FE-07 airline moderator dashboard', () => {
 
     await page.getByRole('button', { name: 'Cancel flight' }).click();
     await page.getByRole('button', { name: 'Keep flight' }).click();
-    await expect(page.getByText('Scheduled', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('Scheduled', { exact: true }).locator('visible=true'),
+    ).toBeVisible();
     await page.getByRole('button', { name: 'Cancel flight' }).click();
     await page
       .getByRole('alertdialog')
       .getByRole('button', { name: 'Cancel flight' })
       .click({ force: true }); // the dialog closes as soon as the cancel is done
-    await expect(page.getByText('Cancelled', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('Cancelled', { exact: true }).locator('visible=true'),
+    ).toBeVisible();
   });
 });
