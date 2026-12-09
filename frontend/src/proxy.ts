@@ -156,6 +156,7 @@ export const config = {
     '/bookings/:path*',
     '/checkout/:path*',
     '/itineraries/mine/:path*',
+    '/blog/mine/:path*',
     '/moderator/:path*',
     '/flights/:id',
     '/hotels/:id',

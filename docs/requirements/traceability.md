@@ -113,21 +113,21 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 
 | ID | Type | Endpoint(s) | Owner | Jira | PR | Status |
 |---|---|---|---|---|---|---|
-| ITN-01 | Mandatory | POST /api/itineraries; PATCH\|DELETE /api/itineraries/:id | Sarah | TRVL-70 | #73, #88 | Done |
+| ITN-01 | Mandatory | POST /api/itineraries; PATCH\|DELETE /api/itineraries/:id | Sarah | TRVL-70 | #73, #88, #217 | Done |
 | ITN-03 | Mandatory | GET /api/itineraries; GET /api/itineraries/:id | Sarah | TRVL-71 | #73, #88, #204 | Done |
-| ITN-05 | Mandatory | POST /api/itineraries/:id/days; PATCH /api/itineraries/:id/days/:dayId | Sarah | TRVL-72 | #73, #96 | Done |
-| ITN-07 | Mandatory | DELETE /api/itineraries/:id/days/:dayId | Sarah | TRVL-73 | #113 | Done |
-| ITN-08 | Mandatory | PATCH /api/itineraries/:id/days/reorder | Sarah | TRVL-74 | #127 | Done |
-| ITN-09 | Mandatory | day city + cityGroups (day count, budget subtotal) in GET /api/itineraries/:id and every day response; byCityGroup (converted) in GET /api/itineraries/:id/budget-summary | Sarah | TRVL-75 | #73, #107, #134, #240 | Done |
-| ITN-10 | Mandatory | POST /api/itineraries/:id/days/:dayId/activities; PATCH\|DELETE /api/activities/:id | Sarah | TRVL-76 | #73, #128 | Done |
-| ITN-12 | Mandatory | POST /api/activities/:id/images; DELETE /api/activities/:id/images/:imageId | Sarah | TRVL-77 | #73, #128 | Done |
-| ITN-14 | Mandatory | POST /api/itineraries/:id/days/:dayId/budgets; PATCH\|DELETE /api/budgets/:id; GET /api/itineraries/:id/budget-summary; GET /api/itineraries/:id/budgets | Malak | TRVL-78 | #114, #240 | Done |
-| ITN-16 | Mandatory | POST /api/itineraries/:id/transport-costs; PATCH\|DELETE /api/transport-costs/:id (counted in the itinerary totals, #114); GET /api/itineraries/:id/transport-costs | Malak | TRVL-79 | #92, #114, #240 | Done |
-| ITN-18 | Mandatory | GET /api/itineraries/:id/budget-summary; GET /api/currencies/rates; GET /api/currencies/convert | Malak | TRVL-80 | #68, #125, #240 | Done |
-| ITN-20 | Mandatory | PATCH /api/itineraries/:id; GET /api/itineraries/public/search | Sarah | TRVL-81 | #88, #129 | Done |
-| ITN-21 | Mandatory | GET /api/itineraries/public/search; GET /api/itineraries/public/:id; POST /api/itineraries/:id/clone; GET /api/itineraries/public/:id/budget-summary | Sarah | TRVL-82 | #129, #242, #256 | Done |
-| ITN-25 | Mandatory | GET /api/itineraries/:id/hotels (brief maps it to ITN-09) | Sarah | TRVL-83 | #132 | Done |
-| ITN-26 | Mandatory | GET /api/itineraries/:id/flights | Sarah | TRVL-84 | #132, #242 | Done |
+| ITN-05 | Mandatory | POST /api/itineraries/:id/days; PATCH /api/itineraries/:id/days/:dayId | Sarah | TRVL-72 | #73, #96, #218 | Done |
+| ITN-07 | Mandatory | DELETE /api/itineraries/:id/days/:dayId | Sarah | TRVL-73 | #113, #218 | Done |
+| ITN-08 | Mandatory | PATCH /api/itineraries/:id/days/reorder | Sarah | TRVL-74 | #127, #218 | Done |
+| ITN-09 | Mandatory | day city + cityGroups (day count, budget subtotal) in GET /api/itineraries/:id and every day response; byCityGroup (converted) in GET /api/itineraries/:id/budget-summary | Sarah | TRVL-75 | #73, #107, #134, #240, #218 | Done |
+| ITN-10 | Mandatory | POST /api/itineraries/:id/days/:dayId/activities; PATCH\|DELETE /api/activities/:id | Sarah | TRVL-76 | #73, #128, #219 | Done |
+| ITN-12 | Mandatory | POST /api/activities/:id/images; DELETE /api/activities/:id/images/:imageId | Sarah | TRVL-77 | #73, #128, #219 | Done |
+| ITN-14 | Mandatory | POST /api/itineraries/:id/days/:dayId/budgets; PATCH\|DELETE /api/budgets/:id; GET /api/itineraries/:id/budget-summary; GET /api/itineraries/:id/budgets | Malak | TRVL-78 | #114, #240, #261 | Done |
+| ITN-16 | Mandatory | POST /api/itineraries/:id/transport-costs; PATCH\|DELETE /api/transport-costs/:id (counted in the itinerary totals, #114); GET /api/itineraries/:id/transport-costs | Malak | TRVL-79 | #92, #114, #240, #262 | Done |
+| ITN-18 | Mandatory | GET /api/itineraries/:id/budget-summary; GET /api/currencies/rates; GET /api/currencies/convert | Malak | TRVL-80 | #68, #125, #240, #260 | Done |
+| ITN-20 | Mandatory | PATCH /api/itineraries/:id; GET /api/itineraries/public/search | Sarah | TRVL-81 | #88, #129, #217 | Done |
+| ITN-21 | Mandatory | GET /api/itineraries/public/search; GET /api/itineraries/public/:id; POST /api/itineraries/:id/clone; GET /api/itineraries/public/:id/budget-summary | Sarah | TRVL-82 | #129, #242, #256, #220, #262 | Done |
+| ITN-25 | Mandatory | GET /api/itineraries/:id/hotels (brief maps it to ITN-09) | Sarah | TRVL-83 | #132, #254 | Done |
+| ITN-26 | Mandatory | GET /api/itineraries/:id/flights | Sarah | TRVL-84 | #132, #242, #255 | Done |
 | ITN-27 | Bonus | POST /api/itineraries/:id/bookings | Team | TRVL-123 | - | Not started |
 | ITN-28 | Bonus | GET /api/itineraries/:id/pdf | Team | TRVL-124 | - | Not started |
 
@@ -154,8 +154,8 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 |---|---|---|---|---|---|---|
 | GEN-01 | Mandatory | GET /api/notifications; GET /api/notifications/unread-count; PATCH /api/notifications/:id/read; PATCH /api/notifications/read-all | Ahmed | TRVL-96 | #65, #275 | Done |
 | GEN-02 | Mandatory | global ValidationPipe + AllExceptionsFilter (all endpoints); demo: POST /api/diagnostics/validation, /api/diagnostics/records | Ahmed | TRVL-97 | #2, #3, #55, #242 | Done |
-| GEN-03 | Mandatory | (frontend, Milestone 2) | Karim | TRVL-98 | #193 | Not started |
-| GEN-04 | Mandatory | (frontend, Milestone 2) | Sarah | TRVL-99 | #204, #257 | Partial: empty states on my itineraries (list, past-the-end page, an itinerary without days), the admin lists (filtered, none yet, past-the-end page) and flight, hotel and review results (clear filters, first page); public itinerary search follows with FE-12, profile, notifications and moderator pages come with their own features |
+| GEN-03 | Mandatory | (frontend, Milestone 2) frontend/src/shared/ui/confirm-dialog | Karim | TRVL-98 | #193, #194, #195 | Partial: the shared ConfirmDialog asks before cancelling a booking or reservation (with the refund shown), deleting your own review, suspending an account and deactivating a provider; cancelling a flight (FE-07) and the blog and itinerary deletes use it as their pages land |
+| GEN-04 | Mandatory | (frontend, Milestone 2) | Sarah | TRVL-99 | #204, #217, #220, #254, #255, #257 | Partial: empty states on my itineraries (list, past-the-end page, an itinerary without days, a day without activities, an activity without photos), with the "Create your first itinerary" call to action from ITN-01 (#217), on public itinerary search (no match, none yet), on hotel and flight search from an itinerary (no days yet, no hotels for the dates, no departure airport chosen, no outbound or return flights), the admin lists (filtered, none yet, past-the-end page) and flight, hotel and review results (clear filters, first page); profile, notifications and moderator pages come with their own features |
 | GEN-05 | Mandatory | PaginationQueryDto + global page-size middleware (all lists); demo: GET /api/diagnostics/rows | Ahmed | TRVL-100 | #2, #3 | Done |
 | GEN-06 | Mandatory | flight responses (airport-local times): POST /api/flights; later GET /api/flights/search, GET /api/flights/:id; airport-local times in flight-booking detail, hold, quote and GET /api/flights/:id/bookings | Joudy | TRVL-101 | #10, #13, #16, #240 | Done |
 | GEN-07 | Mandatory | GET /api/admin/audit-logs; AUDIT_SERVICE; admin hotel image and airline logo changes | Ahmed | TRVL-102 | #4, #69, #84, #118, #137, #267 | Done |
@@ -166,8 +166,8 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | GEN-12 | Mandatory | npm run seed (countries, cities, airports, attractions, currencies); GET /api/countries; GET /api/cities; GET /api/currencies | Joudy | TRVL-110 | #6 | Done |
 | GEN-13 | Mandatory | global guards, ValidationPipe, PasswordService (all endpoints); demo: /api/diagnostics/password-hash, /whoami, /admin-only | Ahmed | TRVL-111 | #2, #3, #55, #142, #244, #280 | Done |
 | ACC-19 | Mandatory | auth cookies; GET /api/auth/me | Abdelrahman | TRVL-112 | #43, #154, #244 | Done |
-| GEN-14 | Mandatory | (frontend, Milestone 2) | Malak | TRVL-113 | - | Not started |
-| GEN-15 | Mandatory | (frontend, Milestone 2) | Joudy | TRVL-114 | - | Not started |
+| GEN-14 | Mandatory | (frontend, Milestone 2) frontend/src/features/navigation (nav model, footer site map), frontend/src/shared/ui (breadcrumbs, back-link), frontend/src/shared/forms (use-unsaved-changes, discard-changes-link) | Malak | TRVL-113 | #258 | Partial: most-specific active menu link, grouped footer site map, breadcrumb, back-link and unsaved-changes pieces; applied on the admin lists (breadcrumbs), hotel and booking detail back links, and the checkout and review forms (guard, discard link); the blog (FE-14) and the dashboards adopt them as they land |
+| GEN-15 | Mandatory | (frontend, Milestone 2) docs/frontend/usability.md, frontend/src/features/flights | Joudy | TRVL-114 | #234 | Partial: flight search, results and details (checklist in docs/frontend/usability.md); other pages apply it as they land |
 | GEN-16 | Mandatory | (frontend, Milestone 2) frontend/src/shared (describe-error, use-save, form-alert, route-error, date-range-fields, lib/dates) | Sandra | TRVL-115 | #183, #185, #186, #209, #212 | Partial: shared feedback, error-recovery and date-range pieces (#183), applied on the hotel search and details pages and the hotel dashboard; responsive pass to follow |
 | GEN-17 | Mandatory | (frontend, Milestone 2) frontend/src/shared/ui, /design-system | Ahmed | TRVL-116 | #165 | Partial: design tokens (light and dark), shared UI kit and /design-system showcase; pages adopt it as they land |
 | GEN-01-B | Bonus | SMTP mailer (bonus) | Team | TRVL-119 | - | Not started |

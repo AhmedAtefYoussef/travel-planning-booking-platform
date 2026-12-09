@@ -20,6 +20,9 @@ import { isApiError } from '@/shared/api/errors';
 import { publicEnv } from '@/shared/config/env';
 import { ROUTES } from '@/shared/config/routes';
 import { applyApiErrors } from '@/shared/forms/api-errors';
+import { DiscardChangesLink } from '@/shared/forms/discard-changes-link';
+import { hotelBackHref } from '../model/back-links';
+import { useUnsavedChanges } from '@/shared/forms/use-unsaved-changes';
 import { formatCalendarDate, formatMoney } from '@/shared/lib/format';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -110,6 +113,8 @@ export function HotelDetailsForm({
     name: 'rooms',
   });
   const { errors, isSubmitting } = form.formState;
+  // GEN-14: closing or reloading the tab with typed passenger details asks first.
+  useUnsavedChanges(form.formState.isDirty && !isSubmitting);
 
   const [rootError, setRootError] = useState<string | null>(null);
   const [soldOut, setSoldOut] = useState(false);
@@ -219,10 +224,18 @@ export function HotelDetailsForm({
               ) : null}
             </div>
           ) : null}
-          <Button type="submit" disabled={isSubmitting || hasUnavailable}>
-            {isSubmitting ? <Spinner label="Holding rooms" /> : null}
-            Hold rooms and continue
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={isSubmitting || hasUnavailable}>
+              {isSubmitting ? <Spinner label="Holding rooms" /> : null}
+              Hold rooms and continue
+            </Button>
+            <DiscardChangesLink
+              href={hotelBackHref(selection)}
+              dirty={form.formState.isDirty && !isSubmitting}
+            >
+              Cancel
+            </DiscardChangesLink>
+          </div>
           <p className="text-sm text-muted-foreground">
             Your rooms are held for 10 minutes while you review the policies and
             pay.

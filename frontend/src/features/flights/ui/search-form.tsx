@@ -134,6 +134,8 @@ export function SearchForm({ airports, values, errors = {} }: SearchFormProps) {
               type="radio"
               value={value}
               className="sr-only"
+              // Where focus lands when the folded form is opened on phones (SearchPanel).
+              data-autofocus={trip === value ? '' : undefined}
               {...register('trip')}
             />
             {label}

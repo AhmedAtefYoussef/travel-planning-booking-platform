@@ -39,7 +39,8 @@ export function FlightCard({
     >
       <div className="grid gap-3">
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="font-medium">{flight.airlineName}</span>
+          {/* GEN-15: each result is a heading under its trip's h2, for screen-reader navigation. */}
+          <h3 className="font-medium">{flight.airlineName}</h3>
           <span className="text-muted-foreground">
             {flight.airlineCode} · {flight.flightNumber}
           </span>
