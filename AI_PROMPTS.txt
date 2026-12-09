@@ -3364,3 +3364,14 @@ After the mongoose 9 upgrade CI's backend e2e failed one test, "FLT-23 e-ticket 
 How the output was used:
 Claude reproduced it by rendering the e-ticket with random booking references: about 1 PDF in 200 failed to decode, on any Mongoose version, so the upgrade was not the cause. The test reader (test/support/pdf-text.ts) cut each PDF stream at the first CR LF "endstream" match, which also eats the last byte of a deflate stream when that byte is 0x0D (1 in 256, driven by the random reference in the text). The stream then failed to inflate and its font's CMap came out empty. The reader now cuts streams by their declared /Length, and a new unit test builds a stream ending in 0x0D to cover it. I ran the renderer and e-ticket e2e specs, lint, format, typecheck and the full backend unit suite.
 ================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-13
+Prompt:
+Apply all open Dependabot updates in one PR (backend mongodb-memory-server 12 and dev tooling, frontend next, dev tooling, radix-ui, @hookform/resolvers and lucide-react) so they can be closed together, and confirm the dev-only mongodb below 7.8.0 critical alert is cleared.
+How the output was used:
+Claude read each Dependabot diff for the exact versions, applied them to backend/package.json and frontend/package.json, regenerated both lockfiles with npm install, and ran npm ci, lint, format check, typecheck, unit tests and build in each package. In the backend, npm ls mongodb shows only 7.9.1 (mongoose) and 7.10.0 (mongodb-memory-server-core), and npm audit and npm audit --omit=dev report 0 vulnerabilities.
+================================================
