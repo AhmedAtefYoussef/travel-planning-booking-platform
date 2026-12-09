@@ -291,7 +291,7 @@ export class PaymentsService implements PaymentIntents {
           $unset: { lastError: 1 },
           $inc: { attempts: 1 },
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .exec();
     // Another retry (or a webhook) moved it first: show where it is now.
@@ -431,7 +431,7 @@ export class PaymentsService implements PaymentIntents {
           if (payment.status !== PaymentStatus.Succeeded) {
             if (payment.status === PaymentStatus.Canceled) {
               this.logger.warn(
-                `Payment ${payment.id as string} was CANCELED but Stripe captured it`,
+                `Payment ${payment.id} was CANCELED but Stripe captured it`,
               );
             }
             await this.payments
@@ -451,7 +451,7 @@ export class PaymentsService implements PaymentIntents {
           // ACC-15: a provider deactivated after the hold was made must not get a booking confirmed.
           if (await this.hasInactiveProvider(payment)) {
             this.logger.warn(
-              `Payment ${payment.id as string}: its provider was deactivated; refunding instead of confirming`,
+              `Payment ${payment.id}: its provider was deactivated; refunding instead of confirming`,
             );
             await this.refunds.recordLateRefund(payment, session);
             return payment._id;
@@ -459,7 +459,7 @@ export class PaymentsService implements PaymentIntents {
           try {
             await this.payable(payment.bookingType).markConfirmed(
               payment.bookingId.toHexString(),
-              { paymentId: payment.id as string, paidAt },
+              { paymentId: payment.id, paidAt },
               session,
             );
             return null;
@@ -506,7 +506,7 @@ export class PaymentsService implements PaymentIntents {
             attemptStartedAt: { $lt: createdBefore },
           },
           { $set: { status: PaymentStatus.Failed, lastError: reason } },
-          { new: true, session },
+          { returnDocument: 'after', session },
         )
         .exec(),
     );
@@ -519,12 +519,12 @@ export class PaymentsService implements PaymentIntents {
     // Informational only (the payments collection is the record); the booking stays Pending Payment.
     await this.payable(failed.bookingType)
       .markPaymentFailed(failed.bookingId.toHexString(), {
-        paymentId: failed.id as string,
+        paymentId: failed.id,
         reason,
       })
       .catch((e: unknown) =>
         this.logger.error(
-          `Payment ${failed.id as string} failed but its booking could not be told`,
+          `Payment ${failed.id} failed but its booking could not be told`,
           e instanceof Error ? e.stack : String(e),
         ),
       );
@@ -584,7 +584,7 @@ export class PaymentsService implements PaymentIntents {
           cancelled += res.modifiedCount;
           if (status === 'missing') {
             this.logger.error(
-              `Payment ${payment.id as string}: Stripe has no PaymentIntent ${payment.stripePaymentIntentId}; closed`,
+              `Payment ${payment.id}: Stripe has no PaymentIntent ${payment.stripePaymentIntentId}; closed`,
             );
           }
         } else if (status === 'succeeded') {
@@ -597,12 +597,12 @@ export class PaymentsService implements PaymentIntents {
         if (e instanceof StripeApiError && !isRetryable(e)) {
           // A retry cannot fix this (e.g. a revoked key): the intent stays payable until someone acts.
           this.logger.error(
-            `Payment ${payment.id as string}: Stripe refused to cancel PaymentIntent ${payment.stripePaymentIntentId} (${e.httpStatus} ${e.code ?? ''}): ${e.message}`,
+            `Payment ${payment.id}: Stripe refused to cancel PaymentIntent ${payment.stripePaymentIntentId} (${e.httpStatus} ${e.code ?? ''}): ${e.message}`,
           );
         } else if (!(e instanceof StripeApiError)) {
           // Our own failure (e.g. a capture that could not be applied): money may be taken, so be loud.
           this.logger.error(
-            `Payment ${payment.id as string} (PaymentIntent ${payment.stripePaymentIntentId}, ${payment.bookingType} booking ${payment.bookingId?.toHexString()}): settling the expired hold failed`,
+            `Payment ${payment.id} (PaymentIntent ${payment.stripePaymentIntentId}, ${payment.bookingType} booking ${payment.bookingId?.toHexString()}): settling the expired hold failed`,
             e instanceof Error ? e.stack : String(e),
           );
         }
@@ -645,7 +645,7 @@ export class PaymentsService implements PaymentIntents {
   ): Promise<void> {
     const delay = Math.min(60_000 * 2 ** payment.checkAttempts, MAX_BACKOFF_MS);
     this.logger.warn(
-      `Payment ${payment.id as string}: hold expired but its PaymentIntent is not settled (${why}); checked again in ${delay / 60_000} min`,
+      `Payment ${payment.id}: hold expired but its PaymentIntent is not settled (${why}); checked again in ${delay / 60_000} min`,
     );
     await this.payments
       .updateOne(
@@ -695,7 +695,7 @@ export class PaymentsService implements PaymentIntents {
           );
         } else {
           this.logger.warn(
-            `Payment ${payment.id as string}: PaymentIntent ${payment.stripePaymentIntentId} is ${status} after its hold was released; the expiry job will check it`,
+            `Payment ${payment.id}: PaymentIntent ${payment.stripePaymentIntentId} is ${status} after its hold was released; the expiry job will check it`,
           );
         }
       }
@@ -793,9 +793,8 @@ export class PaymentsService implements PaymentIntents {
       return toDto(payment, reference);
     }
     if (forPaying) {
-      const intent = await this.gateway(
-        `reading payment ${payment.id as string}`,
-        () => this.stripe.retrievePaymentIntent(payment.stripePaymentIntentId),
+      const intent = await this.gateway(`reading payment ${payment.id}`, () =>
+        this.stripe.retrievePaymentIntent(payment.stripePaymentIntentId),
       );
       return toDto(payment, reference, intent.clientSecret);
     }
@@ -806,7 +805,7 @@ export class PaymentsService implements PaymentIntents {
       return toDto(payment, reference, intent.clientSecret);
     } catch (e) {
       this.logger.error(
-        `Payment ${payment.id as string}: client secret unavailable (${e instanceof Error ? e.message : String(e)})`,
+        `Payment ${payment.id}: client secret unavailable (${e instanceof Error ? e.message : String(e)})`,
       );
       return toDto(payment, reference);
     }
@@ -877,7 +876,7 @@ function assertSameAmount(
     o.currency.toUpperCase() !== payment.currency;
   if (amountOff || currencyOff) {
     throw new Error(
-      `PaymentIntent ${payment.stripePaymentIntentId} captured ${amount} ${o.currency} but payment ${payment.id as string} expects ${payment.amountMinor} ${payment.currency}`,
+      `PaymentIntent ${payment.stripePaymentIntentId} captured ${amount} ${o.currency} but payment ${payment.id} expects ${payment.amountMinor} ${payment.currency}`,
     );
   }
 }
@@ -920,7 +919,7 @@ function toDto(
   clientSecret?: string,
 ): PaymentDto {
   return {
-    id: p.id as string,
+    id: p.id,
     bookingType: p.bookingType,
     bookingId: p.bookingId.toHexString(),
     status: p.status,

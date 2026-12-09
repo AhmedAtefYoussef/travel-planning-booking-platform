@@ -1,6 +1,6 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Connection, FilterQuery, Model, Types } from 'mongoose';
+import { Connection, QueryFilter, Model, Types } from 'mongoose';
 import type { AuthUser } from '../../common/auth/auth.types';
 import {
   ACCOUNT_ADMIN,
@@ -70,7 +70,7 @@ export class PublicItinerariesService {
   async search(
     query: PublicItinerarySearchQueryDto,
   ): Promise<Page<PublicItinerarySummaryDto>> {
-    const and: FilterQuery<Itinerary>[] = [];
+    const and: QueryFilter<Itinerary>[] = [];
     if (query.q) and.push({ $or: await this.keywordMatches(query.q) });
     if (query.country) and.push({ countries: query.country });
     if (query.city) and.push({ 'days.cityId': query.city });
@@ -80,7 +80,7 @@ export class PublicItinerariesService {
     if (query.maxDays !== undefined) {
       and.push({ $expr: { $lte: [{ $size: '$days' }, query.maxDays] } });
     }
-    const filter: FilterQuery<Itinerary> = {
+    const filter: QueryFilter<Itinerary> = {
       ...(await this.publicFilter()),
       ...(and.length ? { $and: and } : {}),
     };
@@ -188,7 +188,7 @@ export class PublicItinerariesService {
     });
     try {
       await this.budgets?.cloneForItinerary(
-        source.id as string,
+        source.id,
         copyId.toHexString(),
         dayIdMap,
       );
@@ -207,7 +207,7 @@ export class PublicItinerariesService {
    * PUBLIC, not hidden by an admin (GEN-10), and not owned by a deactivated account (ACC-12: "their
    * public itineraries are hidden"). The deactivated ids come from a count-checked cache (TRVL-181).
    */
-  private async publicFilter(): Promise<FilterQuery<Itinerary>> {
+  private async publicFilter(): Promise<QueryFilter<Itinerary>> {
     const deactivated = await this.users.deactivatedIds();
     return {
       visibility: ItineraryVisibility.Public,
@@ -236,7 +236,7 @@ export class PublicItinerariesService {
   }
 
   /** ITN-21: the keyword matches the title, a country (code or name) or a city (id or name). */
-  private async keywordMatches(q: string): Promise<FilterQuery<Itinerary>[]> {
+  private async keywordMatches(q: string): Promise<QueryFilter<Itinerary>[]> {
     const text = new RegExp(q.replace(REGEX_SPECIALS, '\\$&'), 'i');
     const [countries, cities] = await Promise.all([
       this.reference.listCountries(),

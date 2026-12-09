@@ -69,7 +69,7 @@ class ProbeController {
   @Post('items')
   async create(@Body() dto: CreateProbeDto) {
     const doc = await this.model.create({ name: dto.name, email: dto.email });
-    return { id: doc.id as string };
+    return { id: doc.id };
   }
 
   @Get('items')

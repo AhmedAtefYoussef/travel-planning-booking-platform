@@ -257,7 +257,7 @@ describe('ItinerariesService (ITN-01, ITN-03, ITN-20)', () => {
       expect(itineraries.findOneAndUpdate).toHaveBeenCalledWith(
         { _id: stored.id, ownerId: ownerId },
         { $set: { visibility: ItineraryVisibility.Public } },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       );
     });
 
