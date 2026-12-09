@@ -19,6 +19,7 @@ export const ROUTES = {
 
   bookings: '/bookings',
   myItineraries: '/itineraries/mine',
+  newItinerary: '/itineraries/mine/new',
   checkoutFlight: '/checkout/flight',
   checkoutHotel: '/checkout/hotel',
 
