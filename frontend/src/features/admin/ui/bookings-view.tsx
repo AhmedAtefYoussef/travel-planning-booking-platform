@@ -1,5 +1,4 @@
 import { formatMoney } from '@/shared/lib/format';
-import { EmptyState } from '@/shared/ui/empty-state';
 import { Pagination } from '@/shared/ui/pagination';
 import { StatusBadge, bookingStatusLabel } from '@/shared/ui/status-badge';
 import { Card, CardContent } from '@/shared/ui/card';
@@ -31,7 +30,7 @@ import {
   FilterSelect,
   type FilterOption,
 } from './filter-controls';
-import { ListFailureNotice } from './list-states';
+import { AdminListEmpty, ListFailureNotice } from './list-states';
 
 const TYPE_OPTIONS: FilterOption[] = BOOKING_TYPES.map((value) => ({
   value,
@@ -95,13 +94,14 @@ export function BookingsView({
           retryHref={bookingsHref(apiFilters, page)}
         />
       ) : result.page.items.length === 0 ? (
-        <EmptyState
+        <AdminListEmpty
           title="No bookings found"
-          description={
-            Object.values(apiFilters).some(Boolean)
-              ? 'No booking matches these filters. Try widening them.'
-              : 'There are no bookings yet.'
-          }
+          page={page}
+          filtered={Object.values(apiFilters).some(Boolean)}
+          filteredText="No booking matches these filters. Try widening them."
+          noneText="There are no bookings yet."
+          clearHref={ROUTES.adminBookings}
+          firstPageHref={bookingsHref(apiFilters, 1)}
         />
       ) : (
         <>
