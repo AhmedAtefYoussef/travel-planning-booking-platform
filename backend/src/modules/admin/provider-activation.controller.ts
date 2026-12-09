@@ -93,7 +93,7 @@ export class ProviderActivationController {
     summary: 'ACC-15 Admin deactivates an airline or hotel',
     description:
       'Admins only. Sets isActive to false: the provider is hidden from search and new holds on it get 409 PROVIDER_INACTIVE; existing Confirmed bookings stay valid. ' +
-      'In one transaction every moderator of the provider receives a PROVIDER_DEACTIVATED notification (GEN-01) and the action is recorded in the audit log ' +
+      'In one transaction every moderator of the provider, and each distinct traveller holding a live (upcoming) Confirmed booking with it, receives a PROVIDER_DEACTIVATED notification (GEN-01; the traveller notice says the booking remains valid) and the action is recorded in the audit log ' +
       'as DEACTIVATE_PROVIDER on AIRLINE or HOTEL (GEN-07). An unknown id, or a hotel id under `airline`, is 404; an already deactivated provider is 409.',
   })
   @ApiParam(PROVIDER_TYPE)
@@ -117,7 +117,7 @@ export class ProviderActivationController {
   @ApiOperation({
     summary: 'ACC-15 Admin reactivates an airline or hotel',
     description:
-      'Admins only. Sets isActive back to true: the provider appears in search and can be booked again. In one transaction its moderators receive a ' +
+      'Admins only. Sets isActive back to true: the provider appears in search and can be booked again. In one transaction its moderators and each distinct traveller holding a live (upcoming) Confirmed booking with it receive a ' +
       'PROVIDER_REACTIVATED notification (GEN-01) and the action is recorded as REACTIVATE_PROVIDER (GEN-07). ' +
       'An unknown id is 404; a provider that is already active is 409.',
   })

@@ -3364,3 +3364,14 @@ After the mongoose 9 upgrade CI's backend e2e failed one test, "FLT-23 e-ticket 
 How the output was used:
 Claude reproduced it by rendering the e-ticket with random booking references: about 1 PDF in 200 failed to decode, on any Mongoose version, so the upgrade was not the cause. The test reader (test/support/pdf-text.ts) cut each PDF stream at the first CR LF "endstream" match, which also eats the last byte of a deflate stream when that byte is 0x0D (1 in 256, driven by the random reference in the text). The stream then failed to inflate and its font's CMap came out empty. The reader now cuts streams by their declared /Length, and a new unit test builds a stream ending in 0x0D to cover it. I ran the renderer and e-ticket e2e specs, lint, format, typecheck and the full backend unit suite.
 ================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ACC-15
+Prompt:
+ACC-15 says affected parties receive an in-app notification when an admin deactivates or reactivates a hotel or airline. Check that travellers holding Confirmed bookings with the provider are notified on both deactivate and reactivate, deduplicate users, keep it inside the existing notification flow, and extend the unit and e2e tests (cancelled bookings and uninvolved users must get nothing).
+How the output was used:
+Claude found that deactivation already notified travellers but reactivation only notified moderators. It made the traveller lookup (live Confirmed bookings that have not ended) run for both directions, added a reactivation notice that says the booking was never affected, notified each traveller once even with several bookings, updated the Swagger descriptions and regenerated the OpenAPI file. Unit and e2e tests cover confirmed, cancelled and uninvolved users; lint, format, typecheck and the test suites pass.
+================================================
