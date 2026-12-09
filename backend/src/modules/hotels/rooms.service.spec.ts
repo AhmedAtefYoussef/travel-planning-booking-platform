@@ -397,6 +397,117 @@ describe('RoomsService.update (HTL-05)', () => {
   });
 });
 
+describe('RoomsService.findOne (HTL-05, ACC-11)', () => {
+  const roomId = new Types.ObjectId().toHexString();
+  const stored = {
+    id: roomId,
+    hotelId,
+    number: '101',
+    type: 'Double',
+    beds: 3,
+    maxOccupancy: 3,
+    priceMinor: 12_500,
+    availability: [
+      { from: '2027-01-01', to: '2027-01-10' },
+      { from: '2027-03-01', to: '2027-03-05' },
+    ],
+    isActive: true,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  function setupRead(found: object | null) {
+    const model = {
+      findOne: jest.fn(() => ({ exec: () => Promise.resolve(found) })),
+      create: jest.fn(),
+      findOneAndUpdate: jest.fn(),
+      updateOne: jest.fn(),
+    };
+    const hotels = {
+      loadInScope: jest.fn((user: AuthUser, id: string) => {
+        assertProviderScope(user, ProviderType.Hotel, id);
+        return Promise.resolve({ _id: hotelId, isActive: true });
+      }),
+    };
+    return {
+      model,
+      hotels,
+      service: new RoomsService(
+        model as unknown as Model<Room>,
+        {} as Model<RoomNight>,
+        {} as Connection,
+        hotels as unknown as HotelsService,
+      ),
+    };
+  }
+
+  it('returns its own room with the ranges earliest first', async () => {
+    const { service, model } = setupRead(stored);
+    const room = await service.findOne(
+      moderatorOf(hotelId),
+      hotelId.toHexString(),
+      roomId,
+    );
+    expect(model.findOne).toHaveBeenCalledWith({ _id: roomId, hotelId });
+    expect(room).toMatchObject({
+      id: roomId,
+      beds: 3,
+      priceMinor: 12_500,
+      availability: [
+        { from: '2027-01-01', to: '2027-01-10' },
+        { from: '2027-03-01', to: '2027-03-05' },
+      ],
+    });
+  });
+
+  it('returns an inactive room', async () => {
+    const { service } = setupRead({ ...stored, isActive: false });
+    await expect(
+      service.findOne(moderatorOf(hotelId), hotelId.toHexString(), roomId),
+    ).resolves.toMatchObject({ isActive: false });
+  });
+
+  it('stays readable while the hotel is deactivated (ACC-15)', async () => {
+    const { service, hotels } = setupRead(stored);
+    hotels.loadInScope.mockResolvedValue({ _id: hotelId, isActive: false });
+    await expect(
+      service.findOne(moderatorOf(hotelId), hotelId.toHexString(), roomId),
+    ).resolves.toMatchObject({ id: roomId });
+  });
+
+  it('is 404 for a room of another hotel or an unknown room', async () => {
+    const { service } = setupRead(null);
+    await expect(
+      service.findOne(moderatorOf(hotelId), hotelId.toHexString(), roomId),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("refuses another hotel's moderator with 403 before any read", async () => {
+    const { service, model } = setupRead(stored);
+    await expect(
+      service.findOne(
+        moderatorOf(new Types.ObjectId()),
+        hotelId.toHexString(),
+        roomId,
+      ),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(model.findOne).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing and leaves updatedAt as stored', async () => {
+    const { service, model } = setupRead(stored);
+    const room = await service.findOne(
+      moderatorOf(hotelId),
+      hotelId.toHexString(),
+      roomId,
+    );
+    expect(room.updatedAt).toBe(now);
+    expect(model.create).not.toHaveBeenCalled();
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(model.updateOne).not.toHaveBeenCalled();
+  });
+});
+
 describe('nightsOutside (HTL-05)', () => {
   const roomId = new Types.ObjectId();
   const at = new Date('2027-01-05T10:00:00Z');
