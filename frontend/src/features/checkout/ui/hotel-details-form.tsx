@@ -21,6 +21,7 @@ import { publicEnv } from '@/shared/config/env';
 import { ROUTES } from '@/shared/config/routes';
 import { applyApiErrors } from '@/shared/forms/api-errors';
 import { DiscardChangesLink } from '@/shared/forms/discard-changes-link';
+import { hotelBackHref } from '../model/back-links';
 import { useUnsavedChanges } from '@/shared/forms/use-unsaved-changes';
 import { formatCalendarDate, formatMoney } from '@/shared/lib/format';
 import { Badge } from '@/shared/ui/badge';
@@ -229,7 +230,7 @@ export function HotelDetailsForm({
               Hold rooms and continue
             </Button>
             <DiscardChangesLink
-              href={ROUTES.hotels}
+              href={hotelBackHref(selection)}
               dirty={form.formState.isDirty && !isSubmitting}
             >
               Cancel

@@ -13,6 +13,7 @@ import { publicEnv } from '@/shared/config/env';
 import { ROUTES } from '@/shared/config/routes';
 import { applyApiErrors } from '@/shared/forms/api-errors';
 import { DiscardChangesLink } from '@/shared/forms/discard-changes-link';
+import { flightBackHref } from '../model/back-links';
 import { useUnsavedChanges } from '@/shared/forms/use-unsaved-changes';
 import { formatInZone, formatMoney } from '@/shared/lib/format';
 import { Badge } from '@/shared/ui/badge';
@@ -234,7 +235,7 @@ export function FlightDetailsForm({
               Hold seats and continue
             </Button>
             <DiscardChangesLink
-              href={ROUTES.flights}
+              href={flightBackHref(selection)}
               dirty={form.formState.isDirty && !isSubmitting}
             >
               Cancel
