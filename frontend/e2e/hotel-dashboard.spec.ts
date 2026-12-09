@@ -54,12 +54,20 @@ test.describe('HTL-03 to HTL-06 hotel moderator manages a room through the full 
     await page
       .getByRole('button', { name: `Remove dates ${from} to ${shorter}` })
       .click();
-    await page.getByRole('button', { name: 'Remove dates' }).click();
+    // Scoped to the dialog: 'Remove dates' is also a substring of the row's trigger label, which a
+    // click can reach before the dialog has opened.
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Remove dates' })
+      .click();
     await expect(page.getByText(/No bookable dates yet/)).toBeVisible();
 
     // HTL-06: a room never reserved can be deleted, after confirming.
     await page.getByRole('button', { name: 'Delete room' }).click();
-    await page.getByRole('button', { name: 'Delete room' }).last().click();
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Delete room' })
+      .click();
     await expect(page).toHaveURL(/\/moderator\/hotel\/rooms$/);
     await expect(
       page.getByRole('listitem').filter({ hasText: number }),
