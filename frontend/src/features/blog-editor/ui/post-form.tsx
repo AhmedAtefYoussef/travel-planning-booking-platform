@@ -2,13 +2,14 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { Route } from 'next';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { isApiError } from '@/shared/api/errors';
 import { applyApiErrors } from '@/shared/forms/api-errors';
+import { DiscardChangesLink } from '@/shared/forms/discard-changes-link';
+import { useUnsavedChanges } from '@/shared/forms/use-unsaved-changes';
 import { formErrorFor } from '@/shared/forms/use-save';
 import { Button } from '@/shared/ui/button';
 import { FormAlert } from '@/shared/ui/form-alert';
@@ -68,6 +69,8 @@ function changesOf(post: MyPost, values: PostValues, status: PostStatus) {
  * and body (1-20,000) with live counters, up to 5 tags (BLG-08) and, for a new post, up to 5 photos
  * (BLG-10, GEN-08). A post is saved as a draft, which only its author sees, or published. The API's
  * field errors appear on the matching inputs (GEN-02); anything else is shown above the buttons.
+ * Unsaved edits are guarded (GEN-14): Cancel asks before discarding them, and closing or reloading
+ * the tab shows the browser's "Leave site?" prompt.
  */
 export function PostForm({ post }: { post?: MyPost }) {
   const router = useRouter();
@@ -144,6 +147,9 @@ export function PostForm({ post }: { post?: MyPost }) {
   const submitAs = (status: PostStatus) =>
     form.handleSubmit((values) => save(values, status));
   const busy = saving !== null;
+  // Edited fields or picked photos not saved yet; never while a save is running or navigating away.
+  const dirty = (formState.isDirty || images.length > 0) && !busy;
+  useUnsavedChanges(dirty);
   const isPublished = post?.status === 'PUBLISHED';
 
   return (
@@ -261,9 +267,9 @@ export function PostForm({ post }: { post?: MyPost }) {
             </Button>
           </>
         )}
-        <Button asChild variant="ghost" disabled={busy}>
-          <Link href={MY_POSTS_PATH as Route}>Cancel</Link>
-        </Button>
+        <DiscardChangesLink href={MY_POSTS_PATH} dirty={dirty} variant="ghost">
+          Cancel
+        </DiscardChangesLink>
       </div>
     </form>
   );

@@ -24,6 +24,19 @@ describe('navigation per role (GEN-14, ACC-11)', () => {
     expect(roleLinks('ADMIN').map((l) => l.label)).not.toContain('My posts');
   });
 
+  it('links a user to the post editor, marked only on its own page (GEN-14)', () => {
+    expect(roleLinks('USER')).toContainEqual({
+      href: '/blog/mine/new',
+      label: 'Write a post',
+    });
+    expect(roleLinks('ADMIN').map((l) => l.label)).not.toContain(
+      'Write a post',
+    );
+    expect(isActive('/blog/mine/new', '/blog/mine/new')).toBe(true);
+    expect(isActive('/blog/mine/new', '/blog/mine')).toBe(false);
+    expect(isActive('/blog/mine/42/edit', '/blog/mine')).toBe(true);
+  });
+
   it('marks the current section active without false prefix matches', () => {
     expect(isActive('/bookings/123', '/bookings')).toBe(true);
     expect(isActive('/bookingsx', '/bookings')).toBe(false);
