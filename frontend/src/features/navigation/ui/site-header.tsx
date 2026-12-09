@@ -4,6 +4,7 @@ import { Menu, Plane } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useAuth } from '@/features/auth';
+import { NotificationBell } from '@/features/notifications';
 import { ROUTES } from '@/shared/config/routes';
 import { Button } from '@/shared/ui/button';
 import {
@@ -17,10 +18,14 @@ import {
 import { ACCOUNT_LINKS, PUBLIC_LINKS, roleLinks } from '../model/nav';
 import { AccountMenu } from './account-menu';
 import { NavItem } from './nav-link';
+import { SignInLink } from './sign-in-link';
+
+const MOBILE_LINK =
+  'rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none';
 
 /**
  * Global header (GEN-14, GEN-16): discovery links for everyone, the role's own area once signed in,
- * and a sheet menu on small screens. The session comes from GET /api/auth/me on the client, so the
+ * the notifications bell (FE-04), and a sheet menu on small screens. The session comes from GET /api/auth/me on the client, so the
  * pages under it can stay static or cached (brief section 9).
  */
 export function SiteHeader() {
@@ -46,64 +51,74 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="ml-auto hidden md:block">
-          <AccountMenu />
-        </div>
+        <div className="ml-auto flex items-center gap-1">
+          <NotificationBell />
 
-        <Sheet open={open} onOpenChange={setOpen}>
-          <SheetTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="ml-auto md:hidden"
-              aria-label="Open menu"
-            >
-              <Menu aria-hidden="true" />
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="right" className="w-72">
-            <SheetHeader>
-              <SheetTitle>Menu</SheetTitle>
-              <SheetDescription className="sr-only">
-                Site navigation
-              </SheetDescription>
-            </SheetHeader>
-            <nav aria-label="Mobile" className="flex flex-col gap-1 px-4">
-              {links.map((link) => (
-                <NavItem key={link.href} link={link} onNavigate={close} />
-              ))}
-              <div className="my-2 border-t" />
-              {state.status === 'authenticated' ? (
-                <>
-                  {ACCOUNT_LINKS.map((link) => (
-                    <NavItem key={link.href} link={link} onNavigate={close} />
-                  ))}
-                  <Button
-                    variant="ghost"
-                    className="justify-start"
-                    onClick={() => {
-                      close();
-                      void logout();
-                    }}
-                  >
-                    Log out
-                  </Button>
-                </>
-              ) : state.status === 'guest' ? (
-                <>
-                  <NavItem
-                    link={{ href: ROUTES.login, label: 'Log in' }}
-                    onNavigate={close}
-                  />
-                  <NavItem
-                    link={{ href: ROUTES.register, label: 'Sign up' }}
-                    onNavigate={close}
-                  />
-                </>
-              ) : null}
-            </nav>
-          </SheetContent>
-        </Sheet>
+          <div className="hidden md:block">
+            <AccountMenu />
+          </div>
+
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="md:hidden"
+                aria-label="Open menu"
+              >
+                <Menu aria-hidden="true" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="w-72">
+              <SheetHeader>
+                <SheetTitle>Menu</SheetTitle>
+                <SheetDescription className="sr-only">
+                  Site navigation
+                </SheetDescription>
+              </SheetHeader>
+              <nav aria-label="Mobile" className="flex flex-col gap-1 px-4">
+                {links.map((link) => (
+                  <NavItem key={link.href} link={link} onNavigate={close} />
+                ))}
+                <div className="my-2 border-t" />
+                {state.status === 'authenticated' ? (
+                  <>
+                    {ACCOUNT_LINKS.map((link) => (
+                      <NavItem key={link.href} link={link} onNavigate={close} />
+                    ))}
+                    <Button
+                      variant="ghost"
+                      className="justify-start"
+                      onClick={() => {
+                        close();
+                        void logout();
+                      }}
+                    >
+                      Log out
+                    </Button>
+                  </>
+                ) : state.status === 'guest' ? (
+                  <>
+                    <SignInLink
+                      page="/login"
+                      onNavigate={close}
+                      className={MOBILE_LINK}
+                    >
+                      Log in
+                    </SignInLink>
+                    <SignInLink
+                      page="/register"
+                      onNavigate={close}
+                      className={MOBILE_LINK}
+                    >
+                      Sign up
+                    </SignInLink>
+                  </>
+                ) : null}
+              </nav>
+            </SheetContent>
+          </Sheet>
+        </div>
       </div>
     </header>
   );

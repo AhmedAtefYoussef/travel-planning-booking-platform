@@ -248,9 +248,53 @@ describe('Room edit (e2e): HTL-05', () => {
       }).expect(404);
       const hotels = app.get<Model<Hotel>>(getModelToken(Hotel.name));
       await hotels.updateOne({ _id: hotelId }, { isActive: false });
-      await replace(id, mod(), { ranges: [] }).expect(403);
-      await edit(id, mod(), { beds: 3 }).expect(403);
-      await hotels.updateOne({ _id: hotelId }, { isActive: true });
+      try {
+        await replace(id, mod(), { ranges: [] }).expect(403);
+        await edit(id, mod(), { beds: 3 }).expect(403);
+      } finally {
+        await hotels.updateOne({ _id: hotelId }, { isActive: true });
+      }
+    });
+  });
+
+  describe('GET /api/hotels/:id/rooms/:roomId', () => {
+    const read = (rId: string, as: string | null, hId = hotelId) => {
+      const req = http().get(`/api/hotels/${hId}/rooms/${rId}`);
+      if (as) req.set('x-dev-user', as);
+      return req;
+    };
+
+    it('reads the room with its ranges without changing it, even deactivated (ACC-15)', async () => {
+      const id = await freshRoom();
+      const before = await rooms().findById(id).lean();
+      const res = await read(id, mod()).expect(200);
+      expect(res.body).toMatchObject({
+        id,
+        hotelId,
+        beds: 2,
+        priceMinor: 10_000,
+        availability: [r('2027-01-01', '2027-02-01')],
+      });
+      const hotels = app.get<Model<Hotel>>(getModelToken(Hotel.name));
+      await hotels.updateOne({ _id: hotelId }, { isActive: false });
+      try {
+        await read(id, mod()).expect(200);
+      } finally {
+        await hotels.updateOne({ _id: hotelId }, { isActive: true });
+      }
+      expect((await rooms().findById(id).lean())?.updatedAt).toEqual(
+        before?.updatedAt,
+      );
+    });
+
+    it('is 403 for another hotel moderator, 404 for an unknown room', async () => {
+      const id = await freshRoom();
+      await read(id, null).expect(401);
+      await read(id, moderatorOf(new Types.ObjectId().toHexString())).expect(
+        403,
+      );
+      await read(new Types.ObjectId().toHexString(), mod()).expect(404);
+      await read(id, mod(), 'not-an-id').expect(400);
     });
   });
 });

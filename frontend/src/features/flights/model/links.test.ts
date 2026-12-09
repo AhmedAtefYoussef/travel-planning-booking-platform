@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseFlightSelection } from '@/features/checkout';
 import {
+  backToSearchHref,
   checkoutHref,
   detailsHref,
   parseDetailsQuery,
@@ -119,5 +120,55 @@ describe('parseDetailsQuery', () => {
       infants: 0,
       paired: null,
     });
+  });
+});
+
+describe('Back to search (GEN-15)', () => {
+  const search =
+    'from=CAI&to=DXB&depart=2027-03-01&adults=2&children=1&sort=price&page=2';
+
+  it('carries the search into the details link', () => {
+    const href = detailsHref(A, party, { cabinId: B, back: search });
+    expect(new URLSearchParams(href.split('?')[1]).get('back')).toBe(search);
+  });
+
+  it('returns to the same search, page and sort', () => {
+    expect(backToSearchHref(search)).toBe(
+      '/flights?from=CAI&to=DXB&depart=2027-03-01&adults=2&children=1&sort=price&page=2',
+    );
+  });
+
+  it('keeps both chosen legs and pages of a round trip', () => {
+    const round = `trip=round&from=CAI&to=DXB&depart=2027-03-01&return=2027-03-08&adults=1&returnPage=3&out=${A}:${B}&ret=${C}:${D}`;
+    const href = backToSearchHref(round);
+    const q = new URLSearchParams(href.split('?')[1]);
+    expect(href.startsWith('/flights?')).toBe(true);
+    expect(q.get('returnPage')).toBe('3');
+    expect(q.get('out')).toBe(`${A}:${B}`);
+    expect(q.get('ret')).toBe(`${C}:${D}`);
+  });
+
+  it('falls back to a fresh search for a missing, invalid or oversized value', () => {
+    expect(backToSearchHref(undefined)).toBe('/flights');
+    expect(backToSearchHref('')).toBe('/flights');
+    expect(backToSearchHref('from=CAI&to=CAI&depart=2027-03-01')).toBe(
+      '/flights',
+    );
+    expect(backToSearchHref(`${search}&x=${'a'.repeat(1000)}`)).toBe(
+      '/flights',
+    );
+  });
+
+  it('can never point anywhere but /flights, and drops unknown fields', () => {
+    for (const hostile of [
+      'https://evil.example/flights?from=CAI',
+      '//evil.example',
+      `${search}&next=https://evil.example&utm=1`,
+      `${search}&out=javascript:alert(1)`,
+    ]) {
+      const href = backToSearchHref(hostile);
+      expect(href.startsWith('/flights')).toBe(true);
+      expect(href).not.toMatch(/evil|javascript|next=|utm=/);
+    }
   });
 });

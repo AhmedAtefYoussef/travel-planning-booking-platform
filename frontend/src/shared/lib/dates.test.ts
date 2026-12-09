@@ -75,6 +75,12 @@ describe('validateStay (GEN-16)', () => {
       'Check-in cannot be in the past',
     );
   });
+  it('reports a past check-in and a backwards check-out together', () => {
+    expect(run('2027-01-05', '2027-01-01')).toEqual({
+      checkIn: 'Check-in cannot be in the past',
+      checkOut: 'Check-out must be after check-in',
+    });
+  });
   it('allows check-in today', () => {
     expect(run('2027-01-10', '2027-01-11')).toEqual({});
   });

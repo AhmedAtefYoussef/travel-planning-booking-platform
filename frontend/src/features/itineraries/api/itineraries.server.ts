@@ -2,25 +2,22 @@ import 'server-only';
 import { cache } from 'react';
 import { serverApi } from '@/shared/api/server';
 import type { Page, Schemas } from '@/shared/api/types';
+import type { Currency } from '../model/activity-form';
+import type { City } from '../model/day-plan';
 import type { Itinerary } from '../model/days';
+import {
+  toItemResult,
+  toLoadResult,
+  unreachable,
+  type ItemResult,
+  type LoadResult,
+} from '../model/load-result';
 import { fetchAllPages, toPage } from '../model/reference-data';
 
 export type ItinerarySummary = Schemas['ItinerarySummaryDto'];
 export type Country = Schemas['CountryDto'];
 
-export type LoadResult<T> =
-  { ok: true; data: T } | { ok: false; reason: string };
-
-/** Shown when the API cannot be reached at all (connection refused, reset, DNS). */
-export const UNREACHABLE =
-  'The service is not reachable right now. Please try again in a moment.';
-
-/** The API's own message when it sent one (GEN-16: understandable errors), else a generic fallback. */
-export function reasonOf(error: unknown, fallback: string): string {
-  return error && typeof error === 'object' && 'message' in error
-    ? String(error.message)
-    : fallback;
-}
+export { UNREACHABLE, type LoadResult } from '../model/load-result';
 
 /**
  * ITN-03: one page of the signed-in traveller's itineraries, most recently updated first (the API
@@ -31,20 +28,16 @@ export async function loadMyItineraries(
 ): Promise<LoadResult<Page<ItinerarySummary>>> {
   try {
     const api = await serverApi();
-    const { data, error } = await api.GET('/api/itineraries', {
+    const { data, error, response } = await api.GET('/api/itineraries', {
       params: { query: { page } },
     });
-    return data
-      ? { ok: true, data: toPage(data) }
-      : { ok: false, reason: reasonOf(error, UNREACHABLE) };
+    return toLoadResult(response, data && toPage(data), error);
   } catch {
-    return { ok: false, reason: UNREACHABLE };
+    return unreachable();
   }
 }
 
-export type ItineraryResult =
-  | { ok: true; data: Itinerary }
-  | { ok: false; notFound: boolean; reason: string };
+export type ItineraryResult = ItemResult<Itinerary>;
 
 /**
  * ITN-03: one of the traveller's own itineraries with its days, activities and city groups. Someone
@@ -58,14 +51,9 @@ export const loadMyItinerary = cache(
       const { data, error, response } = await api.GET('/api/itineraries/{id}', {
         params: { path: { id } },
       });
-      if (data) return { ok: true, data };
-      return {
-        ok: false,
-        notFound: response.status === 404 || response.status === 400,
-        reason: reasonOf(error, UNREACHABLE),
-      };
+      return toItemResult(response, data, error);
     } catch {
-      return { ok: false, notFound: false, reason: UNREACHABLE };
+      return unreachable();
     }
   },
 );
@@ -85,3 +73,62 @@ export const loadCountries = cache(async (): Promise<Country[]> => {
     return [];
   }
 });
+
+/** Shown in the day dialog when the city list could not be loaded (GEN-16). */
+export const CITIES_UNAVAILABLE =
+  "The city list could not be loaded, so a day's city cannot be chosen right now.";
+
+/**
+ * ITN-05: the predefined cities (Cities.csv, shared with hotels and airports) of the given countries,
+ * for the day city picker. Any failed page makes the whole result a failure, so the picker never
+ * shows a silently shortened list; the day dialog then offers "Try again". Called once per page
+ * render, so it is not memoised.
+ */
+export async function loadCitiesFor(
+  countryCodes: readonly string[],
+): Promise<LoadResult<City[]>> {
+  try {
+    const api = await serverApi();
+    const lists = await Promise.all(
+      countryCodes.map((countryCode) =>
+        fetchAllPages(async (page) => {
+          const { data, response } = await api.GET('/api/cities', {
+            params: { query: { countryCode, page } },
+          });
+          if (!response.ok || !data) throw new Error(CITIES_UNAVAILABLE);
+          return data;
+        }),
+      ),
+    );
+    return { ok: true, data: lists.flat() };
+  } catch {
+    return { ok: false, reason: CITIES_UNAVAILABLE };
+  }
+}
+
+/** Shown in the activity form when the currency list could not be loaded (GEN-16). */
+export const CURRENCIES_UNAVAILABLE =
+  'The currency list could not be loaded, so costs cannot be added or changed right now. Reload the page to try again.';
+
+/**
+ * ITN-10: the supported currencies (code, name, decimals) for activity costs. A failure is reported,
+ * never an empty list: without a currency's decimals an amount cannot be converted to minor units.
+ * Memoised per request (it takes no arguments).
+ */
+export const loadCurrencies = cache(
+  async (): Promise<LoadResult<Currency[]>> => {
+    try {
+      const api = await serverApi();
+      const data = await fetchAllPages(async (page) => {
+        const { data, response } = await api.GET('/api/currencies', {
+          params: { query: { page } },
+        });
+        if (!response.ok || !data) throw new Error(CURRENCIES_UNAVAILABLE);
+        return data;
+      });
+      return { ok: true, data };
+    } catch {
+      return { ok: false, reason: CURRENCIES_UNAVAILABLE };
+    }
+  },
+);
