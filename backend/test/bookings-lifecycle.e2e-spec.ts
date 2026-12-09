@@ -25,7 +25,9 @@ const hours = (h: number) => new Date(NOW.getTime() + h * 3_600_000);
 const oid = () => new Types.ObjectId();
 
 /** A minimal valid flight booking; tests override what they care about. */
-function flightBooking(over: Partial<Record<string, unknown>> = {}) {
+function flightBooking(
+  over: Partial<Record<string, unknown>> = {},
+): FlightBooking {
   const flightId = (over.flightId as Types.ObjectId | undefined) ?? oid();
   return {
     userId: oid(),
@@ -62,7 +64,7 @@ function flightBooking(over: Partial<Record<string, unknown>> = {}) {
     startsAt: hours(48),
     endsAt: hours(52),
     ...over,
-  };
+  } as unknown as FlightBooking;
 }
 
 function hotelReservation(over: Partial<Record<string, unknown>> = {}) {

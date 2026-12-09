@@ -134,7 +134,7 @@ export class AirlinesService {
           .findOneAndUpdate(
             { _id: id },
             { $set: { logoUrl: logo.url } },
-            { new: false, session },
+            { returnDocument: 'before', session },
           )
           .exec();
       // GEN-07: an admin's change and its audit entry commit together; the airline's own moderator
@@ -279,7 +279,7 @@ export class AirlinesService {
 export function toAirlineDto(airline: AirlineDocument): AirlineDto {
   const extra = airline.policy?.extraBaggage;
   return {
-    id: airline.id as string,
+    id: airline.id,
     name: airline.name,
     code: airline.code,
     logoUrl: airline.logoUrl ?? null,

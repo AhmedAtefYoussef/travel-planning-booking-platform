@@ -73,7 +73,7 @@ describe('ProfileService (ACC-09)', () => {
     expect(users.findByIdAndUpdate).toHaveBeenCalledWith(
       caller.id,
       { $set: { phone: '+201001234567', preferredCurrency: 'EUR' } },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
     expect(profile).toMatchObject({
       name: 'Mona Hassan',

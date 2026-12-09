@@ -18,3 +18,5 @@ export {
 export { HotelProfile } from './ui/hotel-profile';
 export { HotelPolicies } from './ui/hotel-policies';
 export { HotelReviews } from './ui/hotel-reviews';
+export { getFreeRooms, type FreeRoom } from './api/rooms.server';
+export { FreeRooms } from './ui/free-rooms';

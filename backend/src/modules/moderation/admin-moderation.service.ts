@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import type { ClientSession, Connection, FilterQuery, Model } from 'mongoose';
+import type { ClientSession, Connection, QueryFilter, Model } from 'mongoose';
 import { Types } from 'mongoose';
 import type { AuthUser } from '../../common/auth/auth.types';
 import {
@@ -71,7 +71,7 @@ export class AdminModerationService {
 
   /** GEN-10 queue: OPEN by default, newest first, 10 per page (GEN-05). */
   async list(query: ListReportsQueryDto): Promise<Page<AdminReportDto>> {
-    const filter: FilterQuery<Report> = {
+    const filter: QueryFilter<Report> = {
       status: query.status ?? ReportStatus.Open,
     };
     if (query.targetType) filter.targetType = query.targetType;
@@ -94,7 +94,7 @@ export class AdminModerationService {
         .findOneAndUpdate(
           { _id: reportId, status: ReportStatus.Open },
           { $set: resolution },
-          { session, new: true },
+          { session, returnDocument: 'after' },
         )
         .lean<ReportRow>()
         .exec();

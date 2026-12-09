@@ -148,7 +148,7 @@ export class ActivitiesService {
       .findOneAndUpdate(
         { _id: activity._id },
         { $set, ...(Object.keys($unset).length ? { $unset } : {}) },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
       .exec();
     if (!updated) throw activityNotFound();
@@ -193,7 +193,7 @@ export class ActivitiesService {
             $expr: { $lte: [{ $size: '$images' }, MAX_IMAGES - urls.length] },
           },
           { $push: { images: { $each: urls } } },
-          { new: true },
+          { returnDocument: 'after' },
         )
         .exec();
     } catch (err) {
@@ -240,7 +240,7 @@ export class ActivitiesService {
           .findOneAndUpdate(
             { _id: activity._id, images: url },
             { $pull: { images: url } },
-            { new: true },
+            { returnDocument: 'after' },
           )
           .exec()
       : null;
