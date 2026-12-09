@@ -84,7 +84,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | HTL-04 | Mandatory | POST /api/hotels/:id/rooms/:roomId/availability | Sandra | TRVL-50 | #24, #55 | Done |
 | HTL-05 | Mandatory | PATCH /api/hotels/:id/rooms/:roomId; PATCH .../availability | Sandra | TRVL-51 | #54, #55 | Done |
 | HTL-06 | Mandatory | POST\|DELETE /api/hotels/:id/rooms/:roomId/blocks; PATCH /api/hotels/:id/rooms/:roomId (isActive); DELETE /api/hotels/:id/rooms/:roomId | Sandra | TRVL-52 | #87, #102 | Done |
-| HTL-08 | Mandatory | GET /api/hotels/:id/availability | Sandra | TRVL-53 | #122, #PR | Done |
+| HTL-08 | Mandatory | GET /api/hotels/:id/availability | Sandra | TRVL-53 | #122, #277 | Done |
 | HTL-09 | Mandatory | PUT /api/hotels/:id/policies (brief maps it to HTL-08); check-in/out times in GET /api/hotel-bookings/:id | Ahmed | TRVL-54 | #86, #89, #240, #243 | Done |
 | HTL-10 | Mandatory | PUT /api/hotels/:id/policies | Ahmed | TRVL-55 | #4, #86 | Done |
 | HTL-11 | Mandatory | GET /api/hotels/search | Sandra | TRVL-56 | #102, #242 | Done |
@@ -95,7 +95,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | HTL-18 | Mandatory | POST /api/hotel-bookings; GET /api/hotel-bookings/:id; hold-expiry job | Ahmed | TRVL-61 | #60, #171, #173, #243 | Done |
 | HTL-20 | Mandatory | GET /api/hotel-bookings?group=UPCOMING\|PAST\|CANCELLED; GET /api/hotel-bookings/:id | Karim | TRVL-62 | #108 | Done |
 | HTL-21 | Mandatory | POST /api/hotel-bookings/:id/cancel | Ahmed | TRVL-63 | #105 | Done |
-| HTL-22 | Mandatory | GET /api/hotels/:id/reservations | Karim | TRVL-64 | #109, #PR | Done |
+| HTL-22 | Mandatory | GET /api/hotels/:id/reservations | Karim | TRVL-64 | #109, #277 | Done |
 | HTL-23 | Mandatory | POST /api/hotel-bookings/:id/review; PATCH\|DELETE /api/reviews/:id | Karim | TRVL-65 | #112, #188 | Done |
 | HTL-24 | Mandatory | GET /api/hotels/:id/reviews | Karim | TRVL-66 | #112 | Done |
 | HTL-26 | Bonus | POST /api/reviews/:id/reply | Team | TRVL-122 | - | Not started |
