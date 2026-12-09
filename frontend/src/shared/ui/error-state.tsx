@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import { cn } from '@/shared/lib/utils';
@@ -7,6 +8,8 @@ type ErrorStateProps = {
   message: string;
   onRetry?: () => void;
   retryLabel?: string;
+  /** A recovery action that works without JavaScript, e.g. a "Try again" link (server pages). */
+  action?: ReactNode;
   className?: string;
 };
 
@@ -16,6 +19,7 @@ export function ErrorState({
   message,
   onRetry,
   retryLabel = 'Try again',
+  action,
   className,
 }: ErrorStateProps) {
   return (
@@ -34,6 +38,7 @@ export function ErrorState({
           {retryLabel}
         </Button>
       ) : null}
+      {action ? <div>{action}</div> : null}
     </div>
   );
 }

@@ -30,7 +30,7 @@ export function ItineraryList({
           >
             <Card className="h-full transition-colors hover:bg-muted/50">
               <CardHeader className="flex flex-row items-start justify-between gap-2">
-                <CardTitle className="line-clamp-2 text-base">
+                <CardTitle className="line-clamp-2 text-base wrap-anywhere">
                   {it.title}
                 </CardTitle>
                 <VisibilityBadge visibility={it.visibility} />
