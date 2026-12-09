@@ -43,6 +43,8 @@ type PaginationProps = {
   totalPages: number;
   hrefFor: (page: number) => string;
   className?: string;
+  /** Accessible name of the landmark; give each one a distinct name when a page has several. */
+  label?: string;
 };
 
 /** Link-based pagination for list pages, driven by the `page` query param (GEN-05). */
@@ -51,6 +53,7 @@ export function Pagination({
   totalPages,
   hrefFor,
   className,
+  label = 'Pagination',
 }: PaginationProps) {
   if (totalPages <= 1) return null;
 
@@ -60,10 +63,7 @@ export function Pagination({
   const edge = buttonVariants({ variant: 'outline', size: 'sm' });
 
   return (
-    <nav
-      aria-label="Pagination"
-      className={cn('flex justify-center', className)}
-    >
+    <nav aria-label={label} className={cn('flex justify-center', className)}>
       <ul className="flex flex-wrap items-center gap-1">
         <li>
           {hasPrevious ? (
