@@ -3937,3 +3937,18 @@ Third editor PR: photos on a post. Let the author choose photos when writing a p
 How the output was used:
 Claude added a photo picker with previews to the new-post form (sent in the same multipart request, so a refused photo creates nothing) and a Photos section on the edit page that uploads straight away and removes a photo after a confirmation, then refreshes the page and the cached public post. Claude wrote unit and component tests and checked uploads, the 5-photo limit, a refused PDF and removal in a browser against the local throwaway stack. I reviewed the diff before committing the changes.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-01, GEN-08 (TRVL-153)
+Prompt:
+Start the FE-09 hotel moderator dashboard with the parts that need no new endpoint: the dashboard shell,
+and the hotel profile and photos.
+How the output was used:
+Claude added the hotel-dashboard feature (form rules mirroring the API limits, the profile and photos
+forms, the moderator's hotel loader), the dashboard tabs and the /moderator/hotel page, and moved
+NativeSelect into the shared UI kit. I checked every form against the local demo API as the demo hotel
+moderator and ran lint, typecheck, tests and build.
+================================================
