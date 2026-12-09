@@ -101,6 +101,15 @@ describe('ACC-07a proxy forced password change', () => {
     expect(locationOf(res).pathname).toBe('/account/change-password');
   });
 
+  it('keeps the wanted page so the user continues there after the change (ACC-10)', async () => {
+    stubMe({ role: 'HOTEL_MODERATOR', mustChangePassword: true });
+    const res = await proxy(req('/moderator/hotel?tab=rooms', COOKIE));
+    const location = locationOf(res);
+    expect(location.pathname + location.search).toBe(
+      '/account/change-password?next=%2Fmoderator%2Fhotel%3Ftab%3Drooms',
+    );
+  });
+
   it('lets the change-password page itself render', async () => {
     stubMe({ role: 'USER', mustChangePassword: true });
     expect(isNext(await proxy(req('/account/change-password', COOKIE)))).toBe(

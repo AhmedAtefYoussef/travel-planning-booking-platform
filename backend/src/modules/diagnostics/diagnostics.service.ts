@@ -56,7 +56,7 @@ export class DiagnosticsService {
 
   async createRecord(key: string): Promise<DemoUniqueResultDto> {
     const doc = await this.records.create({ key });
-    return { id: doc.id as string, key: doc.key };
+    return { id: doc.id, key: doc.key };
   }
 
   async hashDemo(password: string): Promise<DemoPasswordResultDto> {

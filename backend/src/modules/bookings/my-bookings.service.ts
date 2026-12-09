@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { type FilterQuery, Model, Types } from 'mongoose';
+import { type QueryFilter, Model, Types } from 'mongoose';
 import { ownerFilter } from '../../common/auth/access';
 import type { AuthUser } from '../../common/auth/auth.types';
 import {
@@ -117,11 +117,11 @@ function mine<T>(
   user: AuthUser,
   group: BookingGroup,
   now: Date,
-): FilterQuery<T> {
+): QueryFilter<T> {
   return {
     ...ownerFilter(user),
     ...bookingGroupFilter(group, now),
-  } as FilterQuery<T>;
+  };
 }
 
 /** The hold end is only meaningful while the booking is still an unpaid hold. */

@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { type FilterQuery, Model, Types } from 'mongoose';
+import { type QueryFilter, Model, Types } from 'mongoose';
 import { assertProviderScope } from '../../common/auth/access';
 import { ProviderType, type AuthUser } from '../../common/auth/auth.types';
 import {
@@ -69,7 +69,7 @@ export class ProviderBookingsService {
     now: Date = new Date(),
   ): Promise<FlightBookingsPage> {
     const flight = await this.managedFlight(user, flightId);
-    const filter: FilterQuery<FlightBooking> = {
+    const filter: QueryFilter<FlightBooking> = {
       'segments.flightId': flight._id,
       status: query.status ?? { $in: [...FLIGHT_MANIFEST_STATUSES] },
     };

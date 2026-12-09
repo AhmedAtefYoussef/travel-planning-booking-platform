@@ -36,7 +36,8 @@ export async function proxy(request: NextRequest) {
   if (user === 'unavailable') return NextResponse.next(); // pages show their own error state
 
   if (user.mustChangePassword && pathname !== CHANGE_PASSWORD_PATH) {
-    return redirectTo(request, CHANGE_PASSWORD_PATH);
+    // ACC-07a / ACC-10: change the temporary password first, then continue to this page.
+    return redirectTo(request, withNext(CHANGE_PASSWORD_PATH, here));
   }
   if (!canAccess(pathname, user.role)) {
     // Without revealing that the section exists.

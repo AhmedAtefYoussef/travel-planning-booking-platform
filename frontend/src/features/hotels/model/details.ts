@@ -20,10 +20,22 @@ function one(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value)?.trim() ?? '';
 }
 
+/** This page's own lists, each paged in the URL: `?reviews=` (HTL-24) and `?roomsPage=` (HTL-15). */
+export type DetailsList = 'reviews' | 'roomsPage';
+
+function listPage(params: SearchParams, list: DetailsList): number {
+  const raw = one(params[list]);
+  return /^\d{1,5}$/.test(raw) && Number(raw) >= 1 ? Number(raw) : 1;
+}
+
 /** The reviews page from `?reviews=`, 1 when missing or not a page number. */
 export function reviewsPage(params: SearchParams): number {
-  const raw = one(params.reviews);
-  return /^\d{1,5}$/.test(raw) && Number(raw) >= 1 ? Number(raw) : 1;
+  return listPage(params, 'reviews');
+}
+
+/** The free-rooms page from `?roomsPage=`, 1 when missing or not a page number. */
+export function roomsPage(params: SearchParams): number {
+  return listPage(params, 'roomsPage');
 }
 
 /** The search parameters this page carries for the search page, in their original order. */
@@ -51,16 +63,32 @@ export function searchQuery(params: SearchParams): string {
   return q.toString();
 }
 
+/** This page's URL for a page of one list, keeping the search and the other list's page. */
+export function listHref(
+  hotelId: string,
+  params: SearchParams,
+  list: DetailsList,
+  page: number,
+): string {
+  const q = new URLSearchParams(searchQuery(params));
+  const other: DetailsList = list === 'reviews' ? 'roomsPage' : 'reviews';
+  const otherPage = listPage(params, other);
+  for (const [key, value] of [
+    ['roomsPage', list === 'roomsPage' ? page : otherPage],
+    ['reviews', list === 'reviews' ? page : otherPage],
+  ] as const)
+    if (value > 1) q.set(key, String(value));
+  const query = q.toString();
+  return `/hotels/${hotelId}${query ? `?${query}` : ''}`;
+}
+
 /** This page's URL for a reviews page, keeping the search it came from. */
 export function reviewsHref(
   hotelId: string,
   params: SearchParams,
   page: number,
 ): string {
-  const q = new URLSearchParams(searchQuery(params));
-  if (page > 1) q.set('reviews', String(page));
-  const query = q.toString();
-  return `/hotels/${hotelId}${query ? `?${query}` : ''}`;
+  return listHref(hotelId, params, 'reviews', page);
 }
 
 export type CancellationTier = { daysBefore: number; refundPercent: number };

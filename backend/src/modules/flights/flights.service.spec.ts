@@ -388,7 +388,7 @@ describe('FlightsService cabins (FLT-04)', () => {
           }) as unknown,
         },
       },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
   });
 
@@ -438,7 +438,7 @@ describe('FlightsService cabins (FLT-04)', () => {
         $inc: { 'cabins.$.seatsAvailable': -60 },
       },
       // Schema validators (safe integers, minimums) also run on the update, behind the DTO.
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
   });
 

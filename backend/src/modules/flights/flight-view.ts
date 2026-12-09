@@ -23,7 +23,7 @@ export function toFlightDto(
   const fromZone = zoneOf(flight.from);
   const toZone = zoneOf(flight.to);
   return {
-    id: flight.id as string,
+    id: flight.id,
     airlineId: flight.airlineId.toHexString(),
     flightNumber: flight.flightNumber,
     status: flight.status,

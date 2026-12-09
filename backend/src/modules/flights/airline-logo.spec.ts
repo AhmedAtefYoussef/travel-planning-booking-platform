@@ -87,7 +87,7 @@ describe('AirlinesService.setLogo (GEN-08 / FLT-01)', () => {
     expect(model.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: id },
       { $set: { logoUrl: NEW } },
-      { new: false },
+      { returnDocument: 'before' },
     );
     expect(uploads.deleteImage).toHaveBeenCalledWith(OLD);
     expect(dto.logoUrl).toBe(NEW);

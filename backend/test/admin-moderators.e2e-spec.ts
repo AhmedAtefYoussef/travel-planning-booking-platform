@@ -3,6 +3,7 @@ import { getConnectionToken, getModelToken } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { AuditAction } from '../src/common/contracts';
 import { Role } from '../src/common/auth/auth.types';
 import { AuditLog } from '../src/modules/audit/schemas/audit-log.schema';
 import { User } from '../src/modules/users';
@@ -194,7 +195,7 @@ describe('Admin creates moderators (e2e): ACC-13', () => {
     const entry = await audit
       .findOne({
         targetId: new Types.ObjectId(res.body.id as string),
-        action: 'CREATE_MODERATOR',
+        action: AuditAction.CreateModerator,
       })
       .lean();
     expect(entry?.metadata).toEqual({
