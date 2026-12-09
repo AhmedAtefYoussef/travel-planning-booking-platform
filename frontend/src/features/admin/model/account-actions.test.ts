@@ -3,6 +3,7 @@ import { ApiError } from '@/shared/api/errors';
 import {
   accountActions,
   assignedProviderLabel,
+  providerKey,
   describeActionError,
   reasonBody,
 } from './account-actions';
@@ -66,6 +67,15 @@ describe('assignedProviderLabel', () => {
       'Hotel · h9',
     );
     expect(assignedProviderLabel(undefined)).toBeNull();
+  });
+
+  it('shows the provider name when it was looked up, and the id otherwise (GEN-15)', () => {
+    const airline = { type: 'AIRLINE', providerId: 'abc123' } as const;
+    const names = { [providerKey(airline)]: 'EgyptAir' };
+    expect(assignedProviderLabel(airline, names)).toBe('Airline · EgyptAir');
+    expect(
+      assignedProviderLabel({ type: 'HOTEL', providerId: 'abc123' }, names),
+    ).toBe('Hotel · abc123');
   });
 });
 
