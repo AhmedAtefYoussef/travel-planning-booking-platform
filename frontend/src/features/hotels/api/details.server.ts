@@ -1,5 +1,6 @@
 import 'server-only';
 import { connection } from 'next/server';
+import { cache } from 'react';
 import { serverApi } from '@/shared/api/server';
 import type { Page, Schemas } from '@/shared/api/types';
 
@@ -17,7 +18,7 @@ function unavailable(what: string): never {
  * and the rating. Public and per request: a hotel can be edited or deactivated at any time.
  * Returns null for an unknown or deactivated hotel (the API answers 404 for both, ACC-15).
  */
-export async function getHotelDetails(
+export const getHotelDetails = cache(async function getHotelDetails(
   hotelId: string,
 ): Promise<HotelDetails | null> {
   await connection();
@@ -28,7 +29,7 @@ export async function getHotelDetails(
   if (data) return data;
   if (response.status === 404 || response.status === 400) return null;
   return unavailable('this hotel');
-}
+});
 
 /** HTL-24 rating summary and visible reviews, newest first, 10 per page (GEN-05). */
 export async function getHotelReviews(

@@ -7053,6 +7053,330 @@
         "x-public": true
       }
     },
+    "/api/hotels/{id}/rooms/{roomId}": {
+      "get": {
+        "description": "Returns the room with its beds, occupancy, price and all its bookable ranges, earliest first. An inactive room is included, and the room stays readable while an admin has deactivated the hotel (ACC-15). Only the moderator assigned to this hotel (403 otherwise, ACC-11); a room that does not belong to the hotel is 404. Changes nothing.",
+        "operationId": "RoomsController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Hotel id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roomId",
+            "required": true,
+            "in": "path",
+            "description": "Room id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "HTL-04, HTL-05 Hotel moderator reads one room with its bookable ranges",
+        "tags": [
+          "Hotels"
+        ]
+      },
+      "patch": {
+        "description": "Send any of beds, maxOccupancy, priceMinor and isActive; a field left out stays as it is, null or an empty body is 400. Existing reservations keep the price they were booked at; the new price applies to new bookings only. HTL-06: isActive false deactivates the room, refused with 409 while it has a booked night or an unexpired payment hold from today on; a deactivated room is left out of search, the details page and free rooms. isActive true reactivates it. Only the moderator assigned to this hotel may do this (403 otherwise, ACC-11), and not while the hotel is deactivated (ACC-15).",
+        "operationId": "RoomsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Hotel id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roomId",
+            "required": true,
+            "in": "path",
+            "description": "Room id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRoomDto"
+              },
+              "examples": {
+                "price": {
+                  "summary": "New price",
+                  "value": {
+                    "priceMinor": 12500
+                  }
+                },
+                "all": {
+                  "summary": "Beds, occupancy and price",
+                  "value": {
+                    "beds": 3,
+                    "maxOccupancy": 4,
+                    "priceMinor": 15000
+                  }
+                },
+                "invalid": {
+                  "summary": "Invalid: null beds, zero price",
+                  "value": {
+                    "beds": null,
+                    "priceMinor": 0
+                  }
+                },
+                "deactivate": {
+                  "summary": "HTL-06 Deactivate (409 while it has reservations)",
+                  "value": {
+                    "isActive": false
+                  }
+                },
+                "reactivate": {
+                  "summary": "HTL-06 Reactivate",
+                  "value": {
+                    "isActive": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state (duplicate, inventory or lifecycle rule)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "HTL-05, HTL-06 Hotel moderator edits a room's beds, occupancy and price, or deactivates it",
+        "tags": [
+          "Hotels"
+        ]
+      },
+      "delete": {
+        "description": "Deletes the room and its blocked nights. A room that has ever been reserved keeps its history: 409, deactivate it instead (PATCH with isActive false). Only the moderator assigned to this hotel (403 otherwise, ACC-11).",
+        "operationId": "RoomsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Hotel id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roomId",
+            "required": true,
+            "in": "path",
+            "description": "Room id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state (duplicate, inventory or lifecycle rule)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "HTL-06 Hotel moderator deletes a room that was never reserved",
+        "tags": [
+          "Hotels"
+        ]
+      }
+    },
     "/api/hotels/{id}/rooms": {
       "post": {
         "description": "Only the moderator assigned to this hotel may add rooms (403 otherwise, ACC-11), and not while an admin has deactivated the hotel (ACC-15). The room number is unique within the hotel (409 if used). Beds and maximum occupancy are at least 1; the price per night is a whole number of minor units greater than 0. The new room is active with no bookable dates yet (HTL-04).",
@@ -7455,242 +7779,6 @@
           }
         ],
         "summary": "HTL-05 Hotel moderator replaces a room's bookable date ranges",
-        "tags": [
-          "Hotels"
-        ]
-      }
-    },
-    "/api/hotels/{id}/rooms/{roomId}": {
-      "patch": {
-        "description": "Send any of beds, maxOccupancy, priceMinor and isActive; a field left out stays as it is, null or an empty body is 400. Existing reservations keep the price they were booked at; the new price applies to new bookings only. HTL-06: isActive false deactivates the room, refused with 409 while it has a booked night or an unexpired payment hold from today on; a deactivated room is left out of search, the details page and free rooms. isActive true reactivates it. Only the moderator assigned to this hotel may do this (403 otherwise, ACC-11), and not while the hotel is deactivated (ACC-15).",
-        "operationId": "RoomsController_update",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Hotel id",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "roomId",
-            "required": true,
-            "in": "path",
-            "description": "Room id",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateRoomDto"
-              },
-              "examples": {
-                "price": {
-                  "summary": "New price",
-                  "value": {
-                    "priceMinor": 12500
-                  }
-                },
-                "all": {
-                  "summary": "Beds, occupancy and price",
-                  "value": {
-                    "beds": 3,
-                    "maxOccupancy": 4,
-                    "priceMinor": 15000
-                  }
-                },
-                "invalid": {
-                  "summary": "Invalid: null beds, zero price",
-                  "value": {
-                    "beds": null,
-                    "priceMinor": 0
-                  }
-                },
-                "deactivate": {
-                  "summary": "HTL-06 Deactivate (409 while it has reservations)",
-                  "value": {
-                    "isActive": false
-                  }
-                },
-                "reactivate": {
-                  "summary": "HTL-06 Reactivate",
-                  "value": {
-                    "isActive": true
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RoomDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated or session expired",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Authenticated but not allowed (role, ownership or provider scope)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Resource not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict with current state (duplicate, inventory or lifecycle rule)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "access_token": []
-          },
-          {
-            "dev-user": []
-          }
-        ],
-        "summary": "HTL-05, HTL-06 Hotel moderator edits a room's beds, occupancy and price, or deactivates it",
-        "tags": [
-          "Hotels"
-        ]
-      },
-      "delete": {
-        "description": "Deletes the room and its blocked nights. A room that has ever been reserved keeps its history: 409, deactivate it instead (PATCH with isActive false). Only the moderator assigned to this hotel (403 otherwise, ACC-11).",
-        "operationId": "RoomsController_remove",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Hotel id",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "roomId",
-            "required": true,
-            "in": "path",
-            "description": "Room id",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Deleted"
-          },
-          "400": {
-            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated or session expired",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Authenticated but not allowed (role, ownership or provider scope)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Resource not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict with current state (duplicate, inventory or lifecycle rule)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "access_token": []
-          },
-          {
-            "dev-user": []
-          }
-        ],
-        "summary": "HTL-06 Hotel moderator deletes a room that was never reserved",
         "tags": [
           "Hotels"
         ]
@@ -11545,7 +11633,7 @@
     },
     "/api/admin/providers/{type}/{id}/deactivate": {
       "patch": {
-        "description": "Admins only. Sets isActive to false: the provider is hidden from search and new holds on it get 409 PROVIDER_INACTIVE; existing Confirmed bookings stay valid. In one transaction every moderator of the provider receives a PROVIDER_DEACTIVATED notification (GEN-01) and the action is recorded in the audit log as DEACTIVATE_PROVIDER on AIRLINE or HOTEL (GEN-07). An unknown id, or a hotel id under `airline`, is 404; an already deactivated provider is 409.",
+        "description": "Admins only. Sets isActive to false: the provider is hidden from search and new holds on it get 409 PROVIDER_INACTIVE; existing Confirmed bookings stay valid. In one transaction every moderator of the provider, and each distinct traveller holding a live (upcoming) Confirmed booking with it, receives a PROVIDER_DEACTIVATED notification (GEN-01; the traveller notice says the booking remains valid) and the action is recorded in the audit log as DEACTIVATE_PROVIDER on AIRLINE or HOTEL (GEN-07). An unknown id, or a hotel id under `airline`, is 404; an already deactivated provider is 409.",
         "operationId": "ProviderActivationController_deactivate",
         "parameters": [
           {
@@ -11678,7 +11766,7 @@
     },
     "/api/admin/providers/{type}/{id}/reactivate": {
       "patch": {
-        "description": "Admins only. Sets isActive back to true: the provider appears in search and can be booked again. In one transaction its moderators receive a PROVIDER_REACTIVATED notification (GEN-01) and the action is recorded as REACTIVATE_PROVIDER (GEN-07). An unknown id is 404; a provider that is already active is 409.",
+        "description": "Admins only. Sets isActive back to true: the provider appears in search and can be booked again. In one transaction its moderators and each distinct traveller holding a live (upcoming) Confirmed booking with it receive a PROVIDER_REACTIVATED notification (GEN-01) and the action is recorded as REACTIVATE_PROVIDER (GEN-07). An unknown id is 404; a provider that is already active is 409.",
         "operationId": "ProviderActivationController_reactivate",
         "parameters": [
           {
@@ -19901,49 +19989,6 @@
           "nights"
         ]
       },
-      "CreateRoomDto": {
-        "type": "object",
-        "properties": {
-          "number": {
-            "type": "string",
-            "example": "101",
-            "description": "Room number or name, unique within the hotel (409 if used)",
-            "minLength": 1,
-            "maxLength": 30
-          },
-          "type": {
-            "type": "string",
-            "example": "Double",
-            "minLength": 2,
-            "maxLength": 50
-          },
-          "beds": {
-            "type": "number",
-            "example": 2,
-            "minimum": 1,
-            "maximum": 20
-          },
-          "maxOccupancy": {
-            "type": "number",
-            "example": 3,
-            "minimum": 1,
-            "maximum": 50
-          },
-          "priceMinor": {
-            "type": "number",
-            "example": 10000,
-            "minimum": 1,
-            "description": "Price per night in minor units of the platform currency (PAY-04), an integer greater than 0, e.g. 10000 = 100.00"
-          }
-        },
-        "required": [
-          "number",
-          "type",
-          "beds",
-          "maxOccupancy",
-          "priceMinor"
-        ]
-      },
       "AvailabilityRangeDto": {
         "type": "object",
         "properties": {
@@ -20027,6 +20072,49 @@
           "isActive",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "CreateRoomDto": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "example": "101",
+            "description": "Room number or name, unique within the hotel (409 if used)",
+            "minLength": 1,
+            "maxLength": 30
+          },
+          "type": {
+            "type": "string",
+            "example": "Double",
+            "minLength": 2,
+            "maxLength": 50
+          },
+          "beds": {
+            "type": "number",
+            "example": 2,
+            "minimum": 1,
+            "maximum": 20
+          },
+          "maxOccupancy": {
+            "type": "number",
+            "example": 3,
+            "minimum": 1,
+            "maximum": 50
+          },
+          "priceMinor": {
+            "type": "number",
+            "example": 10000,
+            "minimum": 1,
+            "description": "Price per night in minor units of the platform currency (PAY-04), an integer greater than 0, e.g. 10000 = 100.00"
+          }
+        },
+        "required": [
+          "number",
+          "type",
+          "beds",
+          "maxOccupancy",
+          "priceMinor"
         ]
       },
       "AvailabilityRangeInputDto": {

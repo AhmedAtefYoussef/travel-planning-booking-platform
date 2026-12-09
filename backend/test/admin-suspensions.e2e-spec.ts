@@ -541,6 +541,15 @@ describe('Admin suspends moderators and deactivates providers (e2e): ACC-15, GEN
 
     it('reactivates an airline: back in search, bookable again, moderator notified, audited', async () => {
       const { airlineId, moderator, leg } = await h.airlineWithFlight('AQW');
+      const traveller = await loginAs(ctx.app, Role.User);
+      const bookingId = await h.confirmedFlightBooking(traveller, leg);
+      const cancelled = await loginAs(ctx.app, Role.User);
+      const cancelledId = await h.confirmedFlightBooking(cancelled, leg);
+      await ctx.flightBookings.updateOne(
+        { _id: cancelledId },
+        { status: BookingStatus.Cancelled },
+      );
+      const bystander = await loginAs(ctx.app, Role.User);
       await h.patchProvider('airline', airlineId, 'deactivate').expect(200);
 
       const res = await h
@@ -553,6 +562,19 @@ describe('Admin suspends moderators and deactivates providers (e2e): ACC-15, GEN
       expect((await h.notificationsOf(moderator))[0].type).toBe(
         'PROVIDER_REACTIVATED',
       );
+      // ACC-15: the traveller with a live Confirmed booking is told the provider is back; others are not.
+      const reactivated = (who: typeof traveller) =>
+        h
+          .notificationsOf(who)
+          .then((all) => all.filter((n) => n.type === 'PROVIDER_REACTIVATED'));
+      expect(await reactivated(traveller)).toEqual([
+        expect.objectContaining({
+          title: 'Update on your airline booking',
+          link: `/bookings/flights/${bookingId}`,
+        }),
+      ]);
+      expect(await reactivated(cancelled)).toEqual([]);
+      expect(await reactivated(bystander)).toEqual([]);
       expect(await h.auditRows('REACTIVATE_PROVIDER', airlineId)).toHaveLength(
         1,
       );
@@ -619,6 +641,20 @@ describe('Admin suspends moderators and deactivates providers (e2e): ACC-15, GEN
       expect((await h.notificationsOf(moderator))[0].type).toBe(
         'PROVIDER_REACTIVATED',
       );
+      expect(
+        (await h.notificationsOf(guest)).filter(
+          (n) => n.type === 'PROVIDER_REACTIVATED',
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          link: `/bookings/hotels/${reservationId}`,
+        }),
+      ]);
+      expect(
+        (await h.notificationsOf(other)).filter(
+          (n) => n.type === 'PROVIDER_REACTIVATED',
+        ),
+      ).toEqual([]);
       expect(await h.auditRows('REACTIVATE_PROVIDER', hotelId)).toEqual([
         expect.objectContaining({ targetType: 'HOTEL' }),
       ]);

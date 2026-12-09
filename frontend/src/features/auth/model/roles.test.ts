@@ -37,6 +37,17 @@ describe('ACC-11 role sections', () => {
     expect(allowed('/bookings/123')).toEqual(['USER']);
   });
 
+  it('opens the author pages under /blog/mine to USER only and keeps the blog public (BLG-03)', () => {
+    expect(allowed('/blog/mine')).toEqual(['USER']);
+    expect(allowed('/blog/mine/new')).toEqual(['USER']);
+    expect(allowed('/blog/mine/64b7f0c2a1b2c3d4e5f60718/edit')).toEqual([
+      'USER',
+    ]);
+    expect(isProtectedPath('/blog')).toBe(false);
+    expect(isProtectedPath('/blog/64b7f0c2a1b2c3d4e5f60718')).toBe(false);
+    expect(isProtectedPath('/blog/mineral-springs')).toBe(false);
+  });
+
   it('keeps each moderator inside their own section', () => {
     expect(allowed('/moderator/airline')).toEqual(['AIRLINE_MODERATOR']);
     expect(allowed('/moderator/airline/flights')).toEqual([

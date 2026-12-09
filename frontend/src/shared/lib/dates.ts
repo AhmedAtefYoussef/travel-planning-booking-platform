@@ -76,7 +76,8 @@ export function validateStay({
 
   if (!checkOut) errors.checkOut = 'Choose a check-out date';
   else if (!isIsoDate(checkOut)) errors.checkOut = 'Enter a real date';
-  else if (!errors.checkIn && checkIn) {
+  // Compared whenever check-in is a real date, even a past one, so both mistakes show at once (GEN-16).
+  else if (isIsoDate(checkIn)) {
     const nights = nightsBetween(checkIn, checkOut);
     if (nights < 1) errors.checkOut = 'Check-out must be after check-in';
     else if (nights > maxNights)

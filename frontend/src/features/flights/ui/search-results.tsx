@@ -51,6 +51,12 @@ export function SearchResults({
     out: chosen.out ? legParam(chosen.out) : undefined,
     ret: chosen.ret ? legParam(chosen.ret) : undefined,
   };
+  // The search as it is now (pages and round-trip choices included), for "Back to search" (GEN-15).
+  const back = toQueryString(
+    search,
+    { page: search.page, returnPage: search.returnPage },
+    extra,
+  );
   const href = (
     pages: { page?: number; returnPage?: number },
     override: Partial<typeof extra> = {},
@@ -61,14 +67,29 @@ export function SearchResults({
       { ...extra, ...override },
     )}`;
 
+  const refined = Boolean(search.minPrice || search.maxPrice || search.cabin);
+  // GEN-04: the same route and dates without the price and cabin refinements.
+  const unrefinedHref = `${ROUTES.flights}?${toQueryString({
+    ...search,
+    cabin: '',
+    minPrice: '',
+    maxPrice: '',
+  })}`;
   const empty = (label: string) => (
     <EmptyState
       icon={SearchX}
       title={`No ${label} flights match`}
       description={
-        search.minPrice || search.maxPrice || search.cabin
+        refined
           ? 'Try a wider price range, any cabin, or another date.'
           : 'Try another date or nearby airports.'
+      }
+      action={
+        refined ? (
+          <Button asChild variant="outline">
+            <Link href={unrefinedHref as Route}>Clear filters</Link>
+          </Button>
+        ) : undefined
       }
     />
   );
@@ -98,6 +119,7 @@ export function SearchResults({
                         href={
                           detailsHref(f.flightId, search, {
                             cabinId: f.cabinId,
+                            back,
                           }) as Route
                         }
                       >
@@ -151,6 +173,7 @@ export function SearchResults({
                           cabinId: f.cabinId,
                           pairedWith: other,
                           leg: kind === 'out' ? 'outbound' : 'return',
+                          back,
                         }) as Route
                       }
                     >

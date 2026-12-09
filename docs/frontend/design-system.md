@@ -41,6 +41,7 @@ All components live in [`frontend/src/shared/ui`](../../frontend/src/shared/ui/)
 | `FormAlert`          | [form-alert.tsx](../../frontend/src/shared/ui/form-alert.tsx)                    | A form error that belongs to no field       | GEN-16      |
 | `RouteError`         | [route-error.tsx](../../frontend/src/shared/ui/route-error.tsx)                  | The body of every `error.tsx` boundary      | GEN-16      |
 | `DateRangeFields`    | [date-range-fields.tsx](../../frontend/src/shared/ui/date-range-fields.tsx)      | Stay or window dates with linked limits     | GEN-16      |
+| `NativeSelect`       | [native-select.tsx](../../frontend/src/shared/ui/native-select.tsx)              | A native `<select>` styled like `Input`     | GEN-17      |
 | `Spinner`            | [spinner.tsx](../../frontend/src/shared/ui/spinner.tsx)                          | Short inline loading indicator              | GEN-04      |
 | `PageHeader`         | [page-header.tsx](../../frontend/src/shared/ui/page-header.tsx)                  | The `<h1>`, description and page actions    | GEN-17      |
 | `Pagination`         | [pagination.tsx](../../frontend/src/shared/ui/pagination.tsx)                    | Link-based paging of lists                  | GEN-05      |
