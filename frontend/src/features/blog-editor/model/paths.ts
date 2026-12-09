@@ -6,8 +6,8 @@ import { ROUTES } from '@/shared/config/routes';
  * post page uses; once that is merged these can be imported from there instead.
  */
 
-export const MY_POSTS_PATH = `${ROUTES.blog}/mine`;
-export const NEW_POST_PATH = `${MY_POSTS_PATH}/new`;
+export const MY_POSTS_PATH = ROUTES.myPosts;
+export const NEW_POST_PATH = ROUTES.newPost;
 
 /** A page of the author's list (BLG-03); page 1 keeps the bare path. */
 export function myPostsHref(page = 1): string {
