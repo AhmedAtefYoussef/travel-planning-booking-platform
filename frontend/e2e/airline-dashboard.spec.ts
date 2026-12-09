@@ -9,6 +9,14 @@ const AIRLINE = {
 /** A flight number no earlier run used (the e2e database lives as long as the server). */
 const flightNumber = `E${String(Date.now()).slice(-6)}`;
 
+/**
+ * Waits for the page's scripts to finish loading. Acting right after `goto` can beat hydration:
+ * typed values are reset and click handlers are not attached yet, which made these tests flaky.
+ */
+async function settled(page: Page) {
+  await page.waitForLoadState('networkidle');
+}
+
 async function pickAirport(page: Page, label: string, code: string) {
   await page.getByRole('combobox', { name: new RegExp(label) }).click();
   await page.getByRole('option', { name: new RegExp(`\\(${code}\\)`) }).click();
@@ -21,6 +29,7 @@ async function fillFlight(
   arr: string,
 ) {
   await page.goto('/moderator/airline/flights/new');
+  await settled(page);
   await page.getByLabel('Flight number').fill(number);
   await pickAirport(page, 'From', 'CAI');
   await pickAirport(page, 'To', 'LHR');
@@ -67,6 +76,7 @@ test.describe('FE-07 airline moderator dashboard', () => {
     const stamp = Date.now();
     const threshold = 100 + (stamp % 800);
     await page.goto('/moderator/airline/policies');
+    await settled(page);
     await page
       .getByLabel(/^Price per extra bag/)
       .fill(String(10 + (stamp % 90)));
@@ -138,6 +148,7 @@ test.describe('FE-07 airline moderator dashboard', () => {
       page.getByRole('link', { name: /Export passengers/ }),
     ).toBeVisible();
     await page.goto(page.url().replace(/\/bookings.*$/, ''));
+    await settled(page);
 
     await page.getByRole('button', { name: 'Cancel flight' }).click();
     await page.getByRole('button', { name: 'Keep flight' }).click();
