@@ -260,7 +260,7 @@ describe('RefundsServiceImpl (PAY-03, PAY-04)', () => {
       expect(refunds.findOneAndUpdate).toHaveBeenCalledWith(
         { _id: refund._id, status: RefundStatus.Pending },
         { $set: { status: RefundStatus.Refunded } },
-        expect.objectContaining({ new: true }),
+        expect.objectContaining({ returnDocument: 'after' }),
       );
       expect(notifications.notify).toHaveBeenCalledTimes(1);
       expect(notifications.notify).toHaveBeenCalledWith(
@@ -485,7 +485,7 @@ describe('RefundsServiceImpl (PAY-03, PAY-04)', () => {
             failureReason: 'stripe:expired_or_canceled_card',
           },
         },
-        { new: true, session },
+        { returnDocument: 'after', session },
       );
       expect(notifications.notify).toHaveBeenCalledTimes(1);
       expect(notifications.notify).toHaveBeenCalledWith(

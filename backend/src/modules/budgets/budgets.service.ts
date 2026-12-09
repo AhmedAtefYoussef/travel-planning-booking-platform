@@ -134,7 +134,7 @@ export class BudgetsService {
       .findOneAndUpdate(
         { _id: entry._id },
         { $set: set },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
       .lean<EntryLike>()
       .exec();
@@ -206,7 +206,7 @@ export class BudgetsService {
       .findOneAndUpdate(
         { _id: cost._id },
         { $set: set },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
       .lean<TransportLike>()
       .exec();

@@ -3345,6 +3345,17 @@ Claude made proxy.ts ask the API about a flight, hotel or booking detail page be
 
 ================================================
 Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-13
+Prompt:
+The CI job dependency-audit (backend) fails on two critical advisories in the mongodb driver (GHSA-qmhq-mh7j-xr7c and GHSA-77w5-j825-v4qm, mongodb below 7.8.0), pulled in by mongoose 8. Upgrade to a Mongoose release that uses a fixed driver and adapt the code without changing behaviour.
+How the output was used:
+Claude upgraded mongoose to 9.13.3 (mongodb 7.9) after reading the Mongoose 9 migration guide, and changed only what it affects: the audit-log pre('bulkWrite') hook no longer receives next() and now throws, FilterQuery became QueryFilter, new: true became returnDocument: 'after', and a few typed test fixtures and enum filters were adjusted to the stricter query typing. The seat-hold $inc updates, the unique room-night index, runInTransaction, pagination and timestamps are untouched. I ran the full backend verify (format, lint, typecheck, coverage, e2e on the in-memory replica set, build, OpenAPI check, architecture check) and npm audit --omit=dev --audit-level=high.
+================================================
+
+================================================
+Date: 2026-12-09
 Student: Sandra George
 Tool: Claude Code (Claude Opus 5.5)
 Related Requirement: GEN-16 (TRVL-115)

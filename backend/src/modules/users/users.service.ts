@@ -110,7 +110,7 @@ export class UsersService {
           ],
         },
         { $inc: { failedLoginCount: 1 }, $set: { lastLoginAttemptAt: now } },
-        { new: true, projection: { failedLoginCount: 1 } },
+        { returnDocument: 'after', projection: { failedLoginCount: 1 } },
       )
       .lean();
     return user ? user.failedLoginCount : null;
@@ -136,7 +136,7 @@ export class UsersService {
           ...this.notLockedAt(now),
         },
         { $set: { lockedUntil: lockUntil, failedLoginCount: 0 } },
-        { new: true, projection: { lockedUntil: 1 } },
+        { returnDocument: 'after', projection: { lockedUntil: 1 } },
       )
       .lean();
     if (locked?.lockedUntil) return locked.lockedUntil;

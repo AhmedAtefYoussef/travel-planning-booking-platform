@@ -198,7 +198,7 @@ export class RefundsServiceImpl
       this.kickDispatcher();
     }
     return {
-      refundId: refund.id as string,
+      refundId: refund.id,
       status: refund.status,
       amountMinor: refund.amountMinor,
     };
@@ -214,7 +214,7 @@ export class RefundsServiceImpl
       .exec();
     return refund
       ? {
-          id: refund.id as string,
+          id: refund.id,
           status: refund.status,
           amountMinor: refund.amountMinor,
           currency: refund.currency,
@@ -308,7 +308,7 @@ export class RefundsServiceImpl
         if (await this.sendRefund(refund, now)) sent += 1;
       } catch (e) {
         this.logger.error(
-          `Refund ${refund.id as string} could not be dispatched; the next run tries again`,
+          `Refund ${refund.id} could not be dispatched; the next run tries again`,
           e instanceof Error ? e.stack : String(e),
         );
       }
@@ -325,13 +325,13 @@ export class RefundsServiceImpl
     refund: RefundDocument,
     now: Date = new Date(),
   ): Promise<boolean> {
-    const refundId = refund.id as string;
+    const refundId = refund.id;
     const payment = await this.payments.findById(refund.paymentId).exec();
     if (!payment) {
       this.logger.error(`Refund ${refundId}: its payment is missing`);
       return false;
     }
-    const paymentId = payment.id as string;
+    const paymentId = payment.id;
     const late = refund.reason === RefundReason.HoldExpired;
     let info: RefundInfo;
     try {
@@ -474,7 +474,7 @@ export class RefundsServiceImpl
       // FAILED is final and nothing returns to PENDING: a stale or reordered event (e.g. `succeeded`
       // delivered after `failed`) changes nothing. Stripe's code only, never its message.
       this.logger.warn(
-        `Refund ${refund.id as string} (Stripe ${stripeRefundId}) is ${refund.status} but Stripe event ${event.id} reports ${status}; left unchanged`,
+        `Refund ${refund.id} (Stripe ${stripeRefundId}) is ${refund.status} but Stripe event ${event.id} reports ${status}; left unchanged`,
       );
       return;
     }
@@ -489,7 +489,7 @@ export class RefundsServiceImpl
     );
     if (lateFailure) {
       this.logger.error(
-        `Refund ${refund.id as string} (Stripe ${stripeRefundId}) was REFUNDED but Stripe event ${event.id} reports it FAILED (stripe:${o.failure_reason ?? 'unknown'}); now FAILED, the customer was told`,
+        `Refund ${refund.id} (Stripe ${stripeRefundId}) was REFUNDED but Stripe event ${event.id} reports it FAILED (stripe:${o.failure_reason ?? 'unknown'}); now FAILED, the customer was told`,
       );
     }
   }
@@ -549,7 +549,7 @@ export class RefundsServiceImpl
       .findOneAndUpdate(
         { _id: id, ...from },
         { $set: { status, ...(failureReason && { failureReason }) } },
-        { new: true, session },
+        { returnDocument: 'after', session },
       )
       .exec();
     if (updated) {
@@ -639,7 +639,7 @@ function notFound(): AppException {
 
 function toDto(r: RefundDocument): RefundDto {
   return {
-    id: r.id as string,
+    id: r.id,
     bookingType: r.bookingType,
     bookingId: r.bookingId.toHexString(),
     amountMinor: r.amountMinor,
