@@ -32,10 +32,7 @@ export class ItineraryBudgetsPort implements ItineraryBudgets {
 
   /** The budget collections that hang off itinerary days. */
   private get collections(): Model<BudgetRow>[] {
-    return [
-      this.entries as unknown as Model<BudgetRow>,
-      this.transports as unknown as Model<BudgetRow>,
-    ];
+    return [this.entries, this.transports];
   }
 
   async dayTotals(itineraryId: string): Promise<ItineraryDayBudget[]> {

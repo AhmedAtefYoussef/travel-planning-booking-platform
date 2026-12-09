@@ -196,6 +196,8 @@ export class BookingQueriesService
             },
           },
         ],
+        // Mongoose 9 rejects pipeline updates unless they are enabled per call.
+        { updatePipeline: true },
       )
       .exec();
     return res.modifiedCount;
