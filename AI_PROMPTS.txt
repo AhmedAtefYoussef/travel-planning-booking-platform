@@ -4096,3 +4096,14 @@ ACC-15 says affected parties receive an in-app notification when an admin deacti
 How the output was used:
 Claude found that deactivation already notified travellers but reactivation only notified moderators. It made the traveller lookup (live Confirmed bookings that have not ended) run for both directions, added a reactivation notice that says the booking was never affected, notified each traveller once even with several bookings, updated the Swagger descriptions and regenerated the OpenAPI file. Unit and e2e tests cover confirmed, cancelled and uninvolved users; lint, format, typecheck and the test suites pass.
 ================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-09
+Prompt:
+GEN-09 says a registered user can report a post, comment, review or itinerary with a reason, at most once per item. The UI only reports posts and comments. Add the Report control to hotel reviews and public itineraries by reusing the existing ReportButton, matching the blog's behaviour (reason, confirmation, toast, already-reported 409, shared error helpers), and add unit tests.
+How the output was used:
+Claude moved the generic report button, rules and API call out of the blog feature into a new moderation feature (the blog imports it from there, no duplicate), added REVIEW and ITINERARY targets, and a ReportAction wrapper that shows guests a login link back to the page and hides the control from the item's own author and from non-USER roles. It is placed on each hotel review and on the public itinerary page. Unit tests cover the placements and the moved rules; lint, format, typecheck and the frontend tests pass. I checked the targetType values against the backend contract.
+================================================

@@ -19,7 +19,6 @@ const api = vi.hoisted(() => ({
   addComment: vi.fn(),
   updateComment: vi.fn(),
   deleteComment: vi.fn(),
-  reportContent: vi.fn(),
 }));
 vi.mock('../api/interactions-api', () => api);
 

@@ -4,11 +4,9 @@ import type { Schemas } from '@/shared/api/types';
 
 export type Comment = Schemas['CommentDto'];
 export type LikeState = Schemas['LikeStateDto'];
-export type ReportTarget = 'POST' | 'COMMENT';
 
 /** Same limits as the API (1-500 characters after trimming), which stays the authority (GEN-13). */
 export const COMMENT_MAX = 500;
-export const REPORT_REASON_MAX = 500;
 
 export const commentSchema = z.object({
   body: z
@@ -21,16 +19,6 @@ export const commentSchema = z.object({
     ),
 });
 export type CommentValues = z.input<typeof commentSchema>;
-
-/** The report reason (GEN-09), checked before sending; null when it is fine. */
-export function reportReasonError(reason: string): string | null {
-  const length = reason.trim().length;
-  if (length === 0) return 'Tell us what is wrong with it.';
-  if (length > REPORT_REASON_MAX) {
-    return `Keep the reason to ${REPORT_REASON_MAX} characters or fewer.`;
-  }
-  return null;
-}
 
 /** "120 / 500" under a text box, so the limit is visible while typing. */
 export function counterText(length: number, max: number): string {
@@ -66,9 +54,4 @@ export function isAlreadyLiked(error: unknown): boolean {
 /** True when the caller had not liked the post they tried to unlike. */
 export function isNotLiked(error: unknown): boolean {
   return isApiError(error) && error.status === 404;
-}
-
-/** True when the caller already reported this item (GEN-09: at most once per item). */
-export function isAlreadyReported(error: unknown): boolean {
-  return isApiError(error) && error.code === 'REPORT_ALREADY_FILED';
 }

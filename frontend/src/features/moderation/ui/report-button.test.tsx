@@ -12,7 +12,7 @@ import { ReportButton } from './report-button';
 const toast = vi.hoisted(() => ({ info: vi.fn(), success: vi.fn() }));
 vi.mock('sonner', () => ({ toast }));
 const api = vi.hoisted(() => ({ reportContent: vi.fn() }));
-vi.mock('../api/interactions-api', () => api);
+vi.mock('../api/report-api', () => api);
 
 async function openDialog() {
   render(

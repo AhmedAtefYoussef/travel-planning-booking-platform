@@ -22,6 +22,7 @@ import {
   PUBLIC_CACHE_LIFE,
   publicItineraryTag,
 } from '@/features/itineraries/server';
+import { ReportAction } from '@/features/moderation';
 import { formatCalendarDate } from '@/shared/lib/format';
 import { ROUTES } from '@/shared/config/routes';
 import { Button } from '@/shared/ui/button';
@@ -134,6 +135,14 @@ async function PublicItineraryBody({ id }: { id: string }) {
           · {pluralDays(it.dayCount)}
         </Fact>
       </dl>
+      <div className="flex justify-end">
+        <ReportAction
+          targetType="ITINERARY"
+          targetId={it.id}
+          authorId={it.ownerId}
+          itemName={`itinerary "${it.title}"`}
+        />
+      </div>
       <ItineraryDaysView
         itinerary={it}
         emptyAction={
