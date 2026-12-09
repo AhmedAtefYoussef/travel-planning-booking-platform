@@ -2,6 +2,7 @@ import 'server-only';
 import { toApiError } from '@/shared/api/errors';
 import { serverApi } from '@/shared/api/server';
 import type { Page } from '@/shared/api/types';
+import { providerKey } from '../model/account-actions';
 import type { AccountFilters } from '../model/accounts-filters';
 import type { AuditFilters } from '../model/audit-filters';
 import type { BookingFilters } from '../model/bookings-filters';
@@ -103,6 +104,49 @@ export async function loadAdminAccounts(
   } catch {
     return NETWORK_FAILURE;
   }
+}
+
+/**
+ * The names of the airlines and hotels that the accounts on a page manage, so the list can show a
+ * name instead of an id. The accounts API sends only the id; GET /api/airlines/:id and
+ * GET /api/hotels/:id are public. A provider that cannot be read (deactivated, network) is left out
+ * and its row keeps showing the id.
+ */
+export async function loadProviderNames(
+  accounts: readonly AdminAccount[],
+): Promise<Record<string, string>> {
+  const api = await serverApi();
+  const providers = new Map<
+    string,
+    NonNullable<AdminAccount['assignedProvider']>
+  >();
+  for (const { assignedProvider } of accounts) {
+    if (assignedProvider)
+      providers.set(providerKey(assignedProvider), assignedProvider);
+  }
+  const names: Record<string, string> = {};
+  await Promise.all(
+    [...providers].map(async ([key, { type, providerId }]) => {
+      try {
+        const name =
+          type === 'AIRLINE'
+            ? (
+                await api.GET('/api/airlines/{id}', {
+                  params: { path: { id: providerId } },
+                })
+              ).data?.name
+            : (
+                await api.GET('/api/hotels/{id}', {
+                  params: { path: { id: providerId } },
+                })
+              ).data?.hotel.name;
+        if (name) names[key] = name;
+      } catch {
+        // Keep the id for this provider.
+      }
+    }),
+  );
+  return names;
 }
 
 /** GET /api/admin/providers (ACC-15), read per request with the visitor's session cookie. */
