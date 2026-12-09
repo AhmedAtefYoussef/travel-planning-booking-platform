@@ -4069,3 +4069,14 @@ Replace the room page's read of a room's bookable ranges, which sent a no-op PAT
 How the output was used:
 Claude added GET /api/hotels/{id}/rooms/{roomId} for the hotel moderator (inactive rooms included, readable while the hotel is deactivated, 403 for another hotel's moderator, 404 for a room that is not the hotel's), with unit and e2e tests, and regenerated the OpenAPI file. The room page now reads the room with it and gives the ranges to the Bookable dates panel, which no longer loads anything or sends a PATCH when it opens. I reworded the earlier commit and its entry above so they no longer describe the no-op PATCH, and ran the backend verify script and the frontend prettier, lint, typecheck, coverage and build.
 ================================================
+
+================================================
+Date: 2026-12-09
+Student: Malak Hussein
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-14 (TRVL-113)
+Prompt:
+Finish my GEN-14 navigation task now that #258 and the blog editor are in develop: add "Write a post" to the navigation and guard the post editor against losing unsaved changes with the shared helpers.
+How the output was used:
+Claude added ROUTES.newPost, used ROUTES.myPosts and ROUTES.newPost for the editor paths and added "Write a post" to the signed-in user's navigation, so only the most specific link is marked current. In the post form, Cancel now uses DiscardChangesLink and the form calls useUnsavedChanges while a field is edited or a photo is picked and no save is running. A browser check showed the signed-in header already overflowed between 768 and about 900 px, pushing the account menu off screen, so the full header now starts at 1024 px with the menu sheet below that. Claude wrote unit tests for the link and the guard and checked in a browser against a local API on a throwaway in-memory database at 375, 768, 1024 and 1280 px. I reviewed the diff before committing the changes.
+================================================
