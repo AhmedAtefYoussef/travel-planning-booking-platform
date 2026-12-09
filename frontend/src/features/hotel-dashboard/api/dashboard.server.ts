@@ -113,19 +113,50 @@ export async function listManagedRooms(
   };
 }
 
-/** One room of this hotel, or a 404 for a room that isn't one of its rooms. */
+export type RoomDetail = Schemas['RoomDto'];
+
+/**
+ * HTL-04, HTL-05 one room of this hotel with its numbers and bookable ranges, inactive rooms
+ * included. A plain read (it changes nothing), so it also works while an admin has deactivated the
+ * hotel (ACC-15). 404 for a room that isn't one of the hotel's rooms.
+ */
+export async function getRoom(
+  hotelId: string,
+  roomId: string,
+): Promise<RoomDetail> {
+  const api = await serverApi();
+  const { data, response } = await api.GET('/api/hotels/{id}/rooms/{roomId}', {
+    params: { path: { id: hotelId, roomId } },
+  });
+  if (data) return data;
+  if (response.status === 404) notFound();
+  throw new Error(`Room request failed with ${response.status}`);
+}
+
+/** One room of this hotel as the editor shows it, with its bookable ranges (404 if it isn't one). */
 export async function getManagedRoom(
   hotelId: string,
   roomId: string,
-): Promise<ManagedRoom> {
-  if (!/^[a-f0-9]{24}$/i.test(roomId)) notFound();
-  for (let page = 1; page <= 50; page++) {
-    const rooms = await listManagedRooms(hotelId, page);
-    const room = rooms.items.find((r) => r.id === roomId);
-    if (room) return room;
-    if (page >= rooms.totalPages) break;
+): Promise<
+  ManagedRoom & {
+    details: NonNullable<ManagedRoom['details']>;
+    availability: RoomDetail['availability'];
   }
-  notFound();
+> {
+  if (!/^[a-f0-9]{24}$/i.test(roomId)) notFound();
+  const room = await getRoom(hotelId, roomId);
+  return {
+    id: room.id,
+    number: room.number,
+    type: room.type,
+    isActive: room.isActive,
+    details: {
+      beds: room.beds,
+      maxOccupancy: room.maxOccupancy,
+      priceMinor: room.priceMinor,
+    },
+    availability: room.availability,
+  };
 }
 
 async function activeRoomDetails(hotelId: string) {

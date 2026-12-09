@@ -3425,3 +3425,14 @@ Close the hotel dashboard gaps from the Milestone 2 V&V report on Sandra's stack
 How the output was used:
 Claude added a "Bookable dates" panel to the room page that lists the room's upcoming ranges, changes or removes one by sending the whole list with that one change, and adds more, with the overlap rule checked before sending and the API's 409 reason (a booked or held night would fall outside) shown as it is; removal asks first. The room page hands the panel the room's ranges; the panel only writes when the moderator changes something. I covered it with Vitest tests and a Playwright spec that adds a room, adds, overlaps, changes and removes a range and deletes the room, and ran prettier, lint, typecheck, coverage and build.
 ================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5 subagent, Claude Opus 5.5 lead)
+Related Requirement: HTL-04, HTL-05
+Prompt:
+Replace the room page's read of a room's bookable ranges, which sent a no-op PATCH of the room's numbers: it could revert a newer edit, failed for a deactivated hotel (ACC-15) and for older values. Add a real read of one room to the API and use it.
+How the output was used:
+Claude added GET /api/hotels/{id}/rooms/{roomId} for the hotel moderator (inactive rooms included, readable while the hotel is deactivated, 403 for another hotel's moderator, 404 for a room that is not the hotel's), with unit and e2e tests, and regenerated the OpenAPI file. The room page now reads the room with it and gives the ranges to the Bookable dates panel, which no longer loads anything or sends a PATCH when it opens. I reworded the earlier commit and its entry above so they no longer describe the no-op PATCH, and ran the backend verify script and the frontend prettier, lint, typecheck, coverage and build.
+================================================

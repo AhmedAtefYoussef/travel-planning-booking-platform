@@ -8,16 +8,15 @@ const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
 
-const readRoomRanges = vi.fn();
+const updateRoom = vi.fn();
 const replaceRoomRanges = vi.fn();
 const addRoomRanges = vi.fn();
 vi.mock('../api/mutations', () => ({
-  readRoomRanges: (...a: unknown[]) => readRoomRanges(...a),
   replaceRoomRanges: (...a: unknown[]) => replaceRoomRanges(...a),
   addRoomRanges: (...a: unknown[]) => addRoomRanges(...a),
   blockRoomNights: vi.fn(),
   unblockRoomNights: vi.fn(),
-  updateRoom: vi.fn(),
+  updateRoom: (...a: unknown[]) => updateRoom(...a),
   deleteRoom: vi.fn(),
 }));
 
@@ -25,65 +24,61 @@ const today = todayIn();
 const day = (n: number) => addDays(today, n);
 const A = { from: day(10), to: day(20) };
 const B = { from: day(30), to: day(40) };
-const DETAILS = { beds: 1, maxOccupancy: 2, priceMinor: 9000 };
-const room = { id: 'r1', number: '101', isActive: true, details: DETAILS };
+const ENDED = { from: '2020-01-01', to: '2020-02-01' };
+const room = { id: 'r1', number: '101', isActive: true };
+
+/** The page reads the room with GET and hands its ranges over; nothing is read from this component. */
+const show = (
+  ranges: { from: string; to: string }[] = [B, A, ENDED],
+  as = room,
+) => render(<BookableDates hotelId="h1" room={as} initialRanges={ranges} />);
 
 const conflict = (message: string) =>
   new ApiError({ status: 409, code: 'CONFLICT', message, fieldErrors: {} });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  readRoomRanges.mockResolvedValue([
-    B,
-    A,
-    { from: '2020-01-01', to: '2020-02-01' },
-  ]);
 });
 
 describe('BookableDates (HTL-04, HTL-05)', () => {
-  it('lists the upcoming ranges earliest first and leaves out ended ones', async () => {
-    render(<BookableDates hotelId="h1" room={room} />);
-    const list = await screen.findByRole('list', { name: 'Bookable dates' });
+  it('lists the upcoming ranges earliest first and leaves out ended ones', () => {
+    show();
+    const list = screen.getByRole('list', { name: 'Bookable dates' });
     const items = list.querySelectorAll('li');
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent(`${A.from} to ${A.to}`);
     expect(items[1]).toHaveTextContent(`${B.from} to ${B.to}`);
-    expect(readRoomRanges).toHaveBeenCalledWith('h1', 'r1', DETAILS);
   });
 
-  it('says so when there are no ranges yet', async () => {
-    readRoomRanges.mockResolvedValue([]);
-    render(<BookableDates hotelId="h1" room={room} />);
+  it('reads nothing and changes nothing when it appears (no PATCH on mount)', () => {
+    show();
+    expect(updateRoom).not.toHaveBeenCalled();
+    expect(replaceRoomRanges).not.toHaveBeenCalled();
+    expect(addRoomRanges).not.toHaveBeenCalled();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('says so when there are no ranges yet', () => {
+    show([]);
+    expect(screen.getByText(/No bookable dates yet/)).toBeInTheDocument();
+  });
+
+  it('shows and edits the ranges of an inactive room too', () => {
+    show([A], { ...room, isActive: false });
     expect(
-      await screen.findByText(/No bookable dates yet/),
-    ).toBeInTheDocument();
-  });
-
-  it('explains a failed load and tries again', async () => {
-    readRoomRanges.mockRejectedValueOnce(new Error('boom'));
-    render(<BookableDates hotelId="h1" room={room} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+      screen.getByRole('list', { name: 'Bookable dates' }),
+    ).toHaveTextContent(`${A.from} to ${A.to}`);
+    expect(screen.queryByText(/Reactivate/)).not.toBeInTheDocument();
     expect(
-      await screen.findByRole('list', { name: 'Bookable dates' }),
-    ).toBeInTheDocument();
-  });
-
-  it('asks to reactivate an inactive room instead of editing it', () => {
-    render(
-      <BookableDates
-        hotelId="h1"
-        room={{ ...room, isActive: false, details: null }}
-      />,
-    );
-    expect(screen.getByText(/Reactivate the room/)).toBeInTheDocument();
-    expect(readRoomRanges).not.toHaveBeenCalled();
+      screen.getByRole('button', { name: `Change dates ${A.from} to ${A.to}` }),
+    ).toBeEnabled();
   });
 
   it('changes one range by sending the whole list with that one change', async () => {
     replaceRoomRanges.mockResolvedValue({
       availability: [{ from: day(12), to: day(20) }, B],
     });
-    render(<BookableDates hotelId="h1" room={room} />);
+    show();
     fireEvent.click(
       await screen.findByRole('button', {
         name: `Change dates ${A.from} to ${A.to}`,
@@ -108,7 +103,7 @@ describe('BookableDates (HTL-04, HTL-05)', () => {
   });
 
   it('refuses an edit that overlaps another range without sending it', async () => {
-    render(<BookableDates hotelId="h1" room={room} />);
+    show();
     fireEvent.click(
       await screen.findByRole('button', {
         name: `Change dates ${A.from} to ${A.to}`,
@@ -133,7 +128,7 @@ describe('BookableDates (HTL-04, HTL-05)', () => {
         `These nights are booked or held and must stay bookable: ${day(11)}. Nothing was changed`,
       ),
     );
-    render(<BookableDates hotelId="h1" room={room} />);
+    show();
     fireEvent.click(
       await screen.findByRole('button', {
         name: `Change dates ${A.from} to ${A.to}`,
@@ -155,7 +150,7 @@ describe('BookableDates (HTL-04, HTL-05)', () => {
 
   it('removes a range only after asking', async () => {
     replaceRoomRanges.mockResolvedValue({ availability: [B] });
-    render(<BookableDates hotelId="h1" room={room} />);
+    show();
     fireEvent.click(
       await screen.findByRole('button', {
         name: `Remove dates ${A.from} to ${A.to}`,
@@ -174,7 +169,7 @@ describe('BookableDates (HTL-04, HTL-05)', () => {
 
   it('shows the 409 reason in the dialog when a removal is refused', async () => {
     replaceRoomRanges.mockRejectedValue(conflict('These nights are booked'));
-    render(<BookableDates hotelId="h1" room={room} />);
+    show();
     fireEvent.click(
       await screen.findByRole('button', {
         name: `Remove dates ${A.from} to ${A.to}`,
@@ -192,7 +187,7 @@ describe('BookableDates (HTL-04, HTL-05)', () => {
     addRoomRanges.mockResolvedValue({
       availability: [A, B, { from: day(50), to: day(60) }],
     });
-    render(<BookableDates hotelId="h1" room={room} />);
+    show();
     await screen.findByRole('list', { name: 'Bookable dates' });
     fireEvent.change(
       document.querySelector('[name="add-from"]') as HTMLElement,

@@ -62,19 +62,12 @@ export default async function ManageRoomPage({
             <CardTitle>Beds, guests and price</CardTitle>
           </CardHeader>
           <CardContent>
-            {room.details ? (
-              <RoomDetailsForm
-                hotelId={hotelId}
-                roomId={room.id}
-                currency={currency}
-                current={room.details}
-              />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Reactivate the room to see and change its beds, guests and
-                price.
-              </p>
-            )}
+            <RoomDetailsForm
+              hotelId={hotelId}
+              roomId={room.id}
+              currency={currency}
+              current={room.details}
+            />
           </CardContent>
         </Card>
         <Card>
@@ -87,7 +80,11 @@ export default async function ManageRoomPage({
               overlap; dates with a booking or a payment hold must stay
               bookable.
             </p>
-            <BookableDates hotelId={hotelId} room={room} />
+            <BookableDates
+              hotelId={hotelId}
+              room={room}
+              initialRanges={room.availability}
+            />
           </CardContent>
         </Card>
         <Card>
