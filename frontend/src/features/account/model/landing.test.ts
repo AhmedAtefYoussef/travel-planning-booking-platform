@@ -26,6 +26,11 @@ describe('returnPath (ACC-04, ACC-10)', () => {
       '//evil.example',
       '/\\evil.example',
       'javascript:alert(1)',
+      // ACC-10: dot segments that normalise to a protocol-relative URL.
+      '/.//evil.example',
+      '/..//evil.example',
+      '/%2e//evil.example',
+      '/a/..//evil.example',
     ]) {
       expect(returnPath(evil, 'USER')).toBe('/');
     }
