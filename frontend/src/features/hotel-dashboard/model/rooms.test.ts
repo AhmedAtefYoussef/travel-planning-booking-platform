@@ -5,8 +5,41 @@ import {
   toMajorText,
   toRange,
   toRoomNumbers,
+  overlapProblem,
+  upcomingRanges,
   validateRange,
+  type BookableRange,
 } from './rooms';
+
+describe('bookable ranges (HTL-04, HTL-05)', () => {
+  it('keeps the ranges that end after today, earliest first, without extra fields', () => {
+    expect(
+      upcomingRanges(
+        [
+          { from: '2027-03-01', to: '2027-03-10', extra: 1 } as BookableRange,
+          { from: '2026-01-01', to: '2026-01-10' },
+          { from: '2026-12-01', to: '2026-12-10' },
+          { from: '2026-11-01', to: '2026-12-09' },
+        ],
+        '2026-12-09',
+      ),
+    ).toEqual([
+      { from: '2026-12-01', to: '2026-12-10' },
+      { from: '2027-03-01', to: '2027-03-10' },
+    ]);
+  });
+
+  it('lets ranges touch but names the one an edit overlaps', () => {
+    const list = [
+      { from: '2027-01-01', to: '2027-01-10' },
+      { from: '2027-01-10', to: '2027-01-20' },
+      { from: '2027-01-15', to: '2027-01-25' },
+    ];
+    expect(overlapProblem(list, 0)).toBeNull();
+    expect(overlapProblem(list, 1)).toMatch(/overlap 2027-01-15 to 2027-01-25/);
+    expect(overlapProblem(list, 2)).toMatch(/overlap 2027-01-10 to 2027-01-20/);
+  });
+});
 
 describe('room rules (HTL-03, HTL-05)', () => {
   const valid = {

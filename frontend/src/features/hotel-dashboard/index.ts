@@ -13,4 +13,5 @@ export {
 } from './model/calendar';
 export { RoomsTable } from './ui/rooms-table';
 export { NewRoomForm, RoomDetailsForm } from './ui/room-forms';
+export { BookableDates } from './ui/bookable-dates';
 export { RoomDatesForm, RoomStatusActions } from './ui/room-actions';

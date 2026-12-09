@@ -2,6 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import {
+  BookableDates,
   RoomDatesForm,
   RoomDetailsForm,
   RoomStatusActions,
@@ -82,10 +83,11 @@ export default async function ManageRoomPage({
           </CardHeader>
           <CardContent className="grid gap-3">
             <p className="text-sm text-muted-foreground">
-              Add the dates this room can be booked. They can&apos;t overlap
-              dates it&apos;s already bookable for; the calendar shows them.
+              The dates this room can be booked. Ranges can touch but not
+              overlap; dates with a booking or a payment hold must stay
+              bookable.
             </p>
-            <RoomDatesForm hotelId={hotelId} room={room} mode="add" />
+            <BookableDates hotelId={hotelId} room={room} />
           </CardContent>
         </Card>
         <Card>

@@ -22,6 +22,7 @@ import {
 import {
   defaultRange,
   MAX_RANGE_NIGHTS,
+  type BookableRange,
   toRange,
   validateRange,
   type RangeErrors,
@@ -43,7 +44,7 @@ export function roomActionMessage(error: unknown): string {
 }
 
 /** The API's range errors ("ranges.0.to") on the From / Until inputs; the rest as one message. */
-function rangeProblem(error: unknown): {
+export function rangeProblem(error: unknown): {
   fields: RangeErrors;
   message: string | null;
 } {
@@ -75,10 +76,13 @@ export function RoomDatesForm({
   hotelId,
   room,
   mode,
+  onAdded,
 }: {
   hotelId: string;
   room: Room;
   mode: 'add' | 'blocks';
+  /** HTL-04: told the room's full list of bookable ranges after dates were added. */
+  onAdded?: (ranges: BookableRange[]) => void;
 }) {
   const router = useRouter();
   const today = todayIn();
@@ -96,7 +100,10 @@ export function RoomDatesForm({
     setBusy(action);
     try {
       const body = { ranges: [toRange(range)] };
-      if (action === 'add') await addRoomRanges(hotelId, room.id, body);
+      if (action === 'add') {
+        const added = await addRoomRanges(hotelId, room.id, body);
+        onAdded?.(added.availability);
+      }
       if (action === 'block') await blockRoomNights(hotelId, room.id, body);
       if (action === 'unblock') await unblockRoomNights(hotelId, room.id, body);
       toast.success(DONE[action]);

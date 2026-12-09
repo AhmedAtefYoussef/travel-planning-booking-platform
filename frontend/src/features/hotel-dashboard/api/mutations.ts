@@ -78,6 +78,30 @@ export const addRoomRanges = (id: string, roomId: string, body: Ranges) =>
     }),
   );
 
+/**
+ * HTL-05: replaces ALL of the room's bookable ranges with this list; an empty list clears them. 409
+ * when a booked or held night would fall outside the new ranges (nothing changes).
+ */
+export const replaceRoomRanges = (id: string, roomId: string, body: Ranges) =>
+  unwrap(
+    api.PATCH('/api/hotels/{id}/rooms/{roomId}/availability', {
+      params: { path: { id, roomId } },
+      body,
+    }),
+  );
+
+/**
+ * The room's current bookable ranges. The API has no read for a single room, and the calendar can't
+ * tell a blocked night inside a range from one outside it, so this sends the room its own current
+ * numbers (a change of nothing) and reads `availability` from the answer. Active rooms only: the
+ * numbers of a deactivated room are not known to the dashboard.
+ */
+export const readRoomRanges = async (
+  id: string,
+  roomId: string,
+  current: { beds: number; maxOccupancy: number; priceMinor: number },
+) => (await updateRoom(id, roomId, current)).availability;
+
 /** HTL-06: block nights; booked or held nights are refused (409). */
 export const blockRoomNights = (id: string, roomId: string, body: Ranges) =>
   unwrap(

@@ -3414,3 +3414,14 @@ dates and status actions on the room page, and plain wording for refusals (overl
 that was reserved). I walked through every action as the demo hotel moderator against the local demo API
 and ran lint, typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5 subagent, Claude Opus 5.5 lead)
+Related Requirement: HTL-04, HTL-05, HTL-06
+Prompt:
+Close the hotel dashboard gaps from the Milestone 2 V&V report on Sandra's stacked branches: rebase the whole stack onto develop, then add the missing edit of a room's existing bookable date ranges (HTL-05, PATCH /api/hotels/{id}/rooms/{roomId}/availability), which had no UI.
+How the output was used:
+Claude added a "Bookable dates" panel to the room page that lists the room's upcoming ranges, changes or removes one by sending the whole list with that one change, and adds more, with the overlap rule checked before sending and the API's 409 reason (a booked or held night would fall outside) shown as it is; removal asks first. The room page hands the panel the room's ranges; the panel only writes when the moderator changes something. I covered it with Vitest tests and a Playwright spec that adds a room, adds, overlaps, changes and removes a range and deletes the room, and ran prettier, lint, typecheck, coverage and build.
+================================================

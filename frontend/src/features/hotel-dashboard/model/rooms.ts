@@ -100,5 +100,39 @@ export function defaultRange(today: string) {
   return { checkIn: today, checkOut: addDays(today, 30) };
 }
 
+/** A bookable range as the API stores it: `from` the first night, `to` the first night not included. */
+export type BookableRange = { from: string; to: string };
+
+/**
+ * The ranges worth showing and sending back, earliest first. A range that ended on or before today
+ * no longer matters, and the API refuses to take one in a new list (HTL-05), so it is left out.
+ */
+export function upcomingRanges(
+  ranges: readonly BookableRange[],
+  today: string,
+): BookableRange[] {
+  return ranges
+    .filter((r) => r.to > today)
+    .map((r) => ({ from: r.from, to: r.to }))
+    .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+}
+
+/**
+ * HTL-04 / HTL-05: ranges may touch but not overlap. The message for the range at `index` when it
+ * overlaps another one in the list, else null. The API repeats this check (GEN-13).
+ */
+export function overlapProblem(
+  ranges: readonly BookableRange[],
+  index: number,
+): string | null {
+  const mine = ranges[index];
+  const other = ranges.find(
+    (r, i) => i !== index && r.from < mine.to && mine.from < r.to,
+  );
+  return other
+    ? `These dates overlap ${other.from} to ${other.to}. Ranges can touch but not overlap.`
+    : null;
+}
+
 export type RoomDetailsValues = z.output<typeof roomDetailsSchema>;
 export type NewRoomValues = z.output<typeof newRoomSchema>;
