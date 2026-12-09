@@ -3,13 +3,16 @@ import { ApiError } from '@/shared/api/errors';
 import {
   addComment,
   deleteComment,
-  getLikeCount,
+  getLikeStatus,
   likePost,
   listComments,
   reportContent,
   unlikePost,
   updateComment,
 } from './interactions-api';
+
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock('@/shared/api/refresh', () => ({ refreshSession: refresh }));
 
 const client = vi.hoisted(() => ({
   GET: vi.fn(),
@@ -65,12 +68,32 @@ describe('blog interaction requests', () => {
     });
   });
 
-  it('reads the live like count (BLG-06)', async () => {
-    client.GET.mockReturnValue(ok({ id: 'p1', likeCount: 9 }));
-    await expect(getLikeCount('p1')).resolves.toBe(9);
+  it('reads the live count and likedByMe after refreshing the session (BLG-06)', async () => {
+    const order: string[] = [];
+    refresh.mockImplementation(async () => {
+      order.push('refresh');
+      return true;
+    });
+    client.GET.mockImplementation(() => {
+      order.push('get');
+      return ok({ id: 'p1', likeCount: 9, likedByMe: true });
+    });
+    await expect(getLikeStatus('p1')).resolves.toEqual({
+      liked: true,
+      likeCount: 9,
+    });
+    expect(order).toEqual(['refresh', 'get']);
     expect(client.GET).toHaveBeenCalledWith('/api/posts/{id}', {
       params: { path: { id: 'p1' } },
     });
+  });
+
+  it('can skip the refresh when the session was just used (BLG-06)', async () => {
+    client.GET.mockReturnValue(
+      ok({ id: 'p1', likeCount: 2, likedByMe: false }),
+    );
+    await getLikeStatus('p1', { refresh: false });
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it('likes and unlikes, returning the new count (BLG-06)', async () => {

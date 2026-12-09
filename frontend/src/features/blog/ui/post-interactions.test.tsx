@@ -10,7 +10,7 @@ vi.mock('@/features/auth', async (importOriginal) => ({
   useAuth: () => ({ state: auth.state }),
 }));
 vi.mock('../api/interactions-api', () => ({
-  getLikeCount: () => new Promise(() => {}),
+  getLikeStatus: () => new Promise(() => {}),
 }));
 
 const post = {

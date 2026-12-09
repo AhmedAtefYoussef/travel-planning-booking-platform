@@ -1,4 +1,5 @@
 import { api, unwrap } from '@/shared/api/client';
+import { refreshSession } from '@/shared/api/refresh';
 import type { Page } from '@/shared/api/types';
 import type { Comment, LikeState, ReportTarget } from '../model/interactions';
 
@@ -41,14 +42,22 @@ export async function deleteComment(id: string): Promise<void> {
 }
 
 /**
- * BLG-06: the post's current like count, read live in the browser. The post page itself is cached
- * for up to a minute (ISR), so its count can be behind.
+ * BLG-06: the live like count and whether the signed-in caller likes the post (`likedByMe`), read in
+ * the browser. The post page itself is cached without cookies (ISR), so neither is in its HTML. The
+ * public endpoint answers an expired access cookie with the guest view (likedByMe false, no 401 to
+ * trigger the client's refresh-and-retry), so the session is refreshed first: a signed-in user's
+ * like is never shown as "not liked". Pass `refresh: false` to skip that when the session was
+ * just used.
  */
-export async function getLikeCount(postId: string): Promise<number> {
+export async function getLikeStatus(
+  postId: string,
+  { refresh = true }: { refresh?: boolean } = {},
+): Promise<{ liked: boolean; likeCount: number }> {
+  if (refresh) await refreshSession();
   const post = await unwrap(
     api.GET('/api/posts/{id}', { params: { path: { id: postId } } }),
   );
-  return post.likeCount;
+  return { liked: post.likedByMe, likeCount: post.likeCount };
 }
 
 /** BLG-06: likes a post once; a second like is 409 ALREADY_LIKED. */
