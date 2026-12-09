@@ -3413,3 +3413,20 @@ relative times, mark one or all as read, and opens only same-site links. I revie
 tests, lint, typecheck and build, and checked the bell and page with real notifications from a local
 backend.
 ================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: GEN-01, ACC-07a
+Prompt:
+Rebase the notifications frontend onto the stacked account pages and the latest develop, and check the
+header bell, the list with pagination of 10, mark read and mark all read against the real API.
+How the output was used:
+Claude rebased the branch onto the rebased account pages and kept the traceability row for GEN-01 with the
+#PR placeholder instead of the closed pull request. The live check showed the bell polling the unread count
+into 403 errors for a moderator whose temporary password is still pending, so the bell now renders and
+polls only after the change. I added a Playwright spec that gives a user 12 notifications through admin
+suspend and reactivate rounds, then checks the count, 10 per page, mark one read, page 2 of the unread tab
+and mark all read, plus the guest redirect, and ran lint, typecheck, unit tests and the build.
+================================================
