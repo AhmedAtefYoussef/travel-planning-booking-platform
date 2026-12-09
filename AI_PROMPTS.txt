@@ -3616,6 +3616,17 @@ Claude rebuilt the branch against a live seeded API as the demo airline moderato
 ================================================
 
 ================================================
+Date: 2026-12-08
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-04 (TRVL-99)
+Prompt:
+Audit the frontend for empty states that lack a friendly message or a next action, and fix the gaps outside the itinerary pages.
+How the output was used:
+Claude found that the admin lists showed the same "none found" text whether nothing existed, the filters matched nothing or the page was past the end, and that flight, hotel and review results had no way out of an empty filtered or past-the-end view. It added a shared admin empty state (clear filters, go to the first page) used by the accounts, audit, bookings and providers lists, and clear-filters and first-page links on the flight, hotel and review results, with RTL tests citing GEN-04. Profile, notifications and moderator pages are still placeholders, so GEN-04 stays partial. I reviewed the diff and ran the frontend format check, lint, typecheck, tests and build and the CI check scripts.
+================================================
+
+================================================
 Date: 2026-12-09
 Student: Ahmed Youssef
 Tool: Claude Code (Claude Sonnet 5.5 subagent, Claude Opus 5.5 lead)

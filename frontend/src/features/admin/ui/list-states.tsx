@@ -1,6 +1,7 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import { Button } from '@/shared/ui/button';
+import { EmptyState } from '@/shared/ui/empty-state';
 import { ErrorState } from '@/shared/ui/error-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 import type { ListFailure } from '../model/types';
@@ -41,5 +42,56 @@ export function ListFailureNotice({
         </Button>
       </div>
     </div>
+  );
+}
+
+/**
+ * An admin list with no rows (GEN-04). Three cases, each with a way forward: a page past the end
+ * (e.g. an old link after rows were removed) goes back to the first page; filters that match
+ * nothing can be cleared; a list that is really empty just says so.
+ */
+export function AdminListEmpty({
+  title,
+  page,
+  filtered,
+  filteredText,
+  noneText,
+  clearHref,
+  firstPageHref,
+}: {
+  title: string;
+  page: number;
+  filtered: boolean;
+  filteredText: string;
+  noneText: string;
+  /** The list without filters. */
+  clearHref: string;
+  /** The same filters on page 1. */
+  firstPageHref: string;
+}) {
+  if (page > 1)
+    return (
+      <EmptyState
+        title="This page is past the end of the list"
+        description="The list is shorter than this page number. Go back to the first page."
+        action={
+          <Button asChild variant="outline">
+            <Link href={firstPageHref as Route}>Go to the first page</Link>
+          </Button>
+        }
+      />
+    );
+  return (
+    <EmptyState
+      title={title}
+      description={filtered ? filteredText : noneText}
+      action={
+        filtered ? (
+          <Button asChild variant="outline">
+            <Link href={clearHref as Route}>Clear filters</Link>
+          </Button>
+        ) : undefined
+      }
+    />
   );
 }
