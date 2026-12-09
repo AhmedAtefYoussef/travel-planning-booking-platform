@@ -1,11 +1,10 @@
-import type { Metadata, Route } from 'next';
-import Link from 'next/link';
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { AdminListSkeleton, CreateProviderActions } from '@/features/admin';
 import { AdminProvidersSection } from '@/features/admin/server';
 import { listDestinations } from '@/features/hotels/server';
 import { ROUTES } from '@/shared/config/routes';
-import { Button } from '@/shared/ui/button';
+import { Breadcrumbs } from '@/shared/ui/breadcrumbs';
 import { PageHeader } from '@/shared/ui/page-header';
 
 export const metadata: Metadata = {
@@ -25,6 +24,9 @@ export default async function AdminProvidersPage({
   const query = await searchParams;
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
+      <Breadcrumbs
+        items={[{ label: 'Admin', href: ROUTES.admin }, { label: 'Providers' }]}
+      />
       <PageHeader
         title="Providers"
         description="Airlines and hotels. A deactivated provider is hidden from search and takes no new bookings."
@@ -33,9 +35,6 @@ export default async function AdminProvidersPage({
             <Suspense>
               <CreateProviderButtons />
             </Suspense>
-            <Button asChild variant="outline">
-              <Link href={ROUTES.admin as Route}>Admin console</Link>
-            </Button>
           </div>
         }
       />

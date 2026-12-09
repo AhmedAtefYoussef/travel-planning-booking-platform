@@ -1,6 +1,5 @@
-import { ArrowLeft, BedDouble } from 'lucide-react';
-import type { Metadata, Route } from 'next';
-import Link from 'next/link';
+import { BedDouble } from 'lucide-react';
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import {
@@ -17,7 +16,7 @@ import {
   HotelReviews,
 } from '@/features/hotels/server';
 import { ROUTES } from '@/shared/config/routes';
-import { buttonVariants } from '@/shared/ui/button';
+import { BackLink } from '@/shared/ui/back-link';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 
@@ -68,13 +67,9 @@ async function HotelSection({
   const page = reviewsPage(query);
   return (
     <>
-      <Link
-        href={(search ? `${ROUTES.hotels}?${search}` : ROUTES.hotels) as Route}
-        className={buttonVariants({ variant: 'ghost', className: 'w-fit' })}
-      >
-        <ArrowLeft aria-hidden="true" />
+      <BackLink href={search ? `${ROUTES.hotels}?${search}` : ROUTES.hotels}>
         {search ? 'Back to results' : 'Search hotels'}
-      </Link>
+      </BackLink>
       <HotelProfile details={details} />
       <div className="grid gap-8 lg:grid-cols-[1fr_22rem] lg:items-start">
         <section aria-labelledby="rooms-heading" className="grid gap-4">

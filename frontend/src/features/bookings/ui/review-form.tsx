@@ -5,6 +5,7 @@ import { useId, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { isApiError } from '@/shared/api/errors';
 import { applyApiErrors } from '@/shared/forms/api-errors';
+import { useUnsavedChanges } from '@/shared/forms/use-unsaved-changes';
 import { Button } from '@/shared/ui/button';
 import { FormField } from '@/shared/ui/form-field';
 import { Spinner } from '@/shared/ui/spinner';
@@ -42,6 +43,8 @@ export function ReviewForm({
     defaultValues: initial ?? EMPTY_REVIEW_VALUES,
   });
   const { control, formState, setError } = form;
+  // GEN-14: reloading or closing the tab with an unsent review asks first.
+  useUnsavedChanges(formState.isDirty && !formState.isSubmitting);
   const length = useWatch({ control, name: 'text' }).length;
 
   const submit = form.handleSubmit(async (values) => {

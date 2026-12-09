@@ -3353,3 +3353,14 @@ Review the brief, the requirements workbook, the Jira board and develop, then pl
 How the output was used:
 Claude surveyed the open branches to keep clear of the header files being changed elsewhere, made the most specific menu link the active one, grouped the footer into a site map, and added shared Breadcrumbs, BackLink, useUnsavedChanges and DiscardChangesLink with tests. I reviewed the plan and the diff before committing.
 ================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: GEN-14, GEN-03
+Prompt:
+Make the GEN-14 navigation pieces (breadcrumbs, back link, unsaved-changes guard and discard link) work on the pages that exist on develop, keeping the components generic so pages added later can use them.
+How the output was used:
+Claude replaced the "Admin console" buttons on the four admin lists with a breadcrumb trail (Admin, then the list), made the hotel page back link and the booking detail back link use the shared BackLink, added the unsaved-changes guard to the flight and hotel checkout forms and the review form, and put a Cancel control on the checkout forms that asks "Discard your changes?" only when something was typed. It added a Vitest case for the guard and e2e/navigation.spec.ts, and ran the spec on spare ports with lint, typecheck, coverage and the build.
+================================================

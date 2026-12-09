@@ -98,4 +98,19 @@ describe('ReviewForm', () => {
     );
     expect(onSubmit).not.toHaveBeenCalled();
   });
+
+  it('warns before the tab closes only while there are unsent edits (GEN-14)', async () => {
+    const user = userEvent.setup();
+    render(<ReviewForm onSubmit={vi.fn()} />);
+    const leave = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(leave()).toBe(false);
+
+    await user.type(screen.getByLabelText('Your review (optional)'), 'Lovely');
+
+    expect(leave()).toBe(true);
+  });
 });
