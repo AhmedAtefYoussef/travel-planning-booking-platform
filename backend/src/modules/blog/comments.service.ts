@@ -134,7 +134,7 @@ export class CommentsService {
       .findOneAndUpdate(
         { _id: comment._id, authorId: comment.authorId },
         { $set: { body } },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
       .exec();
     if (!updated) throw commentNotFound();

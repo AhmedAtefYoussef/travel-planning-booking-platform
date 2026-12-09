@@ -118,7 +118,7 @@ export class ReviewsService {
               ...(dto.text !== undefined ? { text: dto.text } : {}),
             },
           },
-          { new: true, runValidators: true, session },
+          { returnDocument: 'after', runValidators: true, session },
         )
         .lean<ReviewRow>()
         .exec();
