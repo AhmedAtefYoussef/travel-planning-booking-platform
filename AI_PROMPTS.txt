@@ -3359,3 +3359,14 @@ dashboard tabs. It found that two backend classes share the Swagger name Airline
 page reads the airline policy with its real shape. I reviewed the code and ran lint, typecheck, the
 tests and the build.
 ================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: FLT-01, FLT-03, FLT-04, FLT-05, FLT-06, FLT-08, FLT-09, FLT-29, FLT-30
+Prompt:
+Check the airline moderator dashboard (PR #259) against the Milestone 2 workbook on the latest develop and cover its main workflows with a Playwright spec.
+How the output was used:
+Claude rebuilt the branch against a live seeded API as the demo airline moderator and went through the profile, the flight list, creating a flight (a repeated number shows the API's flightNumber message on that field, an arrival before the departure is refused on the arrival field), adding and editing a cabin, the bookings page, the baggage policy, the cancellation tiers (a repeated threshold is refused) and cancelling a flight behind its confirmation. It added e2e/airline-dashboard.spec.ts for those paths. I reviewed the spec and ran it with lint, typecheck, the coverage run and the build.
+================================================
