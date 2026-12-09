@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { ClientSession, FilterQuery, Model, Types } from 'mongoose';
+import { ClientSession, QueryFilter, Model, Types } from 'mongoose';
 import { assertOwner } from '../../common/auth/access';
 import type { AuthUser } from '../../common/auth/auth.types';
 import {
@@ -61,7 +61,7 @@ export class InAppNotificationsService implements NotificationsService {
     user: AuthUser,
     query: { page: number; unread?: boolean },
   ): Promise<Page<NotificationDto>> {
-    const filter: FilterQuery<Notification> = { userId: ownerId(user) };
+    const filter: QueryFilter<Notification> = { userId: ownerId(user) };
     if (query.unread === true) filter.readAt = null;
     if (query.unread === false) filter.readAt = { $ne: null };
     const page = await paginate(this.model, filter, query.page, {
@@ -97,7 +97,7 @@ export class InAppNotificationsService implements NotificationsService {
       .findOneAndUpdate(
         { _id: found._id, readAt: null },
         { $set: { readAt: now } },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .lean<LeanNotification>()
       .exec();

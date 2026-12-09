@@ -51,9 +51,12 @@ function registeredOn(account: AdminAccount): string {
 export function AccountsView({
   query,
   result,
+  providerNames = {},
 }: {
   query: ParsedAccountsQuery;
   result: ListResult<AdminAccount>;
+  /** Provider names by `providerKey`, so moderators show a name instead of an id. */
+  providerNames?: Readonly<Record<string, string>>;
 }) {
   const { filters, page } = query;
   const apiErrors = result.ok ? {} : result.fieldErrors;
@@ -112,12 +115,15 @@ export function AccountsView({
             {result.page.page} of {result.page.totalPages}
           </p>
           <div className="hidden md:block">
-            <AccountsTable items={result.page.items} />
+            <AccountsTable
+              items={result.page.items}
+              providerNames={providerNames}
+            />
           </div>
           <ul className="grid gap-3 md:hidden">
             {result.page.items.map((account) => (
               <li key={account.id}>
-                <AccountCard account={account} />
+                <AccountCard account={account} providerNames={providerNames} />
               </li>
             ))}
           </ul>
@@ -132,16 +138,28 @@ export function AccountsView({
   );
 }
 
-function ProviderCell({ account }: { account: AdminAccount }) {
-  const label = assignedProviderLabel(account.assignedProvider);
+function ProviderCell({
+  account,
+  providerNames,
+}: {
+  account: AdminAccount;
+  providerNames: Readonly<Record<string, string>>;
+}) {
+  const label = assignedProviderLabel(account.assignedProvider, providerNames);
   return label ? (
-    <span className="font-mono text-xs break-all">{label}</span>
+    <span className="text-sm break-words">{label}</span>
   ) : (
     <span className="text-muted-foreground">—</span>
   );
 }
 
-function AccountsTable({ items }: { items: AdminAccount[] }) {
+function AccountsTable({
+  items,
+  providerNames,
+}: {
+  items: AdminAccount[];
+  providerNames: Readonly<Record<string, string>>;
+}) {
   return (
     <Table>
       <TableCaption className="sr-only">Accounts</TableCaption>
@@ -171,7 +189,7 @@ function AccountsTable({ items }: { items: AdminAccount[] }) {
             </TableCell>
             <TableCell>{registeredOn(account)}</TableCell>
             <TableCell className="whitespace-normal">
-              <ProviderCell account={account} />
+              <ProviderCell account={account} providerNames={providerNames} />
             </TableCell>
             <TableCell className="whitespace-normal">
               <AccountActions account={account} />
@@ -183,7 +201,13 @@ function AccountsTable({ items }: { items: AdminAccount[] }) {
   );
 }
 
-function AccountCard({ account }: { account: AdminAccount }) {
+function AccountCard({
+  account,
+  providerNames,
+}: {
+  account: AdminAccount;
+  providerNames: Readonly<Record<string, string>>;
+}) {
   return (
     <Card size="sm">
       <CardContent className="grid gap-3">
@@ -205,7 +229,7 @@ function AccountCard({ account }: { account: AdminAccount }) {
             <>
               <dt className="text-muted-foreground">Provider</dt>
               <dd>
-                <ProviderCell account={account} />
+                <ProviderCell account={account} providerNames={providerNames} />
               </dd>
             </>
           ) : null}

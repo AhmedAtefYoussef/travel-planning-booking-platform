@@ -210,7 +210,7 @@ export class FlightBookingsService implements PayableBooking {
     // PAY-03: the refund block, read through REFUNDS_SERVICE (never the payments module).
     return toDto(
       booking,
-      await this.refunds.summaryFor(BookingType.Flight, booking.id as string),
+      await this.refunds.summaryFor(BookingType.Flight, booking.id),
       await this.zonesOf(booking.segments),
     );
   }
@@ -1024,7 +1024,7 @@ function toDto(
   zones: ReadonlyMap<string, string> = new Map(),
 ): FlightBookingDto {
   return {
-    id: b.id as string,
+    id: b.id,
     status: b.status,
     tripType: b.tripType,
     segments: b.segments.map((s) => ({

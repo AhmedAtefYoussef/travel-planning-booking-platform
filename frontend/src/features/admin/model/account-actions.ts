@@ -32,12 +32,24 @@ export function reasonBody(reason: string): { reason?: string } {
   return trimmed ? { reason: trimmed } : {};
 }
 
-/** `Airline · 6730c5f1…`: the provider a moderator manages (the API sends its type and id). */
+/** Key of one provider in a names lookup: `AIRLINE:<id>`. */
+export function providerKey(
+  provider: NonNullable<AdminAccount['assignedProvider']>,
+): string {
+  return `${provider.type}:${provider.providerId}`;
+}
+
+/**
+ * `Airline · EgyptAir`: the provider a moderator manages (the API sends its type and id only). Falls
+ * back to the id when the name could not be looked up, so the row never loses the information.
+ */
 export function assignedProviderLabel(
   provider: AdminAccount['assignedProvider'],
+  names: Readonly<Record<string, string>> = {},
 ): string | null {
   if (!provider) return null;
-  return `${provider.type === 'AIRLINE' ? 'Airline' : 'Hotel'} · ${provider.providerId}`;
+  const kind = provider.type === 'AIRLINE' ? 'Airline' : 'Hotel';
+  return `${kind} · ${names[providerKey(provider)] ?? provider.providerId}`;
 }
 
 /** A short message for a failed admin action; the API's own message is used where it is specific. */

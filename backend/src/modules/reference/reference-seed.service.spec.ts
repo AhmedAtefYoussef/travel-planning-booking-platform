@@ -1,4 +1,3 @@
-import type { Model } from 'mongoose';
 import { ReferenceSeedService } from './reference-seed.service';
 import type { ReferenceDataset } from './seed/reference-dataset';
 
@@ -34,6 +33,8 @@ const dataset: ReferenceDataset = {
   attractions: [],
 };
 
+type Args = ConstructorParameters<typeof ReferenceSeedService>;
+
 describe('ReferenceSeedService (GEN-12)', () => {
   const countries = fakeModel(1, 0);
   const cities = fakeModel(0, 1);
@@ -41,11 +42,11 @@ describe('ReferenceSeedService (GEN-12)', () => {
   const attractions = fakeModel(0, 0);
   const currencies = fakeModel(1, 0);
   const service = new ReferenceSeedService(
-    countries as unknown as Model<never>,
-    cities as unknown as Model<never>,
-    airports as unknown as Model<never>,
-    attractions as unknown as Model<never>,
-    currencies as unknown as Model<never>,
+    countries as unknown as Args[0],
+    cities as unknown as Args[1],
+    airports as unknown as Args[2],
+    attractions as unknown as Args[3],
+    currencies as unknown as Args[4],
   );
 
   it('upserts every record by its dataset id, so a re-run never duplicates', async () => {
