@@ -212,7 +212,7 @@ describe('UsersService login attempts (ACC-05)', () => {
         ],
       },
       { $inc: { failedLoginCount: 1 }, $set: { lastLoginAttemptAt: NOW } },
-      { new: true, projection: { failedLoginCount: 1 } },
+      { returnDocument: 'after', projection: { failedLoginCount: 1 } },
     );
   });
 
@@ -232,7 +232,7 @@ describe('UsersService login attempts (ACC-05)', () => {
     expect(model.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: id, failedLoginCount: { $gte: 5 }, ...notLocked },
       { $set: { lockedUntil: LOCK_END, failedLoginCount: 0 } },
-      { new: true, projection: { lockedUntil: 1 } },
+      { returnDocument: 'after', projection: { lockedUntil: 1 } },
     );
   });
 

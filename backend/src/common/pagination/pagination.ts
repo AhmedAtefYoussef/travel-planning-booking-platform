@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { ValidateBy } from 'class-validator';
-import type { FilterQuery, Model, SortOrder } from 'mongoose';
+import type { QueryFilter, Model, SortOrder } from 'mongoose';
 
 /** GEN-05: every list is paginated with a fixed page size of 10. Clients choose the page only. */
 export const PAGE_SIZE = 10;
@@ -121,7 +121,7 @@ export interface PaginateOptions {
  */
 export async function paginate<T, R = T>(
   model: Model<T>,
-  filter: FilterQuery<T>,
+  filter: QueryFilter<T>,
   page: number,
   options: PaginateOptions = {},
 ): Promise<Page<R>> {

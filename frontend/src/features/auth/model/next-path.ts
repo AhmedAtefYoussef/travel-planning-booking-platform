@@ -31,3 +31,24 @@ export function safeNextPath(
 export function withNext(path: string, next: string): string {
   return `${path}?${new URLSearchParams({ next: safeNextPath(next) })}`;
 }
+
+/** Pages that sign people in; returning to one of them after login would loop. */
+const AUTH_PAGES = ['/login', '/register', '/session/refresh'];
+
+export function isAuthPage(path: string): boolean {
+  const pathname = path.split(/[?#]/)[0];
+  return AUTH_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
+/**
+ * ACC-10: the login (or register) page that brings the guest back to `here` afterwards. The home
+ * page and the auth pages themselves are not worth remembering, so they give the plain page.
+ */
+export function signInPath(
+  here: string | null | undefined,
+  page: '/login' | '/register' = '/login',
+): string {
+  const target = safeNextPath(here, '');
+  if (!target || target === '/' || isAuthPage(target)) return page;
+  return withNext(page, target);
+}

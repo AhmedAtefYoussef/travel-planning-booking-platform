@@ -111,7 +111,7 @@ export class RoomsService {
       .findOneAndUpdate(
         filter,
         { $push: { availability: { $each: ranges, $sort: { from: 1 } } } },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
       .exec();
     if (room) return toRoomDto(room);
@@ -172,7 +172,7 @@ export class RoomsService {
       .findOneAndUpdate(
         { _id: roomId, hotelId: hotel._id },
         { $set: changes },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
       .exec();
     if (!room) throw roomNotFound();
@@ -535,7 +535,7 @@ export function overlapFieldErrors(ranges: RangeLike[]): FieldError[] {
 
 export function toRoomDto(room: RoomDocument): RoomDto {
   return {
-    id: room.id as string,
+    id: room.id,
     hotelId: room.hotelId.toHexString(),
     number: room.number,
     type: room.type,
