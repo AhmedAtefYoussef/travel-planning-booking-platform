@@ -4090,6 +4090,17 @@ and ran lint, typecheck, tests, build and the new spec.
 Date: 2026-12-09
 Student: Ahmed Youssef
 Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ACC-15
+Prompt:
+ACC-15 says affected parties receive an in-app notification when an admin deactivates or reactivates a hotel or airline. Check that travellers holding Confirmed bookings with the provider are notified on both deactivate and reactivate, deduplicate users, keep it inside the existing notification flow, and extend the unit and e2e tests (cancelled bookings and uninvolved users must get nothing).
+How the output was used:
+Claude found that deactivation already notified travellers but reactivation only notified moderators. It made the traveller lookup (live Confirmed bookings that have not ended) run for both directions, added a reactivation notice that says the booking was never affected, notified each traveller once even with several bookings, updated the Swagger descriptions and regenerated the OpenAPI file. Unit and e2e tests cover confirmed, cancelled and uninvolved users; lint, format, typecheck and the test suites pass.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
 Related Requirement: TRVL-160 (GEN-13)
 Prompt:
 Audit the repository before the Milestone 2 release: force-pushes to teammates' branches and PRs merged with failing CI slipped in under deadline pressure. Stabilise branches without destructive history rewrites and make sure every merged PR passes its required checks.
