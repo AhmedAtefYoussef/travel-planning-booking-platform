@@ -4118,3 +4118,14 @@ Audit the repository before the Milestone 2 release: force-pushes to teammates' 
 How the output was used:
 Claude found the force-push events on feature branches and four PRs merged on 2026-12-02 with pr-governance red, and drafted two CONTRIBUTING rules: rebase or force-push only your own branch while no one depends on it (merge develop into shared or stacked branches), and merge only on green required checks. Claude checked the wording against the existing workflow section; the team leader reviews it in the PR.
 ================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-09
+Prompt:
+GEN-09 says a registered user can report a post, comment, review or itinerary with a reason, at most once per item. The UI only reports posts and comments. Add the Report control to hotel reviews and public itineraries by reusing the existing ReportButton, matching the blog's behaviour (reason, confirmation, toast, already-reported 409, shared error helpers), and add unit tests.
+How the output was used:
+Claude moved the generic report button, rules and API call out of the blog feature into a new moderation feature (the blog imports it from there, no duplicate), added REVIEW and ITINERARY targets, and a ReportAction wrapper that shows guests a login link back to the page and hides the control from the item's own author and from non-USER roles. It is placed on each hotel review and on the public itinerary page. Unit tests cover the placements and the moved rules; lint, format, typecheck and the frontend tests pass. I checked the targetType values against the backend contract.
+================================================

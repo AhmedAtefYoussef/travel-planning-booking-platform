@@ -3,13 +3,13 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useAuth, withNext } from '@/features/auth';
+import { ReportButton } from '@/features/moderation';
 import { ROUTES } from '@/shared/config/routes';
 import { countLabel } from '../model/format';
 import { postPath } from '../model/paths';
 import { viewerFrom } from '../model/viewer';
 import { CommentsSection } from './comments-section';
 import { LikeButton } from './like-button';
-import { ReportButton } from './report-button';
 
 /*
  * Client Components placed on the cached ISR post page: the session is read in the browser
