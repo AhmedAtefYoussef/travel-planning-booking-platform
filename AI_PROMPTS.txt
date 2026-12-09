@@ -3377,3 +3377,22 @@ frontend README, and made the proxy keep next when it sends a temporary password
 page. The open-redirect checks of the existing next-path helper were reused and extended with tests. I
 reviewed the diff and confirmed the redirect and return flow in the browser against the local backend.
 ================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: ACC-04, ACC-05, ACC-07a, ACC-10, ACC-13
+Prompt:
+Rebase the account pages (#231) onto the latest develop and close the Milestone 2 gaps found in the
+verification: a moderator with a temporary password must be able to finish the forced password change
+and land on their home page, and login, lockout, suspended, return-after-login and checkout must work.
+How the output was used:
+Claude rebased the branch, ran the real API with the built app and found two defects through Playwright:
+login for a pending password change used the API's homePath (the change page itself) as the page to return
+to, and the router cache kept prefetched redirects so the form never left. landingAfterLogin now ignores that
+homePath, the change page is never a target, and the forced change leaves with a full page load. I added
+Playwright specs for guest, login and back (My bookings and a hotel checkout), wrong password, lockout,
+suspension, registration, profile, password change, deactivation and the forced change, and checked the
+lint, typecheck, unit tests with coverage and the production build.
+================================================
