@@ -226,3 +226,51 @@ describe('PostForm: editing a post (BLG-04, BLG-08)', () => {
     );
   });
 });
+
+describe('PostForm: unsaved changes (GEN-14)', () => {
+  it('leaves at once with Cancel when nothing was typed', () => {
+    render(<PostForm />);
+    expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
+      'href',
+      '/blog/mine',
+    );
+  });
+
+  it('asks before discarding edits, and can keep editing', async () => {
+    const user = userEvent.setup();
+    render(<PostForm post={post()} />);
+    const title = screen.getByLabelText(/Title/);
+    const before = (title as HTMLInputElement).value;
+    await user.type(title, ' and Giza');
+    expect(screen.queryByRole('link', { name: 'Cancel' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Discard your changes?' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(push).not.toHaveBeenCalled();
+    expect(title).toHaveValue(`${before} and Giza`);
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Discard changes' }),
+    );
+    expect(push).toHaveBeenCalledWith('/blog/mine');
+  });
+
+  it('warns before the tab is closed only while there are edits', async () => {
+    const user = userEvent.setup();
+    render(<PostForm />);
+    const leaving = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(leaving()).toBe(false);
+    await user.type(screen.getByLabelText(/Title/), 'Aswan');
+    expect(leaving()).toBe(true);
+    await user.clear(screen.getByLabelText(/Title/));
+    expect(leaving()).toBe(false);
+  });
+});
