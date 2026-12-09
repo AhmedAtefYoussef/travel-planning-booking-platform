@@ -4072,6 +4072,66 @@ Claude added GET /api/hotels/{id}/rooms/{roomId} for the hotel moderator (inacti
 
 ================================================
 Date: 2026-12-09
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-16 (TRVL-115)
+Prompt:
+Do the GEN-16 responsive pass on the merged hotel pages: check every state at phone, tablet and desktop
+widths, fix what is missing and keep it from regressing.
+How the output was used:
+Claude loaded the hotel search (empty, results, refused filters, bad dates, no results) and the details page
+(reviews pages, unknown hotel) at 375, 768 and 1280 px against the local demo API and found no sideways
+scrolling. It found that a past check-in hid a backwards check-out, so the stay check now reports both at once,
+with a unit test, and added a Playwright spec that guards the widths and that message. I read the screenshots
+and ran lint, typecheck, tests, build and the new spec.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ACC-15
+Prompt:
+ACC-15 says affected parties receive an in-app notification when an admin deactivates or reactivates a hotel or airline. Check that travellers holding Confirmed bookings with the provider are notified on both deactivate and reactivate, deduplicate users, keep it inside the existing notification flow, and extend the unit and e2e tests (cancelled bookings and uninvolved users must get nothing).
+How the output was used:
+Claude found that deactivation already notified travellers but reactivation only notified moderators. It made the traveller lookup (live Confirmed bookings that have not ended) run for both directions, added a reactivation notice that says the booking was never affected, notified each traveller once even with several bookings, updated the Swagger descriptions and regenerated the OpenAPI file. Unit and e2e tests cover confirmed, cancelled and uninvolved users; lint, format, typecheck and the test suites pass.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-13
+Prompt:
+Apply all open Dependabot updates in one PR (backend mongodb-memory-server 12 and dev tooling, frontend next, dev tooling, radix-ui, @hookform/resolvers and lucide-react) so they can be closed together, and confirm the dev-only mongodb below 7.8.0 critical alert is cleared.
+How the output was used:
+Claude read each Dependabot diff for the exact versions, applied them to backend/package.json and frontend/package.json, regenerated both lockfiles with npm install, and ran npm ci, lint, format check, typecheck, unit tests and build in each package. In the backend, npm ls mongodb shows only 7.9.1 (mongoose) and 7.10.0 (mongodb-memory-server-core), and npm audit and npm audit --omit=dev report 0 vulnerabilities.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: TRVL-160 (GEN-13)
+Prompt:
+Audit the repository before the Milestone 2 release: force-pushes to teammates' branches and PRs merged with failing CI slipped in under deadline pressure. Stabilise branches without destructive history rewrites and make sure every merged PR passes its required checks.
+How the output was used:
+Claude found the force-push events on feature branches and four PRs merged on 2026-12-02 with pr-governance red, and drafted two CONTRIBUTING rules: rebase or force-push only your own branch while no one depends on it (merge develop into shared or stacked branches), and merge only on green required checks. Claude checked the wording against the existing workflow section; the team leader reviews it in the PR.
+================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-09
+Prompt:
+GEN-09 says a registered user can report a post, comment, review or itinerary with a reason, at most once per item. The UI only reports posts and comments. Add the Report control to hotel reviews and public itineraries by reusing the existing ReportButton, matching the blog's behaviour (reason, confirmation, toast, already-reported 409, shared error helpers), and add unit tests.
+How the output was used:
+Claude moved the generic report button, rules and API call out of the blog feature into a new moderation feature (the blog imports it from there, no duplicate), added REVIEW and ITINERARY targets, and a ReportAction wrapper that shows guests a login link back to the page and hides the control from the item's own author and from non-USER roles. It is placed on each hotel review and on the public itinerary page. Unit tests cover the placements and the moved rules; lint, format, typecheck and the frontend tests pass. I checked the targetType values against the backend contract.
+================================================
+
+================================================
+Date: 2026-12-09
 Student: Malak Hussein
 Tool: Claude Code (Claude Opus 5.5)
 Related Requirement: GEN-14 (TRVL-113)

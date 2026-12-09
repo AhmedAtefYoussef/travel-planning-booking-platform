@@ -150,12 +150,54 @@ describe('ProviderActivationService: ACC-15, GEN-07', () => {
     expect(raced.holds.releaseHoldsOf).not.toHaveBeenCalled();
   });
 
-  it('on reactivation notifies the moderators only', async () => {
+  it('on reactivation also tells travellers with a live Confirmed booking, once each, and never releases holds', async () => {
     const airline = store({ id: PROVIDER, name: 'EgyptAir', isActive: false });
-    const { service, bookings, notifications } = setup(airline);
-    await service.setActive(ADMIN, 'airline', PROVIDER, true);
-    expect(bookings.liveBookingsOf).not.toHaveBeenCalled();
-    expect(notifications.notifyMany.mock.calls[0][0]).toHaveLength(2);
+    const { service, bookings, notifications, audit } = setup(airline);
+    bookings.liveBookingsOf.mockResolvedValue([
+      { bookingId: 'b1', userId: 'u1' },
+      { bookingId: 'b2', userId: 'u1' }, // same traveller, second booking
+      { bookingId: 'b3', userId: 'u2' },
+    ]);
+    const now = new Date('2027-01-01T00:00:00Z');
+
+    await service.setActive(ADMIN, 'airline', PROVIDER, true, undefined, now);
+
+    expect(bookings.liveBookingsOf).toHaveBeenCalledWith(
+      'AIRLINE',
+      PROVIDER,
+      now,
+      SESSION,
+    );
+    const [inputs] = notifications.notifyMany.mock.calls[0];
+    expect(inputs).toHaveLength(4); // two moderators, two distinct travellers
+    expect(inputs.slice(2)).toEqual([
+      {
+        userId: 'u1',
+        type: 'PROVIDER_REACTIVATED',
+        link: '/bookings/flights/b1',
+        title: 'Update on your airline booking',
+        body: expect.stringContaining('active again') as string,
+      },
+      expect.objectContaining({
+        userId: 'u2',
+        link: '/bookings/flights/b3',
+      }),
+    ]);
+    expect(audit.record.mock.calls[0][0].metadata).toMatchObject({
+      moderatorsNotified: 2,
+      travellersNotified: 2,
+    });
+  });
+
+  it('notifies a traveller with several live bookings once on deactivation', async () => {
+    const hotel = store({ id: PROVIDER, name: 'Nile View', isActive: true });
+    const { service, bookings, notifications } = setup(store(null), hotel);
+    bookings.liveBookingsOf.mockResolvedValue([
+      { bookingId: 'b1', userId: 'u1' },
+      { bookingId: 'b2', userId: 'u1' },
+    ]);
+    await service.setActive(ADMIN, 'hotel', PROVIDER, false);
+    expect(notifications.notifyMany.mock.calls[0][0]).toHaveLength(3);
   });
 
   it('deactivates an airline, notifies each of its moderators and audits it, all in one transaction', async () => {

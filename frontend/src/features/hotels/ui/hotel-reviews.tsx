@@ -1,6 +1,7 @@
 import { MessageSquare, Star } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { ReportAction } from '@/features/moderation';
 import { buttonVariants } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Pagination } from '@/shared/ui/pagination';
@@ -92,6 +93,14 @@ export function HotelReviews({ reviews, hrefFor }: HotelReviewsProps) {
                   {review.text}
                 </p>
               ) : null}
+              <div className="flex justify-end">
+                <ReportAction
+                  targetType="REVIEW"
+                  targetId={review.id}
+                  authorId={review.author.id}
+                  itemName={`review by ${review.author.name}`}
+                />
+              </div>
             </li>
           ))}
         </ul>

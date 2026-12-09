@@ -1,7 +1,7 @@
 import { api, unwrap } from '@/shared/api/client';
 import { refreshSession } from '@/shared/api/refresh';
 import type { Page } from '@/shared/api/types';
-import type { Comment, LikeState, ReportTarget } from '../model/interactions';
+import type { Comment, LikeState } from '../model/interactions';
 
 /** BLG-05: one page (10, oldest first) of a published post's visible comments. Public. */
 export async function listComments(
@@ -71,16 +71,5 @@ export function likePost(postId: string): Promise<LikeState> {
 export function unlikePost(postId: string): Promise<LikeState> {
   return unwrap(
     api.DELETE('/api/posts/{id}/like', { params: { path: { id: postId } } }),
-  );
-}
-
-/** GEN-09: reports a post or comment once, with a reason for the admins (GEN-10). */
-export async function reportContent(
-  targetType: ReportTarget,
-  targetId: string,
-  reason: string,
-): Promise<void> {
-  await unwrap(
-    api.POST('/api/reports', { body: { targetType, targetId, reason } }),
   );
 }

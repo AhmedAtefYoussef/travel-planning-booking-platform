@@ -8,19 +8,23 @@ import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { FormField } from '@/shared/ui/form-field';
 import { Textarea } from '@/shared/ui/textarea';
-import { reportContent } from '../api/interactions-api';
+import { reportContent } from '../api/report-api';
 import {
   REPORT_REASON_MAX,
-  counterText,
   isAlreadyReported,
   reportReasonError,
   type ReportTarget,
-} from '../model/interactions';
+} from '../model/report';
 
-const NOUN: Record<ReportTarget, string> = { POST: 'post', COMMENT: 'comment' };
+const NOUN: Record<ReportTarget, string> = {
+  POST: 'post',
+  COMMENT: 'comment',
+  REVIEW: 'review',
+  ITINERARY: 'itinerary',
+};
 
 /**
- * GEN-09: reports a post or a comment to the admins (GEN-10) with a reason of 1-500 characters.
+ * GEN-09: reports a post, comment, review or itinerary to the admins (GEN-10) with a reason of 1-500 characters.
  * Each user reports an item at most once: when the API answers 409 REPORT_ALREADY_FILED the dialog
  * closes and says so, since there is nothing left to do.
  */
@@ -72,7 +76,7 @@ export function ReportButton({
       <FormField
         label="Reason"
         required
-        hint={counterText(reason.length, REPORT_REASON_MAX)}
+        hint={`${reason.length} / ${REPORT_REASON_MAX}`}
       >
         {(control) => (
           <Textarea

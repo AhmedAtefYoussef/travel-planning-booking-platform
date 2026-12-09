@@ -1,12 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/shared/api/errors';
 import {
   addComment,
   deleteComment,
   getLikeStatus,
   likePost,
   listComments,
-  reportContent,
   unlikePost,
   updateComment,
 } from './interactions-api';
@@ -108,27 +106,5 @@ describe('blog interaction requests', () => {
     expect(client.POST).toHaveBeenCalledWith('/api/posts/{id}/like', {
       params: { path: { id: 'p1' } },
     });
-  });
-
-  it('reports an item and turns API errors into ApiError (GEN-09)', async () => {
-    client.POST.mockReturnValueOnce(ok({ id: 'r1' }, 201));
-    await reportContent('COMMENT', 'c1', 'Spam');
-    expect(client.POST).toHaveBeenCalledWith('/api/reports', {
-      body: { targetType: 'COMMENT', targetId: 'c1', reason: 'Spam' },
-    });
-    client.POST.mockReturnValueOnce(
-      Promise.resolve({
-        data: undefined,
-        error: {
-          statusCode: 409,
-          code: 'REPORT_ALREADY_FILED',
-          message: 'Already reported',
-        },
-        response: new Response(null, { status: 409 }),
-      }),
-    );
-    await expect(reportContent('POST', 'p1', 'Spam')).rejects.toBeInstanceOf(
-      ApiError,
-    );
   });
 });

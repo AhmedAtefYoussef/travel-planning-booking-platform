@@ -1,7 +1,14 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { HotelReviews as Reviews } from '../api/details.server';
 import { HotelReviews } from './hotel-reviews';
+
+const auth = vi.hoisted(() => ({ state: { status: 'guest' } as unknown }));
+vi.mock('@/features/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/auth')>()),
+  useAuth: () => ({ state: auth.state }),
+}));
+vi.mock('next/navigation', () => ({ usePathname: () => '/hotels/h' }));
 
 const review = (n: number, rating: number) => ({
   id: `r${n}`,
@@ -87,5 +94,24 @@ describe('HotelReviews empty state (HTL-24, GEN-04)', () => {
     expect(
       screen.getByRole('link', { name: 'Go to the first page' }),
     ).toHaveAttribute('href', '/hotels/h?reviews=1');
+  });
+
+  it('lets a signed-in guest report reviews but not their own (GEN-09)', () => {
+    auth.state = { status: 'authenticated', user: { id: 'u1', role: 'USER' } };
+    render(<HotelReviews reviews={reviews({})} hrefFor={hrefFor} />);
+    expect(
+      screen.queryByRole('button', { name: 'Report review by Guest 1' }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Report review by Deleted user' }),
+    ).toBeInTheDocument();
+  });
+
+  it('sends visitors who are not signed in to log in to report (GEN-09, ACC-10)', () => {
+    auth.state = { status: 'guest' };
+    render(<HotelReviews reviews={reviews({})} hrefFor={hrefFor} />);
+    expect(
+      screen.getAllByRole('link', { name: /Log in to report review by/ }),
+    ).toHaveLength(2);
   });
 });

@@ -5,6 +5,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { ReportButton } from '@/features/moderation';
 import { describeApiError } from '@/shared/api/describe-error';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -21,7 +22,6 @@ import { countLabel, formatPostDate } from '../model/format';
 import { mergeComments, wasEdited, type Comment } from '../model/interactions';
 import type { Viewer } from '../model/viewer';
 import { CommentForm } from './comment-form';
-import { ReportButton } from './report-button';
 
 type Loaded = {
   comments: Comment[];

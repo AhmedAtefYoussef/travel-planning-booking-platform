@@ -57,8 +57,9 @@ const KINDS: Readonly<Record<ProviderKind, Kind>> = {
  * the provider's own module (AIRLINE_STATUS, HOTEL_STATUS): search hides an inactive provider and new
  * holds get 409 PROVIDER_INACTIVE, while Confirmed bookings are never touched. In ONE transaction the
  * flag flips (conditionally, so a repeat is a 409), every moderator of the provider gets a GEN-01
- * notification, and the GEN-07 audit entry is written. On deactivation the travellers with a live
- * Confirmed booking are affected parties too: each gets a notice that their booking stays valid.
+ * notification, and the GEN-07 audit entry is written. On deactivation AND reactivation the
+ * travellers with a live Confirmed booking (not cancelled or expired, not yet ended) are affected
+ * parties too: each distinct traveller gets one notice (booking stays valid / provider is back).
  */
 @Injectable()
 export class ProviderActivationService {
@@ -110,14 +111,15 @@ export class ProviderActivationService {
         providerId,
         session,
       );
-      const travellers = active
-        ? []
-        : await this.bookings.liveBookingsOf(
-            meta.providerType,
-            providerId,
-            now,
-            session,
-          );
+      // One notice per traveller, however many live Confirmed bookings they hold with the provider.
+      const travellers = firstPerUser(
+        await this.bookings.liveBookingsOf(
+          meta.providerType,
+          providerId,
+          now,
+          session,
+        ),
+      );
       await this.notifications.notifyMany(
         [
           ...moderators.map((userId) => ({
@@ -128,7 +130,7 @@ export class ProviderActivationService {
           ...travellers.map((b) => ({
             userId: b.userId,
             link: `${meta.bookingLink}${b.bookingId}`,
-            ...travellerNotice(meta.label, provider.name),
+            ...travellerNotice(meta.label, provider.name, active),
           })),
         ],
         session,
@@ -203,8 +205,22 @@ function holderNotice(label: string, name: string) {
   };
 }
 
-/** ACC-15: a traveller with a Confirmed booking learns the provider is gone but their booking is not. */
-function travellerNotice(label: string, name: string) {
+/** The first live booking of each traveller, so a user holding several is notified once. */
+function firstPerUser<T extends { userId: string }>(rows: T[]): T[] {
+  const seen = new Map<string, T>();
+  for (const r of rows) if (!seen.has(r.userId)) seen.set(r.userId, r);
+  return [...seen.values()];
+}
+
+/** ACC-15: a traveller with a Confirmed booking learns the provider's status changed and their booking did not. */
+function travellerNotice(label: string, name: string, active: boolean) {
+  if (active) {
+    return {
+      type: NotificationType.ProviderReactivated,
+      title: `Update on your ${label.toLowerCase()} booking`,
+      body: `${name} is active again on the platform. Your Confirmed booking was never affected and remains valid.`,
+    };
+  }
   return {
     type: NotificationType.ProviderDeactivated,
     title: `Update on your ${label.toLowerCase()} booking`,

@@ -2,14 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/shared/api/errors';
 import {
   COMMENT_MAX,
-  REPORT_REASON_MAX,
   commentSchema,
   counterText,
   isAlreadyLiked,
-  isAlreadyReported,
   isNotLiked,
   mergeComments,
-  reportReasonError,
   wasEdited,
   type Comment,
 } from './interactions';
@@ -42,12 +39,6 @@ describe('comment and report checks (BLG-05, GEN-09)', () => {
     ).toBe('Keep your comment to 500 characters or fewer.');
   });
 
-  it('asks for a report reason of 1 to 500 characters', () => {
-    expect(reportReasonError('  ')).toBe('Tell us what is wrong with it.');
-    expect(reportReasonError('Spam')).toBeNull();
-    expect(reportReasonError('x'.repeat(REPORT_REASON_MAX + 1))).toMatch(/500/);
-  });
-
   it('shows the count against the limit', () => {
     expect(counterText(12, 500)).toBe('12 / 500');
   });
@@ -74,12 +65,11 @@ describe('wasEdited (BLG-07)', () => {
 });
 
 describe('API answers', () => {
-  it('recognises the like and report conflicts', () => {
+  it('recognises the like conflicts', () => {
     expect(isAlreadyLiked(apiError(409, 'ALREADY_LIKED'))).toBe(true);
     expect(isAlreadyLiked(apiError(409, 'CONFLICT'))).toBe(false);
     expect(isNotLiked(apiError(404, 'NOT_FOUND'))).toBe(true);
     expect(isNotLiked(new Error('offline'))).toBe(false);
-    expect(isAlreadyReported(apiError(409, 'REPORT_ALREADY_FILED'))).toBe(true);
   });
 });
 
