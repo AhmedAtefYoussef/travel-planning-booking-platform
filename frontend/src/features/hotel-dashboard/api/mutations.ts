@@ -39,3 +39,71 @@ export const setHotelPolicies = (
   unwrap(
     api.PUT('/api/hotels/{id}/policies', { params: { path: { id } }, body }),
   );
+
+/** HTL-03: a new room, active with no bookable dates yet. */
+export const createRoom = (id: string, body: Schemas['CreateRoomDto']) =>
+  unwrap(
+    api.POST('/api/hotels/{id}/rooms', { params: { path: { id } }, body }),
+  );
+
+/** HTL-05 / HTL-06: beds, occupancy, price, or isActive to deactivate or reactivate. */
+export const updateRoom = (
+  id: string,
+  roomId: string,
+  body: Schemas['UpdateRoomDto'],
+) =>
+  unwrap(
+    api.PATCH('/api/hotels/{id}/rooms/{roomId}', {
+      params: { path: { id, roomId } },
+      body,
+    }),
+  );
+
+/** HTL-06: only a room that was never reserved (409 otherwise: deactivate it instead). */
+export const deleteRoom = (id: string, roomId: string) =>
+  unwrap(
+    api.DELETE('/api/hotels/{id}/rooms/{roomId}', {
+      params: { path: { id, roomId } },
+    }),
+  );
+
+type Ranges = { ranges: { from: string; to: string }[] };
+
+/** HTL-04: more bookable dates (409 if they overlap dates already bookable). */
+export const addRoomRanges = (id: string, roomId: string, body: Ranges) =>
+  unwrap(
+    api.POST('/api/hotels/{id}/rooms/{roomId}/availability', {
+      params: { path: { id, roomId } },
+      body,
+    }),
+  );
+
+/**
+ * HTL-05: replaces ALL of the room's bookable ranges with this list; an empty list clears them. 409
+ * when a booked or held night would fall outside the new ranges (nothing changes).
+ */
+export const replaceRoomRanges = (id: string, roomId: string, body: Ranges) =>
+  unwrap(
+    api.PATCH('/api/hotels/{id}/rooms/{roomId}/availability', {
+      params: { path: { id, roomId } },
+      body,
+    }),
+  );
+
+/** HTL-06: block nights; booked or held nights are refused (409). */
+export const blockRoomNights = (id: string, roomId: string, body: Ranges) =>
+  unwrap(
+    api.POST('/api/hotels/{id}/rooms/{roomId}/blocks', {
+      params: { path: { id, roomId } },
+      body,
+    }),
+  );
+
+/** HTL-06: unblock nights; nights that aren't blocked are left alone. */
+export const unblockRoomNights = (id: string, roomId: string, body: Ranges) =>
+  unwrap(
+    api.DELETE('/api/hotels/{id}/rooms/{roomId}/blocks', {
+      params: { path: { id, roomId } },
+      body,
+    }),
+  );
