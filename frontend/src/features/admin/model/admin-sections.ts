@@ -1,6 +1,7 @@
 import {
   Building2,
   CalendarCheck,
+  Flag,
   ScrollText,
   Users,
   type LucideIcon,
@@ -36,6 +37,13 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     description:
       'Every flight booking and hotel reservation, with filters by type, status and dates.',
     icon: CalendarCheck,
+  },
+  {
+    href: ROUTES.adminReports,
+    title: 'Reports',
+    description:
+      'Reported posts, comments, reviews and itineraries: dismiss, hide or delete.',
+    icon: Flag,
   },
   {
     href: ROUTES.adminAuditLogs,
