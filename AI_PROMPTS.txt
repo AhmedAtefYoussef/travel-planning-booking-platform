@@ -3353,3 +3353,14 @@ The CI job dependency-audit (backend) fails on two critical advisories in the mo
 How the output was used:
 Claude upgraded mongoose to 9.13.3 (mongodb 7.9) after reading the Mongoose 9 migration guide, and changed only what it affects: the audit-log pre('bulkWrite') hook no longer receives next() and now throws, FilterQuery became QueryFilter, new: true became returnDocument: 'after', and a few typed test fixtures and enum filters were adjusted to the stricter query typing. The seat-hold $inc updates, the unique room-night index, runInTransaction, pagination and timestamps are untouched. I ran the full backend verify (format, lint, typecheck, coverage, e2e on the in-memory replica set, build, OpenAPI check, architecture check) and npm audit --omit=dev --audit-level=high.
 ================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-23
+Prompt:
+After the mongoose 9 upgrade CI's backend e2e failed one test, "FLT-23 e-ticket prints a Latin Extended name and replaces an Arabic one with a safe fallback", with the PDF text decoded as replacement characters. It passed locally. Find the root cause and fix it without weakening the test.
+How the output was used:
+Claude reproduced it by rendering the e-ticket with random booking references: about 1 PDF in 200 failed to decode, on any Mongoose version, so the upgrade was not the cause. The test reader (test/support/pdf-text.ts) cut each PDF stream at the first CR LF "endstream" match, which also eats the last byte of a deflate stream when that byte is 0x0D (1 in 256, driven by the random reference in the text). The stream then failed to inflate and its font's CMap came out empty. The reader now cuts streams by their declared /Length, and a new unit test builds a stream ending in 0x0D to cover it. I ran the renderer and e-ticket e2e specs, lint, format, typecheck and the full backend unit suite.
+================================================
