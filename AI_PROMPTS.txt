@@ -3882,3 +3882,58 @@ Close the blog interaction gaps of Milestone 2: the like button must use the lik
 How the output was used:
 Claude replaced the like button's guessing (it started unpressed and learned from a 409) with a read of likedByMe and the live count from GET /api/posts/{id}, taken after a single-flight session refresh because that public endpoint answers an expired cookie with the guest view. The button is disabled until the status is known, still treats 409 ALREADY_LIKED as liked, and the tests cover the pressed start, the refresh order and the failure path.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Malak Hussein
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BLG-03, BLG-04 (TRVL-158)
+Prompt:
+Continue the remaining FE-14 tasks on a separate branch from the latest develop, split into small PRs. First PR: the author's "My posts" page listing their own posts (drafts and admin-hidden ones included) with status, date, likes, comments and tags, and deleting a post after a confirmation. Inspect the existing APIs and frontend patterns first and test everything.
+How the output was used:
+Claude added the blog-editor feature with /blog/mine: a paged list of the author's posts from GET /api/posts/mine with Published, Draft and "Hidden by an admin" badges, the date, like and comment counts and tags, a View link only when readers can see the post, and Delete behind a confirmation dialog that also refreshes the cached public post page. /blog/mine was added to the USER-only sections in roles.ts and the proxy matcher, with a test. Claude wrote unit and component tests and checked the page in a browser against a local API on a throwaway in-memory database. I reviewed the diff before committing the changes.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: BLG-03
+Prompt:
+Make the author's own posts and drafts reachable from the site navigation.
+How the output was used:
+Claude added a My posts link to the signed-in user's navigation (a new ROUTES.myPosts entry, USER role only) so the My posts list, the new post form and the editor can be reached without typing the URL, with a unit test.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Malak Hussein
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BLG-01, BLG-08 (TRVL-158)
+Prompt:
+Second editor PR, on top of the My posts page: let the author write a new post and save it as a draft or publish it, with tags, browser-side checks that match the API's limits, and the API's field errors shown on the matching inputs.
+How the output was used:
+Claude added /blog/mine/new with a react-hook-form and zod form: title up to 150 and body up to 20,000 characters with live counters, and a tag input (Enter, comma or the Add button; lowercased, no repeats, at most 5 of 30 characters). Publish and Save draft send the post to POST /api/posts, then open My posts with a confirmation. The My posts page gained the "Write a post" button. Claude wrote unit and component tests and checked the flow in a browser against the local throwaway stack. I reviewed the diff before committing the changes.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Malak Hussein
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BLG-04, BLG-08 (TRVL-158)
+Prompt:
+Third editor PR, on top of writing a post: let the author edit one of their posts (title, body, tags), publish a draft or move a published post back to drafts, and delete it from the edit page, sending only what changed.
+How the output was used:
+Claude added /blog/mine/[id]/edit, which loads the post from GET /api/posts/mine/{id} (another user's post shows the not-found page). The form now also edits a post: a draft offers Publish and Save draft, a published post Save changes and Move to drafts; only the changed fields go to PATCH /api/posts/{id}, an unchanged form says so instead of saving, and the cached public post page is refreshed. The page shows a notice when an admin has hidden the post, and has a Delete section. The My posts list gained Edit links. Claude wrote unit and component tests and checked the flows in a browser against the local throwaway stack. I reviewed the diff before committing the changes.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Malak Hussein
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BLG-10, GEN-08 (TRVL-158)
+Prompt:
+Third editor PR: photos on a post. Let the author choose photos when writing a post, and add or remove photos on the edit page, checking JPG/PNG, 5 MB each and 5 per post in the browser before upload and showing the API's reason when it refuses.
+How the output was used:
+Claude added a photo picker with previews to the new-post form (sent in the same multipart request, so a refused photo creates nothing) and a Photos section on the edit page that uploads straight away and removes a photo after a confirmation, then refreshes the page and the cached public post. Claude wrote unit and component tests and checked uploads, the 5-photo limit, a refused PDF and removal in a browser against the local throwaway stack. I reviewed the diff before committing the changes.
+================================================
