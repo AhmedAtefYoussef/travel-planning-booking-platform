@@ -19,6 +19,8 @@ export const ROUTES = {
 
   bookings: '/bookings',
   myItineraries: '/itineraries/mine',
+  newItinerary: '/itineraries/mine/new',
+  myPosts: '/blog/mine',
   checkoutFlight: '/checkout/flight',
   checkoutHotel: '/checkout/hotel',
 
@@ -33,6 +35,8 @@ export const ROUTES = {
   adminAuditLogs: '/admin/audit-logs',
   adminAccounts: '/admin/accounts',
   adminProviders: '/admin/providers',
+  // FE-15
+  adminReports: '/admin/reports',
   // FE-10
   bookingFlights: '/bookings/flights',
   bookingHotels: '/bookings/hotels',

@@ -1,4 +1,7 @@
 import { MessageSquare, Star } from 'lucide-react';
+import type { Route } from 'next';
+import Link from 'next/link';
+import { buttonVariants } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Pagination } from '@/shared/ui/pagination';
 import type { HotelReviews as Reviews } from '../api/details.server';
@@ -45,6 +48,14 @@ export function HotelReviews({ reviews, hrefFor }: HotelReviewsProps) {
           icon={MessageSquare}
           title="This page is past the end of the reviews"
           description="Go back to the first page to read them."
+          action={
+            <Link
+              href={hrefFor(1) as Route}
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              Go to the first page
+            </Link>
+          }
         />
       ) : (
         <ul className="grid gap-3">

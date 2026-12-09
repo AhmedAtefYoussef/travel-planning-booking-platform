@@ -1,10 +1,21 @@
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { parseAccountsQuery } from '../model/accounts-filters';
 import { parseAuditQuery } from '../model/audit-filters';
 import { parseBookingsQuery } from '../model/bookings-filters';
-import type { AdminBooking, AuditLog, ListResult } from '../model/types';
+import type {
+  AdminAccount,
+  AdminBooking,
+  AuditLog,
+  ListResult,
+} from '../model/types';
+import { AccountsView } from './accounts-view';
 import { AuditView } from './audit-view';
 import { BookingsView } from './bookings-view';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 
 const booking: AdminBooking = {
   id: '6730c5f1e4b0a1b2c3d4e5f6',
@@ -118,5 +129,41 @@ describe('AuditView', () => {
     expect(
       screen.getByRole('heading', { name: 'No audit entries found' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('AccountsView', () => {
+  const moderator: AdminAccount = {
+    id: 'm1',
+    name: 'Demo Airline Moderator',
+    email: 'demo.airline@example.com',
+    role: 'AIRLINE_MODERATOR',
+    status: 'ACTIVE',
+    registeredAt: '2026-11-11T10:00:00.000Z',
+    assignedProvider: {
+      type: 'AIRLINE',
+      providerId: '6b1950e9366e91caaef3b09e',
+    },
+  };
+
+  it('shows the provider name instead of the id, and the id when the name is unknown (GEN-15)', () => {
+    const query = parseAccountsQuery({});
+    const { rerender } = render(
+      <AccountsView
+        query={query}
+        result={page([moderator])}
+        providerNames={{ 'AIRLINE:6b1950e9366e91caaef3b09e': 'Demo Air' }}
+      />,
+    );
+    const row = within(screen.getByRole('table'))
+      .getByText('Demo Airline Moderator')
+      .closest('tr') as HTMLElement;
+    expect(within(row).getByText('Airline · Demo Air')).toBeInTheDocument();
+    expect(within(row).queryByText(/6b1950e9/)).toBeNull();
+
+    rerender(<AccountsView query={query} result={page([moderator])} />);
+    expect(
+      screen.getAllByText('Airline · 6b1950e9366e91caaef3b09e').length,
+    ).toBeGreaterThan(0);
   });
 });

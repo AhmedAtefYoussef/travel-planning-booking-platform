@@ -1,4 +1,7 @@
-import { loadAdminAccounts } from '../api/admin-lists.server';
+import {
+  loadAdminAccounts,
+  loadProviderNames,
+} from '../api/admin-lists.server';
 import { parseAccountsQuery } from '../model/accounts-filters';
 import type { RawQuery } from '../model/search-params';
 import { AccountsView } from './accounts-view';
@@ -7,5 +10,14 @@ import { AccountsView } from './accounts-view';
 export async function AdminAccountsSection({ query }: { query: RawQuery }) {
   const parsed = parseAccountsQuery(query);
   const result = await loadAdminAccounts(parsed.filters, parsed.page);
-  return <AccountsView query={parsed} result={result} />;
+  const providerNames = result.ok
+    ? await loadProviderNames(result.page.items)
+    : {};
+  return (
+    <AccountsView
+      query={parsed}
+      result={result}
+      providerNames={providerNames}
+    />
+  );
 }

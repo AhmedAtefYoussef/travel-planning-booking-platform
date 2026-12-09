@@ -1,6 +1,5 @@
 import { ROUTES } from '@/shared/config/routes';
 import { Card, CardContent } from '@/shared/ui/card';
-import { EmptyState } from '@/shared/ui/empty-state';
 import { Pagination } from '@/shared/ui/pagination';
 import { ActiveBadge } from '@/shared/ui/status-badge';
 import {
@@ -30,7 +29,7 @@ import {
   FilterText,
   type FilterOption,
 } from './filter-controls';
-import { ListFailureNotice } from './list-states';
+import { AdminListEmpty, ListFailureNotice } from './list-states';
 import { ProviderActions } from './provider-row-actions';
 
 const TYPE_OPTIONS: FilterOption[] = PROVIDER_KINDS.map((value) => ({
@@ -90,13 +89,14 @@ export function ProvidersView({
           retryHref={providersHref(filters, page)}
         />
       ) : result.page.items.length === 0 ? (
-        <EmptyState
+        <AdminListEmpty
           title="No providers found"
-          description={
-            Object.values(filters).some(Boolean)
-              ? 'No airline or hotel matches these filters. Try widening them.'
-              : 'There are no airlines or hotels yet.'
-          }
+          page={page}
+          filtered={Object.values(filters).some(Boolean)}
+          filteredText="No airline or hotel matches these filters. Try widening them."
+          noneText="There are no airlines or hotels yet."
+          clearHref={ROUTES.adminProviders}
+          firstPageHref={providersHref(filters, 1)}
         />
       ) : (
         <>
