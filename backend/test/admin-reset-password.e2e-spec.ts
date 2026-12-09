@@ -3,6 +3,7 @@ import { getModelToken } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { AuditAction } from '../src/common/contracts';
 import { Role } from '../src/common/auth/auth.types';
 import { AuditLog } from '../src/modules/audit/schemas/audit-log.schema';
 import { User } from '../src/modules/users';
@@ -120,7 +121,7 @@ describe('Admin password reset (e2e): ACC-07a', () => {
     const entries = await audit
       .find({
         targetId: new Types.ObjectId(target.userId),
-        action: 'RESET_PASSWORD',
+        action: AuditAction.ResetPassword,
       })
       .lean();
     expect(entries).toHaveLength(1);
