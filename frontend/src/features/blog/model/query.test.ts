@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPostId, parsePage } from './query';
+import { isPostId, isTag, parsePage, parseSearch } from './query';
 
 describe('blog page param (BLG-02, GEN-05)', () => {
   it.each([
@@ -13,6 +13,27 @@ describe('blog page param (BLG-02, GEN-05)', () => {
     ['100001', 1],
   ] as const)('page %j becomes %i', (raw, page) => {
     expect(parsePage(raw as string | string[] | undefined)).toBe(page);
+  });
+});
+
+describe('search keyword (BLG-09)', () => {
+  it.each([
+    [undefined, undefined],
+    ['', undefined],
+    ['   ', undefined],
+    [' cairo ', 'cairo'],
+    [['nile', 'x'], 'nile'],
+  ] as const)('q %j becomes %j', (raw, q) => {
+    expect(parseSearch(raw as string | string[] | undefined)).toBe(q);
+  });
+});
+
+describe('tags (BLG-08)', () => {
+  it('accepts 1 to 30 characters', () => {
+    expect(isTag('egypt')).toBe(true);
+    expect(isTag('x'.repeat(30))).toBe(true);
+    expect(isTag('x'.repeat(31))).toBe(false);
+    expect(isTag('  ')).toBe(false);
   });
 });
 

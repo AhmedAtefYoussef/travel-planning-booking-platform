@@ -1,3 +1,16 @@
 /** Blog and community (FE-14: BLG-02). Client-safe entry. */
-export { isPostId, parsePage } from './model/query';
-export { blogHref, postPath } from './model/paths';
+export {
+  isObjectId,
+  isPostId,
+  isTag,
+  parsePage,
+  parseSearch,
+} from './model/query';
+export {
+  authorHref,
+  authorPath,
+  blogHref,
+  postPath,
+  tagHref,
+  tagPath,
+} from './model/paths';

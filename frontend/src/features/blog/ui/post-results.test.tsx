@@ -46,8 +46,14 @@ describe('PostCard (BLG-02)', () => {
     expect(screen.getByText(/Pyramids at sunrise/)).toBeInTheDocument();
     const tags = screen.getByRole('list', { name: 'Tags for A week in Cairo' });
     expect(within(tags).getByText('#street food')).toBeInTheDocument();
-    // Tags are labels until tag pages exist (BLG-08, next PR).
-    expect(within(tags).queryByRole('link')).not.toBeInTheDocument();
+    // Each tag links to its tag page (BLG-08), the author to their page (BLG-12).
+    expect(
+      within(tags).getByRole('link', { name: '#street food' }),
+    ).toHaveAttribute('href', '/blog/tags/street%20food');
+    expect(screen.getByRole('link', { name: 'Malak' })).toHaveAttribute(
+      'href',
+      '/authors/64b7f0c2a1b2c3d4e5f60001',
+    );
     expect(screen.getByText('1 like')).toBeInTheDocument();
     expect(screen.getByText('3 comments')).toBeInTheDocument();
   });

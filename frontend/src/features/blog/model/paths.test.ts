@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { blogHref, postCacheTag, postPath } from './paths';
+import {
+  authorCacheTag,
+  authorHref,
+  authorPath,
+  blogHref,
+  postCacheTag,
+  postPath,
+  tagHref,
+  tagPath,
+} from './paths';
 
 describe('blog links (BLG-02)', () => {
   it('builds the post page URL', () => {
@@ -14,7 +23,32 @@ describe('blog links (BLG-02)', () => {
     expect(blogHref(3)).toBe('/blog?page=3');
   });
 
+  it('keeps the search keyword in the URL (BLG-09)', () => {
+    expect(blogHref(1, 'cairo')).toBe('/blog?q=cairo');
+    expect(blogHref(2, 'new york')).toBe('/blog?q=new+york&page=2');
+  });
+
   it('tags cached post data by post id', () => {
     expect(postCacheTag('abc')).toBe('post:abc');
+    expect(authorCacheTag('abc')).toBe('author:abc');
+  });
+});
+
+describe('tag and author links (BLG-08, BLG-12)', () => {
+  it('builds the tag page URL, encoding the tag', () => {
+    expect(tagPath('egypt')).toBe('/blog/tags/egypt');
+    expect(tagPath('a b/c')).toBe('/blog/tags/a%20b%2Fc');
+    expect(tagHref('egypt')).toBe('/blog/tags/egypt');
+    expect(tagHref('egypt', 3)).toBe('/blog/tags/egypt?page=3');
+  });
+
+  it('builds the author page URL with an independent page per list', () => {
+    expect(authorPath('u1')).toBe('/authors/u1');
+    expect(authorHref('u1')).toBe('/authors/u1');
+    expect(authorHref('u1', { posts: 1, itineraries: 1 })).toBe('/authors/u1');
+    expect(authorHref('u1', { posts: 2 })).toBe('/authors/u1?page=2');
+    expect(authorHref('u1', { posts: 2, itineraries: 3 })).toBe(
+      '/authors/u1?page=2&itinerariesPage=3',
+    );
   });
 });

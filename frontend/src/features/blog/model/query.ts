@@ -15,7 +15,22 @@ export function parsePage(value: Raw): number {
   return page >= 1 && page <= MAX_PAGE ? page : 1;
 }
 
-/** Post ids are MongoDB ObjectIds; anything else is "not found" without asking the API. */
-export function isPostId(value: string): boolean {
+/** `?q=` (BLG-09): the trimmed keyword, or undefined when there is none (the plain listing). */
+export function parseSearch(value: Raw): string | undefined {
+  const text = first(value)?.trim();
+  return text ? text : undefined;
+}
+
+/** A tag is 1-30 characters (BLG-08); anything else is "not found" without asking the API. */
+export const MAX_TAG_LENGTH = 30;
+export function isTag(value: string): boolean {
+  const length = value.trim().length;
+  return length >= 1 && length <= MAX_TAG_LENGTH;
+}
+
+/** Post and user ids are MongoDB ObjectIds; anything else is "not found" without asking the API. */
+export function isObjectId(value: string): boolean {
   return /^[a-f\d]{24}$/i.test(value);
 }
+
+export const isPostId = isObjectId;

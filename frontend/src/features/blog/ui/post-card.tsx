@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Card } from '@/shared/ui/card';
 import type { PostSummary } from '../api/posts.server';
 import { countLabel, formatPostDate } from '../model/format';
-import { postPath } from '../model/paths';
+import { authorPath, postPath } from '../model/paths';
 import { TagList } from './tag-list';
 
 /** Engagement counts shown on cards and on the post page (BLG-02, BLG-06). */
@@ -26,7 +26,7 @@ export function PostCounts({
   );
 }
 
-/** Author and publication date, used on cards and on the post page. */
+/** Author (linking to their public page, BLG-12) and publication date, on cards and the post page. */
 export function PostByline({
   post,
 }: {
@@ -35,7 +35,13 @@ export function PostByline({
   const date = post.publishedAt ?? post.createdAt;
   return (
     <p className="text-sm text-muted-foreground">
-      By <span className="font-medium text-foreground">{post.author.name}</span>{' '}
+      By{' '}
+      <Link
+        href={authorPath(post.author.id) as Route}
+        className="rounded-sm font-medium text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
+        {post.author.name}
+      </Link>{' '}
       · <time dateTime={date}>{formatPostDate(date)}</time>
     </p>
   );
