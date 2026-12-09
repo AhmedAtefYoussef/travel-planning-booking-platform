@@ -19,6 +19,7 @@ const ROLE_LINKS: Readonly<Record<Role, readonly NavLink[]>> = {
   USER: [
     { href: ROUTES.bookings, label: 'My bookings' },
     { href: ROUTES.myItineraries, label: 'My itineraries' },
+    { href: ROUTES.myPosts, label: 'My posts' },
   ],
   ADMIN: [{ href: ROUTES.admin, label: 'Admin' }],
   AIRLINE_MODERATOR: [
