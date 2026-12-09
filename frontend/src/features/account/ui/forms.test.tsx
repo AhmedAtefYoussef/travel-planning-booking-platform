@@ -29,6 +29,9 @@ vi.mock('@/features/auth', async (importOriginal) => ({
   useAuth: () => ({ state: authState, reload, logout: vi.fn() }),
 }));
 
+const hardNavigate = vi.hoisted(() => vi.fn());
+vi.mock('../model/hard-navigate', () => ({ hardNavigate }));
+
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), info: vi.fn() } }));
 
 const apiMocks = vi.hoisted(() => ({
@@ -64,6 +67,7 @@ const err = (
 
 beforeEach(() => {
   replace.mockReset();
+  hardNavigate.mockReset();
   refresh.mockReset();
   reload.mockClear();
   Object.values(apiMocks).forEach((m) => m.mockReset());
@@ -297,9 +301,11 @@ describe('ChangePasswordForm (ACC-08, ACC-07a)', () => {
     const u = userEvent.setup();
     render(<ChangePasswordForm forced role="HOTEL_MODERATOR" />);
     await fill(u, 'Temp2026x', 'MyOwn2027');
+    // A full navigation, not the router: its cache still holds redirects from before the change.
     await waitFor(() =>
-      expect(replace).toHaveBeenCalledWith('/moderator/hotel'),
+      expect(hardNavigate).toHaveBeenCalledWith('/moderator/hotel'),
     );
+    expect(replace).not.toHaveBeenCalled();
     expect(apiMocks.changePassword).toHaveBeenCalledWith(
       'Temp2026x',
       'MyOwn2027',

@@ -1,7 +1,6 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { Route } from 'next';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -15,6 +14,7 @@ import { FormAlert } from '@/shared/ui/form-alert';
 import { FormField } from '@/shared/ui/form-field';
 import { Spinner } from '@/shared/ui/spinner';
 import { changePassword } from '../api/account-api';
+import { hardNavigate } from '../model/hard-navigate';
 import { returnPath } from '../model/landing';
 import {
   CHANGE_PASSWORD_FIELDS,
@@ -71,7 +71,9 @@ export function ChangePasswordForm({
     );
     if (forced) {
       await reload();
-      router.replace(returnPath(next, role) as Route);
+      // A full load: the router cache still holds redirects to this page from before the change.
+      hardNavigate(returnPath(next, role));
+      return;
     }
     router.refresh();
   });
