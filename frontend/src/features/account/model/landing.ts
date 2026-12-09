@@ -12,6 +12,10 @@ import {
 } from '@/features/auth';
 import type { Role } from '@/shared/api/types';
 
+function pathOf(target: string): string {
+  return target.split(/[?#]/)[0];
+}
+
 /**
  * The page the guest wanted (`next`) when it is a same-site path their role may open, otherwise the
  * role's home page from the API (`homePath`).
@@ -23,7 +27,14 @@ export function returnPath(
 ): string {
   const home = safeNextPath(homePath, HOME_PATH[role]);
   const target = safeNextPath(next, '');
-  if (!target || isAuthPage(target) || !canAccess(target, role)) return home;
+  if (
+    !target ||
+    isAuthPage(target) ||
+    pathOf(target) === CHANGE_PASSWORD_PATH ||
+    !canAccess(target, role)
+  ) {
+    return home;
+  }
   return target;
 }
 
@@ -37,8 +48,12 @@ export function landingAfterLogin(input: {
   homePath?: string;
   mustChangePassword: boolean;
 }): string {
-  const target = returnPath(input.next, input.role, input.homePath);
-  if (!input.mustChangePassword) return target;
+  if (!input.mustChangePassword) {
+    return returnPath(input.next, input.role, input.homePath);
+  }
+  // While the change is pending the API's `homePath` is the change page itself, which is not a
+  // place to continue to afterwards: keep only the page the user really wanted.
+  const target = returnPath(input.next, input.role);
   return target === HOME_PATH[input.role]
     ? CHANGE_PASSWORD_PATH
     : withNext(CHANGE_PASSWORD_PATH, target);

@@ -70,6 +70,28 @@ describe('landingAfterLogin (ACC-07a, ACC-13)', () => {
     ).toBe('/account/change-password');
   });
 
+  it("ignores the API's homePath while the change is pending: it is the change page itself", () => {
+    const pending = {
+      role: 'HOTEL_MODERATOR',
+      homePath: '/account/change-password',
+      mustChangePassword: true,
+    } as const;
+    expect(landingAfterLogin({ next: null, ...pending })).toBe(
+      '/account/change-password',
+    );
+    // Their own home page is where the change ends up anyway, so it needs no next.
+    expect(landingAfterLogin({ next: '/moderator/hotel', ...pending })).toBe(
+      '/account/change-password',
+    );
+  });
+
+  it('never continues to the change page itself, so the form is not shown twice', () => {
+    expect(returnPath('/account/change-password', 'HOTEL_MODERATOR')).toBe(
+      '/moderator/hotel',
+    );
+    expect(returnPath('/account/change-password?next=%2Fx', 'USER')).toBe('/');
+  });
+
   it('keeps the wanted page for after the forced change', () => {
     expect(
       landingAfterLogin({
