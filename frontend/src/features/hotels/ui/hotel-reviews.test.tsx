@@ -75,3 +75,17 @@ describe('HotelReviews (HTL-24, GEN-05)', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('HotelReviews empty state (HTL-24, GEN-04)', () => {
+  it('links a page past the end back to the first page', () => {
+    render(
+      <HotelReviews
+        reviews={reviews({ items: [], page: 9 })}
+        hrefFor={hrefFor}
+      />,
+    );
+    expect(
+      screen.getByRole('link', { name: 'Go to the first page' }),
+    ).toHaveAttribute('href', '/hotels/h?reviews=1');
+  });
+});

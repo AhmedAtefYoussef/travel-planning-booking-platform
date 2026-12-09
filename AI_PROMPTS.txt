@@ -3564,3 +3564,14 @@ Make the GEN-14 navigation pieces (breadcrumbs, back link, unsaved-changes guard
 How the output was used:
 Claude replaced the "Admin console" buttons on the four admin lists with a breadcrumb trail (Admin, then the list), made the hotel page back link and the booking detail back link use the shared BackLink, added the unsaved-changes guard to the flight and hotel checkout forms and the review form, and put a Cancel control on the checkout forms that asks "Discard your changes?" only when something was typed. It added a Vitest case for the guard and e2e/navigation.spec.ts, and ran the spec on spare ports with lint, typecheck, coverage and the build.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-04 (TRVL-99)
+Prompt:
+Audit the frontend for empty states that lack a friendly message or a next action, and fix the gaps outside the itinerary pages.
+How the output was used:
+Claude found that the admin lists showed the same "none found" text whether nothing existed, the filters matched nothing or the page was past the end, and that flight, hotel and review results had no way out of an empty filtered or past-the-end view. It added a shared admin empty state (clear filters, go to the first page) used by the accounts, audit, bookings and providers lists, and clear-filters and first-page links on the flight, hotel and review results, with RTL tests citing GEN-04. Profile, notifications and moderator pages are still placeholders, so GEN-04 stays partial. I reviewed the diff and ran the frontend format check, lint, typecheck, tests and build and the CI check scripts.
+================================================
