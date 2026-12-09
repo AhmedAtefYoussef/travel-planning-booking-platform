@@ -4129,3 +4129,14 @@ GEN-09 says a registered user can report a post, comment, review or itinerary wi
 How the output was used:
 Claude moved the generic report button, rules and API call out of the blog feature into a new moderation feature (the blog imports it from there, no duplicate), added REVIEW and ITINERARY targets, and a ReportAction wrapper that shows guests a login link back to the page and hides the control from the item's own author and from non-USER roles. It is placed on each hotel review and on the public itinerary page. Unit tests cover the placements and the moved rules; lint, format, typecheck and the frontend tests pass. I checked the targetType values against the backend contract.
 ================================================
+
+================================================
+Date: 2026-12-10
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-16
+Prompt:
+All FE-08 and FE-09 hotel pages are merged. Check the hotel moderator dashboard on develop at 375, 768 and 1280 px against the local in-memory demo API, and if nothing scrolls sideways, mark GEN-16 Done in the traceability matrix with the PRs that delivered it.
+How the output was used:
+Claude signed in as the demo hotel moderator and opened the profile, policies, calendar, reservations, rooms, one room and add-room pages at each width: all returned 200 with no sideways scroll and no error alerts. It then updated the GEN-16 row to Done with the PR list. I reviewed the row wording before committing.
+================================================
