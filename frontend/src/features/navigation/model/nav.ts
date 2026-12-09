@@ -76,6 +76,8 @@ const byHref = (links: readonly NavLink[], ...hrefs: string[]) =>
 /**
  * Footer site map (GEN-14): links grouped by purpose. It is rendered without the session, so the
  * account group lists only pages every signed-in role may open; guests are sent to log in and back.
+ * The notifications page is reached through the header bell (GEN-01), which only signed-in users get,
+ * so the footer does not repeat it: a guest must see no Notifications link anywhere.
  */
 export const FOOTER_GROUPS: readonly FooterGroup[] = [
   {
@@ -88,6 +90,6 @@ export const FOOTER_GROUPS: readonly FooterGroup[] = [
   },
   {
     heading: 'Your account',
-    links: byHref(ACCOUNT_LINKS, ROUTES.account, ROUTES.notifications),
+    links: byHref(ACCOUNT_LINKS, ROUTES.account),
   },
 ];

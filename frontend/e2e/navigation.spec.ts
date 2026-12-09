@@ -32,7 +32,8 @@ test.describe('GEN-14 navigation, breadcrumbs and back links', () => {
     await page.getByRole('link', { name: /^Book/ }).first().click();
     await expect(page).toHaveURL(/\/checkout\/flight/);
     const cancel = page.getByRole('link', { name: 'Cancel' });
-    await expect(cancel).toHaveAttribute('href', '/flights');
+    // Cancel returns to the flight that was picked (back-links.ts), not the bare search page.
+    await expect(cancel).toHaveAttribute('href', /^\/flights\/[a-f0-9]{24}\?/);
 
     await page
       .getByLabel(/First name/)
@@ -44,7 +45,7 @@ test.describe('GEN-14 navigation, breadcrumbs and back links', () => {
     await expect(page).toHaveURL(/\/checkout\/flight/);
     await page.getByRole('button', { name: 'Cancel' }).click();
     await page.getByRole('button', { name: 'Discard changes' }).click();
-    await expect(page).toHaveURL(/\/flights$/);
+    await expect(page).toHaveURL(/\/flights\/[a-f0-9]{24}\?/);
   });
 
   test('the hotel page goes back to the search it came from', async ({
