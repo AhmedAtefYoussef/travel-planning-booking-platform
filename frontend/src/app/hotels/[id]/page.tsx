@@ -33,11 +33,24 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { FormAlert } from '@/shared/ui/form-alert';
 import { Skeleton } from '@/shared/ui/skeleton';
 
-export const metadata: Metadata = {
-  title: 'Hotel details',
-  description:
-    'Photos, amenities, policies, guest reviews and the rooms free for your stay at a hotel.',
-};
+/**
+ * HTL-02: the title carries the hotel's name. getHotelDetails is memoised per request, so this and
+ * the page share one API call; an unreachable API falls back to a generic title instead of failing.
+ */
+export async function generateMetadata({
+  params,
+}: PageProps<'/hotels/[id]'>): Promise<Metadata> {
+  const { id } = await params;
+  const details = isHotelId(id)
+    ? await getHotelDetails(id).catch(() => undefined)
+    : null;
+  if (details === null) return { title: 'Hotel not found' };
+  if (details === undefined) return { title: 'Hotel details' };
+  return {
+    title: details.hotel.name,
+    description: `${details.hotel.name}: photos, amenities, policies, guest reviews and the rooms free for your stay.`,
+  };
+}
 
 type SearchParams = Record<string, string | string[] | undefined>;
 

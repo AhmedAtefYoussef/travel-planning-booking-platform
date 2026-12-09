@@ -3356,3 +3356,14 @@ checkout link, tested against checkout's own parser), the free-rooms loader, the
 list and the picker with its selection bar. I checked search -> hotel -> two rooms -> checkout against the
 local demo API and ran lint, typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5 subagent, Claude Opus 5.5 lead)
+Related Requirement: HTL-02, HTL-15, HTL-16
+Prompt:
+Close the hotel detail gaps from the Milestone 2 V&V report on Sandra's room-picker branch: rebase it onto develop, give the hotel page a title that carries the hotel's name, and prove the picked rooms reach the checkout link.
+How the output was used:
+Claude replaced the static page title with generateMetadata that reads the memoised hotel details (a hotel the API hides gets "Hotel not found", an unreachable API a generic title), and added a Playwright spec that opens the seeded hotel from a search, checks the title, picks a free room and checks that the checkout link carries the stay dates and one rooms=<id>:<adults> entry. I ran prettier, lint, typecheck, the Vitest coverage run and the new spec against the in-memory API.
+================================================
