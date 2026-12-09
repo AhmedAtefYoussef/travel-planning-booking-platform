@@ -4069,3 +4069,19 @@ Replace the room page's read of a room's bookable ranges, which sent a no-op PAT
 How the output was used:
 Claude added GET /api/hotels/{id}/rooms/{roomId} for the hotel moderator (inactive rooms included, readable while the hotel is deactivated, 403 for another hotel's moderator, 404 for a room that is not the hotel's), with unit and e2e tests, and regenerated the OpenAPI file. The room page now reads the room with it and gives the ranges to the Bookable dates panel, which no longer loads anything or sends a PATCH when it opens. I reworded the earlier commit and its entry above so they no longer describe the no-op PATCH, and ran the backend verify script and the frontend prettier, lint, typecheck, coverage and build.
 ================================================
+
+================================================
+Date: 2026-12-09
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-16 (TRVL-115)
+Prompt:
+Do the GEN-16 responsive pass on the merged hotel pages: check every state at phone, tablet and desktop
+widths, fix what is missing and keep it from regressing.
+How the output was used:
+Claude loaded the hotel search (empty, results, refused filters, bad dates, no results) and the details page
+(reviews pages, unknown hotel) at 375, 768 and 1280 px against the local demo API and found no sideways
+scrolling. It found that a past check-in hid a backwards check-out, so the stay check now reports both at once,
+with a unit test, and added a Playwright spec that guards the widths and that message. I read the screenshots
+and ran lint, typecheck, tests, build and the new spec.
+================================================
