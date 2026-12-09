@@ -226,7 +226,7 @@ describe('CommentsService (BLG-05, BLG-07, ACC-12)', () => {
     expect(comments.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: mine._id, authorId: mine.authorId },
       { $set: { body: 'new' } },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
 
     const theirs = stored('theirs');

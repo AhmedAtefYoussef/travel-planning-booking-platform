@@ -88,3 +88,43 @@ describe('SearchResults (HTL-11, GEN-05, GEN-16)', () => {
     );
   });
 });
+
+describe('SearchResults empty state (HTL-11, GEN-04)', () => {
+  it('offers no clear-filters link when nothing is refined', () => {
+    render(
+      <SearchResults
+        search={{ ...search, page: 1 }}
+        results={page({})}
+        currency="USD"
+      />,
+    );
+    expect(
+      screen.queryByRole('link', { name: 'Clear filters' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('links to the same search without the price and rating filters', () => {
+    render(
+      <SearchResults
+        search={{
+          ...search,
+          page: 1,
+          minPrice: '50',
+          maxPrice: '200',
+          minRating: '4',
+        }}
+        results={page({})}
+        currency="USD"
+      />,
+    );
+    const href = screen
+      .getByRole('link', { name: 'Clear filters' })
+      .getAttribute('href')!;
+    const params = new URL(href, 'http://x').searchParams;
+    expect(params.get('city')).toBe('cairo');
+    expect(params.get('checkIn')).toBe('2028-03-10');
+    expect(params.get('minPrice')).toBeNull();
+    expect(params.get('maxPrice')).toBeNull();
+    expect(params.get('minRating')).toBeNull();
+  });
+});

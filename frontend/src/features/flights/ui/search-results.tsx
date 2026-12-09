@@ -61,14 +61,29 @@ export function SearchResults({
       { ...extra, ...override },
     )}`;
 
+  const refined = Boolean(search.minPrice || search.maxPrice || search.cabin);
+  // GEN-04: the same route and dates without the price and cabin refinements.
+  const unrefinedHref = `${ROUTES.flights}?${toQueryString({
+    ...search,
+    cabin: '',
+    minPrice: '',
+    maxPrice: '',
+  })}`;
   const empty = (label: string) => (
     <EmptyState
       icon={SearchX}
       title={`No ${label} flights match`}
       description={
-        search.minPrice || search.maxPrice || search.cabin
+        refined
           ? 'Try a wider price range, any cabin, or another date.'
           : 'Try another date or nearby airports.'
+      }
+      action={
+        refined ? (
+          <Button asChild variant="outline">
+            <Link href={unrefinedHref as Route}>Clear filters</Link>
+          </Button>
+        ) : undefined
       }
     />
   );

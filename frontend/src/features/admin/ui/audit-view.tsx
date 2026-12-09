@@ -1,7 +1,6 @@
 import { formatInZone } from '@/shared/lib/format';
 import { ROUTES } from '@/shared/config/routes';
 import { Card, CardContent } from '@/shared/ui/card';
-import { EmptyState } from '@/shared/ui/empty-state';
 import { Pagination } from '@/shared/ui/pagination';
 import {
   Table,
@@ -30,7 +29,7 @@ import {
   FilterText,
   type FilterOption,
 } from './filter-controls';
-import { ListFailureNotice } from './list-states';
+import { AdminListEmpty, ListFailureNotice } from './list-states';
 
 const ACTION_OPTIONS: FilterOption[] = AUDIT_ACTIONS.map((value) => ({
   value,
@@ -104,13 +103,14 @@ export function AuditView({
           retryHref={auditLogsHref(apiFilters, page)}
         />
       ) : result.page.items.length === 0 ? (
-        <EmptyState
+        <AdminListEmpty
           title="No audit entries found"
-          description={
-            Object.values(apiFilters).some(Boolean)
-              ? 'No entry matches these filters. Try widening them.'
-              : 'Nothing has been recorded yet.'
-          }
+          page={page}
+          filtered={Object.values(apiFilters).some(Boolean)}
+          filteredText="No entry matches these filters. Try widening them."
+          noneText="Nothing has been recorded yet."
+          clearHref={ROUTES.adminAuditLogs}
+          firstPageHref={auditLogsHref(apiFilters, 1)}
         />
       ) : (
         <>

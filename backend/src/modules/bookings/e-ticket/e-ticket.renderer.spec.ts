@@ -1,3 +1,4 @@
+import { deflateSync } from 'node:zlib';
 import type { Airport, AirlinePolicySnapshot } from '../../../common/contracts';
 import { pdfText } from '../../../../test/support/pdf-text';
 import { Settings } from 'luxon';
@@ -283,5 +284,35 @@ describe('FLT-23 e-ticket (GEN-06 local times, passport masking)', () => {
     } finally {
       Settings.defaultLocale = before;
     }
+  });
+});
+
+describe('FLT-23 pdfText test reader', () => {
+  /** A one-page PDF whose deflated content stream ends in 0x0D (the byte an "\r\nendstream" search eats). */
+  function pdfWithStreamEndingInCr(): Buffer {
+    for (let pad = 0; pad < 10_000; pad++) {
+      // a and b bytes in varying numbers reach every Adler-32 residue, so some padding ends in 0x0D.
+      const content = `BT /F1 12 Tf [<48656c6c6f>] TJ ET % ${'a'.repeat(pad % 100)}${'b'.repeat(Math.floor(pad / 100))}`;
+      const data = deflateSync(Buffer.from(content, 'latin1'));
+      if (data[data.length - 1] !== 0x0d) continue;
+      return Buffer.concat([
+        Buffer.from(
+          '%PDF-1.3\n1 0 obj\n<< /Type /Page /Resources 3 0 R >>\nendobj\n',
+        ),
+        Buffer.from('3 0 obj\n<< /Font << /F1 4 0 R >> >>\nendobj\n'),
+        Buffer.from(
+          `2 0 obj\n<< /Length ${data.length} /Filter /FlateDecode >>\nstream\n`,
+        ),
+        data,
+        Buffer.from(
+          '\nendstream\nendobj\n4 0 obj\n<< /Type /Font >>\nendobj\n',
+        ),
+      ]);
+    }
+    throw new Error('no content stream ending in 0x0D found');
+  }
+
+  it('reads a deflate stream whose last byte is CR (was flaky: ~1 PDF in 256 decoded as U+FFFD)', () => {
+    expect(pdfText(pdfWithStreamEndingInCr())).toBe('Hello');
   });
 });

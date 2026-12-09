@@ -1476,6 +1476,7 @@ edit, DELETE .../rooms/:roomId, all inside one transaction that first writes the
 conflicts, plus unit and e2e tests. I chose separate /blocks routes over PATCH .../availability because that
 route already replaces the bookable ranges (HTL-05).
 ================================================
+
 ================================================
 Date: 2026-11-18
 Student: Ahmed Atef Youssef
@@ -3341,6 +3342,238 @@ Prompt:
 Fix the frontend defects found in the live check: unknown or foreign detail pages answering 200, the flight checkout review missing passengers and baggage, the Date.now prerender warnings on checkout, oversized uploads failing with a plain-text 500, and the duplicate payment request.
 How the output was used:
 Claude made proxy.ts ask the API about a flight, hotel or booking detail page before rendering, so an unknown id or another traveller's booking gets a real 404 with the not-found page and no data, while the rest of the page still streams. It also answers 413 in the API error shape for multipart bodies above the proxy limit, shows each passenger with type and extra bags and the baggage cost line in the checkout review, reads the clock lazily in the passenger form and moves serverApi() to request time with connection() to remove the prerender warnings, shares one in-flight POST /api/payments per booking, and retries once after a second on 409 PAYMENT_IN_PROGRESS. I reproduced the Date.now warning in next dev with and without the change and ran the new Vitest tests, lint, typecheck, coverage, build and the Playwright spec on spare ports.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-13
+Prompt:
+The CI job dependency-audit (backend) fails on two critical advisories in the mongodb driver (GHSA-qmhq-mh7j-xr7c and GHSA-77w5-j825-v4qm, mongodb below 7.8.0), pulled in by mongoose 8. Upgrade to a Mongoose release that uses a fixed driver and adapt the code without changing behaviour.
+How the output was used:
+Claude upgraded mongoose to 9.13.3 (mongodb 7.9) after reading the Mongoose 9 migration guide, and changed only what it affects: the audit-log pre('bulkWrite') hook no longer receives next() and now throws, FilterQuery became QueryFilter, new: true became returnDocument: 'after', and a few typed test fixtures and enum filters were adjusted to the stricter query typing. The seat-hold $inc updates, the unique room-night index, runInTransaction, pagination and timestamps are untouched. I ran the full backend verify (format, lint, typecheck, coverage, e2e on the in-memory replica set, build, OpenAPI check, architecture check) and npm audit --omit=dev --audit-level=high.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-23
+Prompt:
+After the mongoose 9 upgrade CI's backend e2e failed one test, "FLT-23 e-ticket prints a Latin Extended name and replaces an Arabic one with a safe fallback", with the PDF text decoded as replacement characters. It passed locally. Find the root cause and fix it without weakening the test.
+How the output was used:
+Claude reproduced it by rendering the e-ticket with random booking references: about 1 PDF in 200 failed to decode, on any Mongoose version, so the upgrade was not the cause. The test reader (test/support/pdf-text.ts) cut each PDF stream at the first CR LF "endstream" match, which also eats the last byte of a deflate stream when that byte is 0x0D (1 in 256, driven by the random reference in the text). The stream then failed to inflate and its font's CMap came out empty. The reader now cuts streams by their declared /Length, and a new unit test builds a stream ending in 0x0D to cover it. I ran the renderer and e-ticket e2e specs, lint, format, typecheck and the full backend unit suite.
+================================================
+
+================================================
+Date: 2026-12-03
+Student: Abdelrahman Aly
+Tool: Claude Code (Claude Opus)
+Related Requirement: FE-03 (TRVL-147): ACC-01, ACC-04, ACC-05, ACC-07a, ACC-08, ACC-09, ACC-12, ACC-13
+Prompt:
+Build the FE-03 frontend pages on the shared Next.js foundation: registration, login, change password and
+profile, including self-deactivation. Use only the Milestone 1 API with httpOnly cookies, show the API's
+field errors next to the inputs, cover loading, error and empty states, and test everything thoroughly.
+How the output was used:
+Claude added an account feature (forms, pure validation and landing rules, server loaders) and the /login,
+/register, /account and /account/change-password pages. Login shows the generic, locked, suspended and
+429 messages, returns to ?next when the role may open it, and sends a temporary password to the change
+page first; registration logs in right after; the profile sends only changed fields; deactivation asks
+for the password and explains the upcoming-bookings block. I reviewed the code and ran the unit tests,
+lint, typecheck and build three times, then checked the pages against a local backend.
+================================================
+
+================================================
+Date: 2026-12-03
+Student: Abdelrahman Aly
+Tool: Claude Code (Claude Opus)
+Related Requirement: ACC-10 (TRVL-20)
+Prompt:
+Implement ACC-10 in the frontend: a guest who attempts a restricted action (book, review, post) must be
+sent to log in and returned to that action afterwards. Reuse the existing route protection, provide a
+simple way for teammates to apply the rule to buttons on public pages, and test it.
+How the output was used:
+Claude made the header's Log in and Sign up links carry the current page as next, added a
+useRequireSignIn hook (requireSignIn and signInIfUnauthenticated for 401 responses) documented in the
+frontend README, and made the proxy keep next when it sends a temporary password to the change-password
+page. The open-redirect checks of the existing next-path helper were reused and extended with tests. I
+reviewed the diff and confirmed the redirect and return flow in the browser against the local backend.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: ACC-04, ACC-05, ACC-07a, ACC-10, ACC-13
+Prompt:
+Rebase the account pages (#231) onto the latest develop and close the Milestone 2 gaps found in the
+verification: a moderator with a temporary password must be able to finish the forced password change
+and land on their home page, and login, lockout, suspended, return-after-login and checkout must work.
+How the output was used:
+Claude rebased the branch, ran the real API with the built app and found two defects through Playwright:
+login for a pending password change used the API's homePath (the change page itself) as the page to return
+to, and the router cache kept prefetched redirects so the form never left. landingAfterLogin now ignores that
+homePath, the change page is never a target, and the forced change leaves with a full page load. I added
+Playwright specs for guest, login and back (My bookings and a hotel checkout), wrong password, lockout,
+suspension, registration, profile, password change, deactivation and the forced change, and checked the
+lint, typecheck, unit tests with coverage and the production build.
+================================================
+
+================================================
+Date: 2026-12-03
+Student: Abdelrahman Aly
+Tool: Claude Code (Claude Opus)
+Related Requirement: FE-04 (TRVL-148): GEN-01
+Prompt:
+Build the in-app notifications frontend: a header bell with the unread count that polls the API, and a
+notifications page with a paginated list, mark one or all as read, and links to the related booking or
+content. Follow the shared UI kit and the page-size rule, and test it.
+How the output was used:
+Claude added a notifications feature: the bell polls the unread count every 30 seconds while the tab is
+visible and updates at once when items are marked read; the page has All and Unread tabs, 10 per page,
+relative times, mark one or all as read, and opens only same-site links. I reviewed the code, ran the
+tests, lint, typecheck and build, and checked the bell and page with real notifications from a local
+backend.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: GEN-01, ACC-07a
+Prompt:
+Rebase the notifications frontend onto the stacked account pages and the latest develop, and check the
+header bell, the list with pagination of 10, mark read and mark all read against the real API.
+How the output was used:
+Claude rebased the branch onto the rebased account pages and kept the traceability row for GEN-01 with the
+#PR placeholder instead of the closed pull request. The live check showed the bell polling the unread count
+into 403 errors for a moderator whose temporary password is still pending, so the bell now renders and
+polls only after the change. I added a Playwright spec that gives a user 12 notifications through admin
+suspend and reactivate rounds, then checks the count, 10 per page, mark one read, page 2 of the unread tab
+and mark all read, plus the guest redirect, and ran lint, typecheck, unit tests and the build.
+================================================
+
+================================================
+Date: 2026-12-03
+Student: Abdelrahman Aly
+Tool: Claude Code (Claude Opus)
+Related Requirement: FE-15 (TRVL-159): GEN-09, GEN-10
+Prompt:
+Build the admin moderation interface: the list of open reports with dismiss, hide and delete actions
+behind a confirmation, and direct hiding or deletion of posts, comments, reviews and itineraries. Extend
+the existing admin console consistently and test it.
+How the output was used:
+Claude added /admin/reports to the admin feature: reports filtered by status and content type, 10 per
+page, each open report resolvable with an optional note after a confirmation, and a direct moderation
+form by content type and id, with a reusable AdminContentActions component for content pages. Conflicts
+such as an already resolved report or already hidden content get clear messages. I reviewed the code,
+ran the tests, lint, typecheck and build, and resolved real reports against a local backend.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: GEN-10, GEN-09, ACC-14
+Prompt:
+Rebase the admin moderation frontend onto the stacked notifications branch and the latest develop, close the
+gaps from the verification (the admin accounts list shows a raw provider id, GEN-09 and GEN-10 are traced to a
+closed pull request) and check the reports page against the real API.
+How the output was used:
+Claude rebased the branch and kept both sides of the admin API client. The accounts section now looks up each
+moderator's airline or hotel name once through the public provider endpoints and shows it instead of the id,
+keeping the id when a provider cannot be read, with unit tests. The traceability rows for GEN-10 and ACC-14 take
+the #PR placeholder, and GEN-09 is marked partial: report buttons exist for blog posts and comments in #263,
+none for reviews and itineraries. I added a Playwright spec that creates public itineraries, reports them as
+another user, then dismisses one and hides the other as the admin after the confirmations, and ran lint,
+typecheck, unit tests and the build.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-15 (TRVL-152)
+Prompt:
+Add the free rooms for the chosen dates to the hotel page and a room picker that leads to hotel checkout.
+How the output was used:
+Claude added the stay and room-selection model (stay checks, a starting split of guests per room and the
+checkout link, tested against checkout's own parser), the free-rooms loader, the stay form, the paged room
+list and the picker with its selection bar. I checked search -> hotel -> two rooms -> checkout against the
+local demo API and ran lint, typecheck, tests and build.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5 subagent, Claude Opus 5.5 lead)
+Related Requirement: HTL-02, HTL-15, HTL-16
+Prompt:
+Close the hotel detail gaps from the Milestone 2 V&V report on Sandra's room-picker branch: rebase it onto develop, give the hotel page a title that carries the hotel's name, and prove the picked rooms reach the checkout link.
+How the output was used:
+Claude replaced the static page title with generateMetadata that reads the memoised hotel details (a hotel the API hides gets "Hotel not found", an unreachable API a generic title), and added a Playwright spec that opens the seeded hotel from a search, checks the title, picks a free room and checks that the checkout link carries the stay dates and one rooms=<id>:<adults> entry. I ran prettier, lint, typecheck, the Vitest coverage run and the new spec against the in-memory API.
+================================================
+
+================================================
+Date: 2026-11-24
+Student: Joudy
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FE-07 (TRVL-151): FLT-01, FLT-03 to FLT-06, FLT-08, FLT-09, FLT-29
+Prompt:
+Build the airline moderator dashboard on the M2 frontend: airline profile and logo, baggage and refund
+policies, the airline's flights with create/edit and cabins, cancelling a flight behind a confirmation,
+and the bookings and passenger CSV of each flight.
+How the output was used:
+Claude wrote features/airline-dashboard (form schemas mirroring the API rules, server loaders, browser
+mutations, forms, tables and the confirm-before-cancel button) and the /moderator/airline pages with
+dashboard tabs. It found that two backend classes share the Swagger name AirlinePolicyDto, so the policy
+page reads the airline policy with its real shape. I reviewed the code and ran lint, typecheck, the
+tests and the build.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: FLT-01, FLT-03, FLT-04, FLT-05, FLT-06, FLT-08, FLT-09, FLT-29, FLT-30
+Prompt:
+Check the airline moderator dashboard (PR #259) against the Milestone 2 workbook on the latest develop and cover its main workflows with a Playwright spec.
+How the output was used:
+Claude rebuilt the branch against a live seeded API as the demo airline moderator and went through the profile, the flight list, creating a flight (a repeated number shows the API's flightNumber message on that field, an arrival before the departure is refused on the arrival field), adding and editing a cabin, the bookings page, the baggage policy, the cancellation tiers (a repeated threshold is refused) and cancelling a flight behind its confirmation. It added e2e/airline-dashboard.spec.ts for those paths. I reviewed the spec and ran it with lint, typecheck, the coverage run and the build.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-04 (TRVL-99)
+Prompt:
+Audit the frontend for empty states that lack a friendly message or a next action, and fix the gaps outside the itinerary pages.
+How the output was used:
+Claude found that the admin lists showed the same "none found" text whether nothing existed, the filters matched nothing or the page was past the end, and that flight, hotel and review results had no way out of an empty filtered or past-the-end view. It added a shared admin empty state (clear filters, go to the first page) used by the accounts, audit, bookings and providers lists, and clear-filters and first-page links on the flight, hotel and review results, with RTL tests citing GEN-04. Profile, notifications and moderator pages are still placeholders, so GEN-04 stays partial. I reviewed the diff and ran the frontend format check, lint, typecheck, tests and build and the CI check scripts.
+================================================
+
+================================================
+Date: 2026-12-06
+Student: Karim Walid
+Tool: Claude (Claude Opus 5.5)
+Related Requirement: GEN-03 (TRVL-98)
+Prompt:
+Check whether I have remaining tasks after my PRs merged, then close them out.
+How the output was used:
+Claude found the GEN-03 traceability row had reverted to "Not started" during a merge-conflict resolution, although #193, #194 and #195 are merged. I approved this one-line fix that cites all three PRs and marks the row Done.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: GEN-03
+Prompt:
+Make the GEN-03 traceability row accurate against the current develop before the Milestone 2 review.
+How the output was used:
+Claude listed every place on develop that opens the shared ConfirmDialog (cancel a flight booking or hotel reservation, delete your own review, suspend an account, deactivate a provider) and found that the row marked Done is too strong while the airline dashboard cancel-flight, blog and itinerary deletes are still on open branches. It changed the row to Partial with those examples and kept the PRs #193, #194 and #195. I checked the list against the code and the docs checks.
 ================================================
 
 ================================================

@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Types, type Connection, type FilterQuery, type Model } from 'mongoose';
+import { Types, type Connection, type QueryFilter, type Model } from 'mongoose';
 import { Role, type AuthUser } from '../../common/auth/auth.types';
 import {
   AUDIT_SERVICE,
@@ -102,8 +102,8 @@ export class AdminAccountsService {
     return { ...page, items: rows.map(toSummary) };
   }
 
-  filterFor(query: AccountListQueryDto): FilterQuery<User> {
-    const filter: FilterQuery<User> = {};
+  filterFor(query: AccountListQueryDto): QueryFilter<User> {
+    const filter: QueryFilter<User> = {};
     if (query.role) filter.role = query.role;
     if (query.status) filter.status = query.status;
     if (query.q) {
