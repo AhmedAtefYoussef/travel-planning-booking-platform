@@ -11,13 +11,21 @@ export function pdfText(pdf: Buffer): string {
   const objRe = /(\d+) 0 obj\s*([\s\S]*?)endobj/g;
   for (let m = objRe.exec(raw); m; m = objRe.exec(raw)) {
     const body = m[2];
-    const s = /^([\s\S]*?)stream\r?\n([\s\S]*?)\r?\nendstream/.exec(body);
+    const s = /^([\s\S]*?)stream\r?\n/.exec(body);
     let stream: string | null = null;
     if (s) {
+      // Cut the stream by its declared /Length, never by searching for the "endstream" keyword: a
+      // deflate stream whose last byte is 0x0D (1 in 256) would lose that byte to an `\r?\nendstream`
+      // match, fail to inflate, and make the text decode flakily (every glyph of a font as U+FFFD).
+      const declared = /\/Length (\d+)(?! \d+ R)/.exec(s[1]);
+      const rest = body.slice(s[0].length);
+      const data = declared
+        ? rest.slice(0, Number(declared[1]))
+        : rest.replace(/\r?\nendstream\s*$/, '');
       try {
-        stream = inflateSync(Buffer.from(s[2], 'latin1')).toString('latin1');
+        stream = inflateSync(Buffer.from(data, 'latin1')).toString('latin1');
       } catch {
-        stream = s[2];
+        stream = data;
       }
     }
     objects.set(Number(m[1]), { dict: s ? s[1] : body, stream });
