@@ -112,7 +112,9 @@ test.describe('ACC-01 ACC-08 ACC-09 ACC-12 register, profile, password, deactiva
     await expect(page).toHaveURL(/\/$/);
 
     await page.goto('/account');
-    await page.getByLabel('Name').fill('Flow Tester Renamed');
+    await page
+      .getByRole('textbox', { name: /^Name/ })
+      .fill('Flow Tester Renamed');
     await page.getByRole('button', { name: /save/i }).click();
     await expect(page.getByText('Profile saved.')).toBeVisible();
 

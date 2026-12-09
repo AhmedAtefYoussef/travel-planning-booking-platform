@@ -167,7 +167,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | GEN-13 | Mandatory | global guards, ValidationPipe, PasswordService (all endpoints); demo: /api/diagnostics/password-hash, /whoami, /admin-only | Ahmed | TRVL-111 | #2, #3, #55, #142, #244, #280 | Done |
 | ACC-19 | Mandatory | auth cookies; GET /api/auth/me | Abdelrahman | TRVL-112 | #43, #154, #244 | Done |
 | GEN-14 | Mandatory | (frontend, Milestone 2) | Malak | TRVL-113 | - | Not started |
-| GEN-15 | Mandatory | (frontend, Milestone 2) | Joudy | TRVL-114 | - | Not started |
+| GEN-15 | Mandatory | (frontend, Milestone 2) docs/frontend/usability.md, frontend/src/features/flights | Joudy | TRVL-114 | #234 | Partial: flight search, results and details (checklist in docs/frontend/usability.md); other pages apply it as they land |
 | GEN-16 | Mandatory | (frontend, Milestone 2) frontend/src/shared (describe-error, use-save, form-alert, route-error, date-range-fields, lib/dates) | Sandra | TRVL-115 | #183, #185, #186, #209, #212 | Partial: shared feedback, error-recovery and date-range pieces (#183), applied on the hotel search and details pages and the hotel dashboard; responsive pass to follow |
 | GEN-17 | Mandatory | (frontend, Milestone 2) frontend/src/shared/ui, /design-system | Ahmed | TRVL-116 | #165 | Partial: design tokens (light and dark), shared UI kit and /design-system showcase; pages adopt it as they land |
 | GEN-01-B | Bonus | SMTP mailer (bonus) | Team | TRVL-119 | - | Not started |

@@ -3965,3 +3965,19 @@ Claude added the policies rules (HH:mm times, unique whole-day thresholds, 0-100
 refund preview, the policies form and the /moderator/hotel/policies page. I checked saving and the
 repeated-threshold error against the local demo API and ran lint, typecheck, tests and build.
 ================================================
+
+================================================
+Date: 2026-12-06
+Student: Joudy
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-15 (TRVL-114)
+Prompt:
+Run read-only responsive and keyboard checks of the flight pages at 375, 768 and 1280 px, classify the
+findings by severity, then fix the ones I chose for GEN-15: keep the search on Back to search, fold the
+search form on phones once there are results, and use real section headings.
+How the output was used:
+Claude found the issues in the live browser and wrote backToSearchHref (rebuilds the link from the parsed
+search, so it can only point to /flights), the SearchPanel with a one-line summary and Edit search, and h2/h3
+headings, with unit and component tests, plus docs/frontend/usability.md. I chose the scope, ran lint,
+typecheck, the tests and the build, and checked every fix on my laptop at the three widths.
+================================================
