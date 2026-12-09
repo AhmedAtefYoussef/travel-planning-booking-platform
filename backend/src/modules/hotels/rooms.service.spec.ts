@@ -219,7 +219,7 @@ describe('RoomsService.addAvailability (HTL-04)', () => {
       [`availability.${MAX_RANGES_PER_ROOM - 2}`]: { $exists: false },
     });
     expect(model.findOneAndUpdate.mock.calls[0]).toContainEqual({
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
     });
     expect(update.$push.availability.$each).toEqual([
@@ -356,7 +356,7 @@ describe('RoomsService.update (HTL-05)', () => {
     expect(model.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: roomId, hotelId },
       { $set: { beds: 3, priceMinor: 12_500 } },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
     expect(room).toMatchObject({ beds: 3, priceMinor: 12_500 });
   });

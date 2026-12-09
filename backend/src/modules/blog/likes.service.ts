@@ -41,7 +41,7 @@ export class LikesService {
           .findOneAndUpdate(
             { ...visible, _id: postId },
             { $inc: { likeCount: 1, interactionScore: 1 } },
-            { session, new: true, runValidators: true },
+            { session, returnDocument: 'after', runValidators: true },
           )
           .exec();
         if (!post) throw postNotFound();
@@ -87,7 +87,7 @@ export class LikesService {
         .findOneAndUpdate(
           { _id: postId, likeCount: { $gte: 1 } },
           { $inc: { likeCount: -1, interactionScore: -1 } },
-          { session, new: true, runValidators: true },
+          { session, returnDocument: 'after', runValidators: true },
         )
         .exec();
       return post?.likeCount ?? 0;

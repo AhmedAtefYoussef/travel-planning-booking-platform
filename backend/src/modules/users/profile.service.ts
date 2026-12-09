@@ -67,7 +67,7 @@ export class ProfileService {
       ? await this.users.findByIdAndUpdate(
           caller.id,
           { $set: changes },
-          { new: true, runValidators: true },
+          { returnDocument: 'after', runValidators: true },
         )
       : null;
     if (!user) throw accountGone();
