@@ -1,7 +1,8 @@
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, CalendarDays, MapPin } from 'lucide-react';
+import { ArrowLeft, CalendarDays, MapPin, Wallet } from 'lucide-react';
+import { budgetPath } from '@/features/budgets';
 import {
   DayPlanner,
   ItineraryActions,
@@ -84,6 +85,12 @@ export default async function MyItineraryPage({
             actions={
               <div className="flex flex-col items-start gap-3 sm:items-end">
                 <VisibilityBadge visibility={result.data.visibility} />
+                <Button asChild variant="outline">
+                  <Link href={budgetPath(id) as Route}>
+                    <Wallet aria-hidden="true" />
+                    Budget
+                  </Link>
+                </Button>
                 <ItineraryActions
                   itinerary={result.data}
                   countries={countries.map(({ code, name }) => ({

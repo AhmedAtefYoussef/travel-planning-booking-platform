@@ -59,7 +59,7 @@ export function TransportCosts({
 
   async function remove(cost: TransportCost) {
     try {
-      await deleteTransport(cost.id);
+      await deleteTransport(cost.id, itineraryId);
     } catch (error) {
       // ConfirmDialog shows this message and stays open.
       throw new Error(describeApiError(error).message);

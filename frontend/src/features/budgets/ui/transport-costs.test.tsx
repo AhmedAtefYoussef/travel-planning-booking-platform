@@ -202,7 +202,9 @@ describe('TransportCosts (ITN-16)', () => {
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Delete transport cost' }),
     );
-    await waitFor(() => expect(api.deleteTransport).toHaveBeenCalledWith('t1'));
+    await waitFor(() =>
+      expect(api.deleteTransport).toHaveBeenCalledWith('t1', 'i1'),
+    );
     await waitFor(() => expect(refresh).toHaveBeenCalled());
   });
 

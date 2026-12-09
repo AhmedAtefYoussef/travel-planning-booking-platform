@@ -3,18 +3,15 @@ import Link from 'next/link';
 import { cacheLife, cacheTag } from 'next/cache';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
+import { ArrowLeft, CalendarDays, Copy, MapPin, UserRound } from 'lucide-react';
+import { PublicBudget } from '@/features/budgets';
 import {
-  ArrowLeft,
-  CalendarDays,
-  Copy,
-  MapPin,
-  UserRound,
-  Wallet,
-} from 'lucide-react';
+  getPublicBudgetSummary,
+  loadPublicCurrencies,
+} from '@/features/budgets/server';
 import {
   CloneButton,
   ItineraryDaysView,
-  MoneyList,
   namesFor,
   pluralDays,
   publicItineraryPath,
@@ -98,6 +95,18 @@ async function PublicItineraryBody({ id }: { id: string }) {
   // Without the country list, the codes are shown; the next rebuild (within a minute) retries.
   const countries = await loadPublicCountries().catch(() => []);
   const countryNames = new Map(countries.map((c) => [c.code, c.name]));
+  // ITN-18: the budget is shown converted to one currency with its rate date, never as the raw
+  // per-currency totals. A failure (e.g. no exchange rate yet) hides only this section; the next
+  // rebuild (within a minute) retries.
+  const [budget, currencies] = await Promise.all([
+    getPublicBudgetSummary(id).catch(() => null),
+    loadPublicCurrencies().catch(() => []),
+  ]);
+  const cityNames = Object.fromEntries(
+    it.days.flatMap((day) =>
+      day.cityName ? [[day.cityId, day.cityName] as const] : [],
+    ),
+  );
 
   return (
     <>
@@ -124,9 +133,6 @@ async function PublicItineraryBody({ id }: { id: string }) {
             : ''}{' '}
           · {pluralDays(it.dayCount)}
         </Fact>
-        <Fact icon={Wallet} label="Budget">
-          <MoneyList amounts={it.budgetTotal} empty="No costs listed" />
-        </Fact>
       </dl>
       <ItineraryDaysView
         itinerary={it}
@@ -137,6 +143,23 @@ async function PublicItineraryBody({ id }: { id: string }) {
           </p>
         }
       />
+      <section aria-labelledby="budget-heading" className="grid gap-4">
+        <h2 id="budget-heading" className="text-xl font-semibold">
+          Budget
+        </h2>
+        {budget ? (
+          <PublicBudget
+            itineraryId={it.id}
+            initial={budget}
+            currencies={currencies}
+            cityNames={cityNames}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            The budget is not available right now. Please try again in a minute.
+          </p>
+        )}
+      </section>
     </>
   );
 }

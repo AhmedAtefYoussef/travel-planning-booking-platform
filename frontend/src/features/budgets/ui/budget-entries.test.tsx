@@ -180,7 +180,9 @@ describe('BudgetEntries (ITN-14)', () => {
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Delete entry' }),
     );
-    await waitFor(() => expect(api.deleteEntry).toHaveBeenCalledWith('e1'));
+    await waitFor(() =>
+      expect(api.deleteEntry).toHaveBeenCalledWith('e1', 'i1'),
+    );
     await waitFor(() => expect(refresh).toHaveBeenCalled());
   });
 

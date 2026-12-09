@@ -4,3 +4,4 @@ export { parseCurrencyParam } from './model/currency';
 export { dayOptions } from './model/entries';
 export { BudgetEntries } from './ui/budget-entries';
 export { TransportCosts } from './ui/transport-costs';
+export { PublicBudget } from './ui/public-budget';

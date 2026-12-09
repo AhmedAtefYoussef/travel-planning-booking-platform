@@ -3594,3 +3594,14 @@ Start FE-13 PR C: let the user add, edit and delete intercity transport costs (m
 How the output was used:
 Claude added the transport form (cities grouped by country from the reference data, a different-city check, the amount in the currency's decimals, and a day that can change), the paged transport list with Edit and a confirmed Delete, the browser-side create, update and delete calls and the server loader, and moved the amount check into one shared function used by both forms, with unit and component tests. It checked the flow in a browser against a local API on a throwaway in-memory database: the same-city check, adding, editing the day and amount, confirming a delete, the intercity total updating, paging the transport list on its own, and mobile width. I reviewed the diff before committing the changes.
 ================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: ITN-18, ITN-14, ITN-16, ITN-21
+Prompt:
+Rebase the itinerary and budget frontend PRs onto the latest develop and integrate the budget work with the itinerary pages: link the budget from the itinerary editor, and make the public itinerary page show the budget converted to one currency with the exchange-rate date instead of the raw per-currency total.
+How the output was used:
+Claude put the budget stack on top of the rebased itinerary stack, added a Budget button to the itinerary page header (the budget page stays the one place for the per-day entries, the transport costs and the summary), and replaced the raw budgetTotal on the cached public page with the converted budget from the public budget-summary route, fetched without cookies and tagged with the itinerary's cache tag. A small client component lets a visitor pick another currency, and a signed-in visitor sees their preferred currency. Saving or deleting a budget entry or transport cost now expires the cached public page like the day planner does. It added unit and component tests and a Playwright spec, and checked the pages against a local API and a fake exchange-rate source on throwaway ports. I reviewed the diff before committing it.
+================================================

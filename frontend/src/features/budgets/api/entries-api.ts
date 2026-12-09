@@ -1,3 +1,4 @@
+import { refreshPublicItinerary } from '@/features/itineraries';
 import { api, unwrap } from '@/shared/api/client';
 import type {
   BudgetEntry,
@@ -16,7 +17,7 @@ export function createEntry(
       params: { path: { id: itineraryId, dayId } },
       body,
     }),
-  );
+  ).then(refreshed);
 }
 
 /** ITN-14: changes the category, amount, currency or note of an entry. */
@@ -26,10 +27,23 @@ export function updateEntry(
 ): Promise<BudgetEntry> {
   return unwrap(
     api.PATCH('/api/budgets/{id}', { params: { path: { id } }, body }),
-  );
+  ).then(refreshed);
 }
 
-/** ITN-14: removes an entry. */
-export async function deleteEntry(id: string): Promise<void> {
+/** ITN-14: removes an entry of the given itinerary. */
+export async function deleteEntry(
+  id: string,
+  itineraryId: string,
+): Promise<void> {
   await unwrap(api.DELETE('/api/budgets/{id}', { params: { path: { id } } }));
+  await refreshPublicItinerary(itineraryId).catch(() => undefined);
+}
+
+/**
+ * The public page of the itinerary shows its converted budget (ITN-18, ITN-21), so a change here
+ * expires that cached page at once (the same as the day planner does for activities).
+ */
+async function refreshed(entry: BudgetEntry): Promise<BudgetEntry> {
+  await refreshPublicItinerary(entry.itineraryId).catch(() => undefined);
+  return entry;
 }
