@@ -16,6 +16,14 @@ describe('navigation per role (GEN-14, ACC-11)', () => {
     },
   );
 
+  it('links a user to their own posts and drafts (BLG-03)', () => {
+    expect(roleLinks('USER')).toContainEqual({
+      href: '/blog/mine',
+      label: 'My posts',
+    });
+    expect(roleLinks('ADMIN').map((l) => l.label)).not.toContain('My posts');
+  });
+
   it('marks the current section active without false prefix matches', () => {
     expect(isActive('/bookings/123', '/bookings')).toBe(true);
     expect(isActive('/bookingsx', '/bookings')).toBe(false);

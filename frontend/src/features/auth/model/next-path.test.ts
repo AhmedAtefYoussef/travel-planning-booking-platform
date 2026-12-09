@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { safeNextPath, withNext } from './next-path';
+import { isAuthPage, safeNextPath, signInPath, withNext } from './next-path';
 
 describe('ACC-10 safeNextPath', () => {
   it('accepts a same-site path with query and hash', () => {
@@ -39,5 +39,35 @@ describe('ACC-10 withNext', () => {
 
   it('replaces an unsafe next with the root path', () => {
     expect(withNext('/login', '//evil.com')).toBe('/login?next=%2F');
+  });
+});
+
+describe('ACC-10 signInPath', () => {
+  it('returns the guest to the page and query they were on', () => {
+    expect(signInPath('/hotels/abc?checkIn=2027-01-01')).toBe(
+      '/login?next=%2Fhotels%2Fabc%3FcheckIn%3D2027-01-01',
+    );
+    expect(signInPath('/blog/post-1#comments', '/register')).toBe(
+      '/register?next=%2Fblog%2Fpost-1%23comments',
+    );
+  });
+
+  it('gives the plain page for home, auth pages and unsafe input', () => {
+    expect(signInPath('/')).toBe('/login');
+    expect(signInPath(null)).toBe('/login');
+    expect(signInPath('/login?next=/x')).toBe('/login');
+    expect(signInPath('/register', '/register')).toBe('/register');
+    expect(signInPath('/session/refresh?next=/b')).toBe('/login');
+    expect(signInPath('https://evil.example/x')).toBe('/login');
+  });
+});
+
+describe('ACC-10 isAuthPage', () => {
+  it('matches the sign-in pages only', () => {
+    expect(isAuthPage('/login')).toBe(true);
+    expect(isAuthPage('/register?next=/x')).toBe(true);
+    expect(isAuthPage('/session/refresh')).toBe(true);
+    expect(isAuthPage('/loginx')).toBe(false);
+    expect(isAuthPage('/account')).toBe(false);
   });
 });

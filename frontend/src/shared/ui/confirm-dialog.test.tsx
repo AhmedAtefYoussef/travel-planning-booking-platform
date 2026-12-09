@@ -17,7 +17,7 @@ function setup(onConfirm: () => void | Promise<void>) {
   );
 }
 
-describe('ConfirmDialog', () => {
+describe('ConfirmDialog (GEN-03)', () => {
   it('opens from the trigger', async () => {
     const user = userEvent.setup();
     setup(vi.fn());

@@ -15,3 +15,7 @@ export {
   reviewsPage,
   searchQuery,
 } from './model/details';
+export { listHref, roomsPage } from './model/details';
+export { parseStay, type Stay } from './model/selection';
+export { StayForm } from './ui/stay-form';
+export { RoomSelection, SelectionBar } from './ui/room-selection';
