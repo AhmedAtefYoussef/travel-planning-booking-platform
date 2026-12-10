@@ -28,6 +28,7 @@ import {
 } from '../model/forms';
 import { FormAlert } from '@/shared/ui/form-alert';
 import { useSave } from '@/shared/forms/use-save';
+import { useUnsavedChanges } from '@/shared/forms/use-unsaved-changes';
 
 type Cabin = {
   id: string;
@@ -187,6 +188,7 @@ function CabinForm({
   });
   const { register, handleSubmit, setError, formState, control } = form;
   const { save, formError } = useSave(setError, FIELDS);
+  useUnsavedChanges(formState.isDirty && !formState.isSubmitting);
   const errors = formState.errors;
   const taken = cabin ? cabin.totalSeats - cabin.seatsAvailable : 0;
 
