@@ -5,10 +5,12 @@ import {
   ArrayMaxSize,
   IsArray,
   IsEnum,
+  IsMongoId,
   IsOptional,
   IsString,
   Length,
   Matches,
+  ValidateIf,
 } from 'class-validator';
 import {
   MAX_POST_BODY,
@@ -230,6 +232,35 @@ export class AuthorRefDto {
   name!: string;
 }
 
+/** BLG-13: the card of the itinerary attached to a post. */
+export class AttachedItineraryDto {
+  @ApiProperty({ example: '6af0f1c2c77901aa9f228799' })
+  id!: string;
+
+  @ApiProperty({ example: 'Egypt in a week' })
+  title!: string;
+
+  @ApiProperty({ example: 7, description: 'Number of days' })
+  dayCount!: number;
+
+  @ApiProperty({ type: [String], example: ['EG'] })
+  countries!: string[];
+}
+
+/** BLG-13: attach one of the author's itineraries to a post, or detach it with null. */
+export class AttachItineraryDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '6af0f1c2c77901aa9f228799',
+    description:
+      'Id of one of your itineraries (any visibility); null removes the attachment.',
+  })
+  @ValidateIf((_, value) => value !== null)
+  @IsMongoId({ message: 'itineraryId must be an itinerary id or null' })
+  itineraryId!: string | null;
+}
+
 /** A post in a list (BLG-02, BLG-03, BLG-08, BLG-09, BLG-12). */
 export class PostSummaryDto {
   @ApiProperty({ example: '6af0f1c2c77901aa9f228700' })
@@ -283,6 +314,14 @@ export class PostSummaryDto {
       'Hidden by an admin (GEN-10); only the author and admins see it',
   })
   isHidden!: boolean;
+
+  @ApiProperty({
+    type: AttachedItineraryDto,
+    nullable: true,
+    description:
+      'BLG-13: the attached itinerary card. Readers get it only while the itinerary is public and not hidden; the author sees it whatever its visibility. null when nothing is attached or the itinerary is gone.',
+  })
+  itinerary!: AttachedItineraryDto | null;
 }
 
 /** A post with its body and images; comments are listed separately (added by BLG-05). */

@@ -1,6 +1,6 @@
 import { api, unwrap } from '@/shared/api/client';
-import type { Schemas } from '@/shared/api/types';
-import type { MyPost, PostStatus } from '../model/editor';
+import type { Page, Schemas } from '@/shared/api/types';
+import type { MyItineraryOption, MyPost, PostStatus } from '../model/editor';
 
 /*
  * Browser calls for the author's own posts (BLG-01, BLG-04, BLG-08, BLG-10). Cookies go with every
@@ -55,6 +55,32 @@ export function updatePost(
       body: changes,
     }),
   );
+}
+
+/**
+ * BLG-13: attaches one of the author's itineraries to the post, or detaches it with null. Readers see
+ * the card only while the itinerary is public.
+ */
+export function attachItinerary(
+  id: string,
+  itineraryId: string | null,
+): Promise<MyPost> {
+  return unwrap(
+    api.PATCH('/api/posts/{id}/itinerary', {
+      params: { path: { id } },
+      body: { itineraryId },
+    }),
+  );
+}
+
+/** ITN-03: one page (10) of the author's own itineraries, most recently updated first. */
+export async function listMyItineraries(
+  page: number,
+): Promise<Page<MyItineraryOption>> {
+  const data = await unwrap(
+    api.GET('/api/itineraries', { params: { query: { page } } }),
+  );
+  return { ...data, items: data.items ?? [] };
 }
 
 /** BLG-04: deletes the post with its comments, likes and photos. */

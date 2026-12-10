@@ -18,6 +18,7 @@ const post = (over: Partial<PostSummary> = {}): PostSummary => ({
   commentCount: 3,
   likedByMe: false,
   isHidden: false,
+  itinerary: null,
   ...over,
 });
 

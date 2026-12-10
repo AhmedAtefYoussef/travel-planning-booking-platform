@@ -44,6 +44,7 @@ import {
 } from '../../common/swagger/api-responses.decorator';
 import { LikeStateDto } from './dto/like.dto';
 import {
+  AttachItineraryDto,
   CREATE_POST_MULTIPART_SCHEMA,
   CreatePostDto,
   ListPostsQueryDto,
@@ -187,6 +188,38 @@ export class PostsController {
     @Body() dto: UpdatePostDto,
   ): Promise<PostDto> {
     return this.posts.update(user, id, dto);
+  }
+
+  @Patch(':id/itinerary')
+  @Roles(Role.User)
+  @ApiOperation({
+    summary: 'BLG-13 Attach an itinerary to my post, or detach it',
+    description:
+      'Send itineraryId, the id of one of your own itineraries (any visibility), or null to detach. The post then shows an itinerary card {id, title, dayCount, countries} in GET /api/posts and GET /api/posts/:id, but readers only see it while the itinerary is public and not hidden; the author always sees it. Deleting the itinerary does not break the post: the card just disappears. Only the author may change it (another user gets 403 for a published post, 404 for a draft). An itinerary that does not exist or is someone else’s is 404.',
+  })
+  @ApiParam(POST_ID_PARAM)
+  @ApiBody({
+    type: AttachItineraryDto,
+    examples: {
+      attach: {
+        summary: 'Attach one of my itineraries',
+        value: { itineraryId: '6af0f1c2c77901aa9f228799' },
+      },
+      detach: { summary: 'Detach it', value: { itineraryId: null } },
+      invalid: {
+        summary: 'Invalid: 400 (not an id, or missing)',
+        value: { itineraryId: 'not-an-id' },
+      },
+    },
+  })
+  @ApiOkResponse({ type: PostDto })
+  @ApiErrorResponses(400, 404)
+  attachItinerary(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: AttachItineraryDto,
+  ): Promise<PostDto> {
+    return this.posts.attachItinerary(user, id, dto);
   }
 
   @Delete(':id')

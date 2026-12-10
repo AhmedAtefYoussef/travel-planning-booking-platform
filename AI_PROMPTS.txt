@@ -4173,3 +4173,14 @@ Commit the AGENTS.md change.
 How the output was used:
 next dev (Next.js 16.5, from #285) appended a "Next.js upgrade reminders" block to frontend/AGENTS.md during the release check. The file says that block is re-created by next dev, so Claude committed it unchanged to keep the working tree clean for everyone who runs the frontend.
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BLG-13
+Prompt:
+Implement bonus requirement BLG-13: let an author attach an itinerary to a post (PATCH /api/posts/:id/itinerary), show it on the post, and add an Attach itinerary picker to the blog editor.
+How the output was used:
+Claude added the endpoint with own-itineraries-only attachment and a reader rule (the card shows only while the itinerary is public and not hidden; deleting it just removes the card), extended the PUBLIC_ITINERARIES contract, regenerated the OpenAPI contract and frontend types, and built the editor picker and the post-page card. I reviewed the design choices and the tests before committing.
+================================================

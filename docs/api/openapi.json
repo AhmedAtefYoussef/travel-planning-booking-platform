@@ -12518,6 +12518,127 @@
         "x-public": true
       }
     },
+    "/api/posts/{id}/itinerary": {
+      "patch": {
+        "description": "Send itineraryId, the id of one of your own itineraries (any visibility), or null to detach. The post then shows an itinerary card {id, title, dayCount, countries} in GET /api/posts and GET /api/posts/:id, but readers only see it while the itinerary is public and not hidden; the author always sees it. Deleting the itinerary does not break the post: the card just disappears. Only the author may change it (another user gets 403 for a published post, 404 for a draft). An itinerary that does not exist or is someone else’s is 404.",
+        "operationId": "PostsController_attachItinerary",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Post id",
+            "examples": {
+              "valid": {
+                "summary": "A post id from GET /api/posts",
+                "value": "6af0f1c2c77901aa9f228700"
+              },
+              "invalid": {
+                "summary": "Invalid: 400 (not an id)",
+                "value": "not-an-id"
+              }
+            },
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachItineraryDto"
+              },
+              "examples": {
+                "attach": {
+                  "summary": "Attach one of my itineraries",
+                  "value": {
+                    "itineraryId": "6af0f1c2c77901aa9f228799"
+                  }
+                },
+                "detach": {
+                  "summary": "Detach it",
+                  "value": {
+                    "itineraryId": null
+                  }
+                },
+                "invalid": {
+                  "summary": "Invalid: 400 (not an id, or missing)",
+                  "value": {
+                    "itineraryId": "not-an-id"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "BLG-13 Attach an itinerary to my post, or detach it",
+        "tags": [
+          "Blog"
+        ]
+      }
+    },
     "/api/posts/mine": {
       "get": {
         "description": "The caller’s own posts, newest first, 10 per page, with title, status, date, like count, comment count and likedByMe (BLG-06). Drafts and posts hidden by an admin are included.",
@@ -21851,6 +21972,39 @@
           "name"
         ]
       },
+      "AttachedItineraryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6af0f1c2c77901aa9f228799"
+          },
+          "title": {
+            "type": "string",
+            "example": "Egypt in a week"
+          },
+          "dayCount": {
+            "type": "number",
+            "example": 7,
+            "description": "Number of days"
+          },
+          "countries": {
+            "example": [
+              "EG"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "dayCount",
+          "countries"
+        ]
+      },
       "PostDto": {
         "type": "object",
         "properties": {
@@ -21918,6 +22072,16 @@
             "example": false,
             "description": "Hidden by an admin (GEN-10); only the author and admins see it"
           },
+          "itinerary": {
+            "nullable": true,
+            "description": "BLG-13: the attached itinerary card. Readers get it only while the itinerary is public and not hidden; the author sees it whatever its visibility. null when nothing is attached or the itinerary is gone.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttachedItineraryDto"
+              }
+            ]
+          },
           "body": {
             "type": "string",
             "example": "We started at the Egyptian Museum, then walked to Khan el-Khalili..."
@@ -21950,6 +22114,7 @@
           "commentCount",
           "likedByMe",
           "isHidden",
+          "itinerary",
           "body",
           "images",
           "updatedAt"
@@ -21995,6 +22160,20 @@
             "description": "Publish a draft, or move a published post back to draft."
           }
         }
+      },
+      "AttachItineraryDto": {
+        "type": "object",
+        "properties": {
+          "itineraryId": {
+            "type": "string",
+            "nullable": true,
+            "example": "6af0f1c2c77901aa9f228799",
+            "description": "Id of one of your itineraries (any visibility); null removes the attachment."
+          }
+        },
+        "required": [
+          "itineraryId"
+        ]
       },
       "PostSummaryDto": {
         "type": "object",
@@ -22062,6 +22241,16 @@
             "type": "boolean",
             "example": false,
             "description": "Hidden by an admin (GEN-10); only the author and admins see it"
+          },
+          "itinerary": {
+            "nullable": true,
+            "description": "BLG-13: the attached itinerary card. Readers get it only while the itinerary is public and not hidden; the author sees it whatever its visibility. null when nothing is attached or the itinerary is gone.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttachedItineraryDto"
+              }
+            ]
           }
         },
         "required": [
@@ -22076,7 +22265,8 @@
           "likeCount",
           "commentCount",
           "likedByMe",
-          "isHidden"
+          "isHidden",
+          "itinerary"
         ]
       },
       "CommentDto": {

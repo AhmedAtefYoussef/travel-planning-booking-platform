@@ -19,6 +19,7 @@ const post = (n: number) => ({
   commentCount: 0,
   likedByMe: false,
   isHidden: false,
+  itinerary: null,
 });
 
 const page = <T,>(items: T[], over = {}) => ({

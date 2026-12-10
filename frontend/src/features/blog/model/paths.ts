@@ -5,6 +5,11 @@ export function postPath(id: string): string {
   return `${ROUTES.blog}/${encodeURIComponent(id)}`;
 }
 
+/** The public page of an itinerary attached to a post (BLG-13, ITN-21). */
+export function itineraryPath(id: string): string {
+  return `${ROUTES.itineraries}/${encodeURIComponent(id)}`;
+}
+
 /**
  * A page of the /blog listing (BLG-02) or of its search results (BLG-09). Page 1 keeps the bare
  * path as the canonical URL; the keyword stays in the URL so a result can be shared (GEN-15).

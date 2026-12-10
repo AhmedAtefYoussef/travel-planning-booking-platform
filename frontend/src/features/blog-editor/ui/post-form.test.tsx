@@ -2,18 +2,31 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { push, refresh, toast, createPost, updatePost, refreshPublicPost } =
-  vi.hoisted(() => ({
-    push: vi.fn(),
-    refresh: vi.fn(),
-    toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() },
-    createPost: vi.fn(),
-    updatePost: vi.fn(),
-    refreshPublicPost: vi.fn(),
-  }));
+const {
+  push,
+  refresh,
+  toast,
+  createPost,
+  updatePost,
+  refreshPublicPost,
+  listMyItineraries,
+} = vi.hoisted(() => ({
+  push: vi.fn(),
+  refresh: vi.fn(),
+  toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() },
+  createPost: vi.fn(),
+  updatePost: vi.fn(),
+  refreshPublicPost: vi.fn(),
+  listMyItineraries: vi.fn(),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh }) }));
 vi.mock('sonner', () => ({ toast }));
-vi.mock('../api/editor-api', () => ({ createPost, updatePost }));
+vi.mock('../api/editor-api', () => ({
+  createPost,
+  updatePost,
+  attachItinerary: vi.fn(),
+  listMyItineraries,
+}));
 vi.mock('../api/refresh-post.action', () => ({ refreshPublicPost }));
 
 import { ApiError } from '@/shared/api/errors';
@@ -37,6 +50,7 @@ const post = (over: Partial<MyPost> = {}): MyPost => ({
   commentCount: 0,
   likedByMe: false,
   isHidden: false,
+  itinerary: null,
   ...over,
 });
 const validation = (fieldErrors: Record<string, string>) =>
@@ -50,6 +64,13 @@ const validation = (fieldErrors: Record<string, string>) =>
 beforeEach(() => {
   vi.clearAllMocks();
   refreshPublicPost.mockResolvedValue(undefined);
+  listMyItineraries.mockResolvedValue({
+    items: [],
+    page: 1,
+    limit: 10,
+    total: 0,
+    totalPages: 1,
+  });
 });
 
 describe('PostForm: writing a post (BLG-01, BLG-08, BLG-10)', () => {

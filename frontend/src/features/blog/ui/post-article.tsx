@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Post } from '../api/posts.server';
 import { toParagraphs } from '../model/format';
+import { AttachedItineraryCard } from './attached-itinerary-card';
 import { PostByline, PostCounts } from './post-card';
 import { TagList } from './tag-list';
 
@@ -53,6 +54,10 @@ export function PostArticle({
           </p>
         ))}
       </div>
+
+      {post.itinerary ? (
+        <AttachedItineraryCard itinerary={post.itinerary} />
+      ) : null}
 
       <footer className="border-t pt-4">
         {footer ?? (

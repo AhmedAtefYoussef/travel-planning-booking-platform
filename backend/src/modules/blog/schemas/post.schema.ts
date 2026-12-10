@@ -80,6 +80,17 @@ export class Post {
   })
   status!: PostStatus;
 
+  /**
+   * BLG-13: the author's itinerary shown on the post, or null. Only an id is stored, so deleting the
+   * itinerary never breaks the post: the card simply stops resolving.
+   */
+  @Prop({
+    type: MongooseSchema.Types.ObjectId,
+    ref: 'Itinerary',
+    default: null,
+  })
+  itineraryId!: Types.ObjectId | null;
+
   /** Set the first time the post is published; drafts have none. */
   @Prop({ type: Date, default: null })
   publishedAt!: Date | null;

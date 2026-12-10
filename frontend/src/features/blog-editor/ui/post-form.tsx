@@ -17,7 +17,7 @@ import { FormField } from '@/shared/ui/form-field';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
 import { Textarea } from '@/shared/ui/textarea';
-import { createPost, updatePost } from '../api/editor-api';
+import { attachItinerary, createPost, updatePost } from '../api/editor-api';
 import { refreshPublicPost } from '../api/refresh-post.action';
 import {
   BODY_MAX,
@@ -31,6 +31,7 @@ import {
 } from '../model/editor';
 import { MY_POSTS_PATH } from '../model/paths';
 import { ImagePicker } from './image-picker';
+import { ItineraryPicker } from './itinerary-picker';
 import { TagInput } from './tag-input';
 
 const FIELDS = ['title', 'body', 'tags'] as const;
@@ -79,6 +80,11 @@ export function PostForm({ post }: { post?: MyPost }) {
   const [images, setImages] = useState<File[]>([]);
   const [imageProblem, setImageProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState<PostStatus | null>(null);
+  // BLG-13: the attached itinerary is saved with the post, through its own endpoint.
+  const savedItineraryId = post?.itinerary?.id ?? null;
+  const [itineraryId, setItineraryId] = useState<string | null>(
+    savedItineraryId,
+  );
 
   const form = useForm<PostValues>({
     resolver: zodResolver(postSchema),
@@ -98,7 +104,7 @@ export function PostForm({ post }: { post?: MyPost }) {
     setSaving(status);
     try {
       if (!post) {
-        await createPost({
+        const created = await createPost({
           title: values.title.trim(),
           body: values.body.trim(),
           tags: values.tags,
@@ -106,15 +112,24 @@ export function PostForm({ post }: { post?: MyPost }) {
           images,
         });
         toast.success(savedMessage(null, status));
+        if (itineraryId) {
+          await attachItinerary(created.id, itineraryId).catch(() => {
+            toast.error(
+              'The post was saved, but the itinerary could not be attached. Open the post to try again.',
+            );
+          });
+        }
         router.push(MY_POSTS_PATH as Route);
         return;
       }
       const changes = changesOf(post, values, status);
-      if (Object.keys(changes).length === 0) {
+      const itineraryChanged = itineraryId !== savedItineraryId;
+      if (Object.keys(changes).length === 0 && !itineraryChanged) {
         toast.info('Nothing to save: the post has not changed.');
         return;
       }
-      await updatePost(post.id, changes);
+      if (Object.keys(changes).length > 0) await updatePost(post.id, changes);
+      if (itineraryChanged) await attachItinerary(post.id, itineraryId);
       await refreshPublicPost(post.id).catch(() => {
         // The public page expires on its own within minutes.
       });
@@ -148,7 +163,12 @@ export function PostForm({ post }: { post?: MyPost }) {
     form.handleSubmit((values) => save(values, status));
   const busy = saving !== null;
   // Edited fields or picked photos not saved yet; never while a save is running or navigating away.
-  const dirty = (formState.isDirty || images.length > 0) && !busy;
+  const dirty =
+    (formState.isDirty ||
+      images.length > 0 ||
+      (post !== undefined && itineraryId !== savedItineraryId) ||
+      (post === undefined && itineraryId !== null)) &&
+    !busy;
   useUnsavedChanges(dirty);
   const isPublished = post?.status === 'PUBLISHED';
 
@@ -208,6 +228,21 @@ export function PostForm({ post }: { post?: MyPost }) {
                 onProblem={setTagProblem}
               />
             )}
+          />
+        )}
+      </FormField>
+
+      <FormField
+        label="Attach an itinerary"
+        hint="Optional. Show one of your itineraries on this post. Readers can open it when it is public."
+      >
+        {(props) => (
+          <ItineraryPicker
+            control={props}
+            value={itineraryId}
+            onChange={setItineraryId}
+            attached={post?.itinerary}
+            disabled={busy}
           />
         )}
       </FormField>

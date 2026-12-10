@@ -751,10 +751,38 @@ export interface PublicItinerarySummary {
   days: number;
 }
 
+/** BLG-13: the compact card a post shows for its attached itinerary. */
+export interface AttachedItinerarySummary {
+  id: string;
+  title: string;
+  /** Number of days. */
+  dayCount: number;
+  /** ISO 3166-1 alpha-2 codes. */
+  countries: string[];
+}
+
 export interface PublicItineraries {
   /** One page of the author's public itineraries and how many there are in all. */
   ofAuthor(
     authorId: string,
     page: number,
   ): Promise<{ items: PublicItinerarySummary[]; total: number }>;
+  /**
+   * BLG-13: the card of an itinerary owned by `ownerId` whatever its visibility, or null when it does not
+   * exist or belongs to someone else (the caller answers 404 for both, so ids never leak).
+   */
+  findOwned(
+    ownerId: string,
+    itineraryId: string,
+  ): Promise<AttachedItinerarySummary | null>;
+  /**
+   * BLG-13: cards by itinerary id, in one query. Ids that no longer exist are left out (a deleted
+   * itinerary just disappears from the post). With `publicOnly` only PUBLIC itineraries an admin has not
+   * hidden (ITN-20, GEN-10) are returned: what a reader may see. Without it every owned itinerary is
+   * returned: what the author sees in the editor.
+   */
+  attachments(
+    ids: string[],
+    options: { publicOnly: boolean },
+  ): Promise<Map<string, AttachedItinerarySummary>>;
 }

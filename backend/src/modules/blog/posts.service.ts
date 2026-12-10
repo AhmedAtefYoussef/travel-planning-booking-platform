@@ -8,6 +8,7 @@ import {
   UPLOADS_SERVICE,
 } from '../../common/contracts/tokens';
 import type {
+  AttachedItinerarySummary,
   PublicItineraries,
   UploadedFileLike,
   UploadsService,
@@ -27,6 +28,7 @@ import { localUploadUrlPattern } from '../../common/validation';
 import { AccountStatus, UsersService } from '../users';
 import { excerptOf, keywordPattern, PUBLIC_POST_FILTER } from './blog-rules';
 import type {
+  AttachItineraryDto,
   AuthorRefDto,
   CreatePostDto,
   ListPostsQueryDto,
@@ -57,6 +59,7 @@ type PostLike = Pick<
   | 'body'
   | 'tags'
   | 'images'
+  | 'itineraryId'
   | 'status'
   | 'publishedAt'
   | 'isHidden'
@@ -68,7 +71,7 @@ type PostLike = Pick<
 
 /**
  * Blog posts (BLG-01). Rules live here so they hold for any caller (GEN-13): a post is a draft
- * unless it is published, and publishing stamps publishedAt. BLG-02: only published, non-hidden posts of active authors are public; anything else answers 404. BLG-09: a keyword search ranks by likes + comments. BLG-03: authors list and open their own posts, drafts included; another user's draft answers 404. BLG-04: only the author edits or deletes a post (403 for a published post, 404 for a draft). BLG-06: likes live in LikesService. BLG-08: a tag link lists the published posts carrying that tag. BLG-10: the author attaches and removes images under the shared upload rule (GEN-08). BLG-12: the public author page shows the author's name, join date and published posts. BLG-05: comments live in CommentsService.
+ * unless it is published, and publishing stamps publishedAt. BLG-02: only published, non-hidden posts of active authors are public; anything else answers 404. BLG-09: a keyword search ranks by likes + comments. BLG-03: authors list and open their own posts, drafts included; another user's draft answers 404. BLG-04: only the author edits or deletes a post (403 for a published post, 404 for a draft). BLG-06: likes live in LikesService. BLG-08: a tag link lists the published posts carrying that tag. BLG-10: the author attaches and removes images under the shared upload rule (GEN-08). BLG-12: the public author page shows the author's name, join date and published posts. BLG-05: comments live in CommentsService. BLG-13: the author attaches one of their own itineraries; readers see its card only while it is public and not hidden, and a deleted itinerary just stops showing.
  */
 @Injectable()
 export class PostsService {
@@ -113,7 +116,7 @@ export class PostsService {
       throw err;
     }
     // A new post has no likes yet, so likedByMe is false without a query.
-    return this.toPost(post);
+    return this.toPost(post, undefined, true);
   }
 
   private insert(
@@ -164,7 +167,45 @@ export class PostsService {
     if (!updated) throw notFound();
     const dropped = post.images.filter((url) => !updated.images.includes(url));
     await this.discardUnused(dropped);
-    return this.toPost(updated, user.id);
+    return this.toPost(updated, user.id, true);
+  }
+
+  /**
+   * BLG-13: the author attaches one of their own itineraries (any visibility), or detaches it with null.
+   * An itinerary that does not exist or is someone else's is the same 404, so ids never leak.
+   */
+  async attachItinerary(
+    user: AuthUser,
+    id: string,
+    dto: AttachItineraryDto,
+  ): Promise<PostDto> {
+    const post = await this.loadOwn(user, id);
+    if (dto.itineraryId !== null) {
+      const owned = await this.itineraries?.findOwned(user.id, dto.itineraryId);
+      if (!owned) {
+        throw new AppException(
+          HttpStatus.NOT_FOUND,
+          ErrorCode.NOT_FOUND,
+          'Itinerary not found',
+        );
+      }
+    }
+    const updated = await this.posts
+      .findOneAndUpdate(
+        { _id: id, authorId: post.authorId },
+        {
+          $set: {
+            itineraryId:
+              dto.itineraryId === null
+                ? null
+                : new Types.ObjectId(dto.itineraryId),
+          },
+        },
+        { returnDocument: 'after', runValidators: true },
+      )
+      .exec();
+    if (!updated) throw notFound();
+    return this.toPost(updated, user.id, true);
   }
 
   /** BLG-04: the author deletes their post with its comments, likes and uploaded images. */
@@ -234,7 +275,7 @@ export class PostsService {
       await this.discard(urls);
       throw err;
     }
-    if (updated) return this.toPost(updated, user.id);
+    if (updated) return this.toPost(updated, user.id, true);
     await this.discard(urls);
     await this.loadOwn(user, id); // 404 if the post was deleted meanwhile
     throw new ValidationFailedException([
@@ -280,7 +321,7 @@ export class PostsService {
       );
     }
     await this.discardUnused([url]);
-    return this.toPost(updated, user.id);
+    return this.toPost(updated, user.id, true);
   }
 
   /** BLG-12: public author page with the author's published posts, newest first. */
@@ -330,12 +371,13 @@ export class PostsService {
       page,
       { createdAt: -1 },
       user.id,
+      true,
     );
   }
 
   /** BLG-03: the author opens one of their own posts, draft or hidden included. */
   async getMine(user: AuthUser, id: string): Promise<PostDto> {
-    return this.toPost(await this.loadOwn(user, id), user.id);
+    return this.toPost(await this.loadOwn(user, id), user.id, true);
   }
 
   /**
@@ -361,20 +403,22 @@ export class PostsService {
     page: number,
     sort: Record<string, SortOrder>,
     viewerId?: string,
+    asAuthor = false,
   ): Promise<Page<PostSummaryDto>> {
     // Every post sort is newest/highest first, so paginate's `_id` tie-break is descending too.
     const result = await paginate<Post, PostLike>(this.posts, filter, page, {
       sort,
     });
-    const [authors, liked] = await Promise.all([
+    const [authors, liked, cards] = await Promise.all([
       this.authorsOf(result.items.map((p) => p.authorId)),
       this.likedBy(
         viewerId,
         result.items.map((p) => p._id),
       ),
+      this.cardsOf(result.items, asAuthor),
     ]);
     return mapPage(result, (p) =>
-      this.summary(p, authors, liked.has(p._id.toHexString())),
+      this.summary(p, authors, liked.has(p._id.toHexString()), cards),
     );
   }
 
@@ -470,10 +514,27 @@ export class PostsService {
     );
   }
 
+  /**
+   * BLG-13: the itinerary cards of these posts in ONE query (none when no post has one). Readers get
+   * public, unhidden itineraries only; `asAuthor` (the author's own views) returns the card whatever its
+   * visibility so the editor can show what is attached.
+   */
+  private async cardsOf(
+    posts: PostLike[],
+    asAuthor: boolean,
+  ): Promise<Map<string, AttachedItinerarySummary>> {
+    const ids = posts.flatMap((p) =>
+      p.itineraryId ? [p.itineraryId.toHexString()] : [],
+    );
+    if (ids.length === 0 || !this.itineraries) return new Map();
+    return this.itineraries.attachments(ids, { publicOnly: !asAuthor });
+  }
+
   private summary(
     post: PostLike,
     authors: Map<string, AuthorRefDto>,
     likedByMe: boolean,
+    cards: Map<string, AttachedItinerarySummary>,
   ): PostSummaryDto {
     const authorId = post.authorId.toHexString();
     return {
@@ -489,16 +550,24 @@ export class PostsService {
       commentCount: post.commentCount,
       likedByMe,
       isHidden: post.isHidden,
+      itinerary: post.itineraryId
+        ? (cards.get(post.itineraryId.toHexString()) ?? null)
+        : null,
     };
   }
 
-  private async toPost(post: PostLike, viewerId?: string): Promise<PostDto> {
-    const [authors, liked] = await Promise.all([
+  private async toPost(
+    post: PostLike,
+    viewerId?: string,
+    asAuthor = false,
+  ): Promise<PostDto> {
+    const [authors, liked, cards] = await Promise.all([
       this.authorsOf([post.authorId]),
       this.likedBy(viewerId, [post._id]),
+      this.cardsOf([post], asAuthor),
     ]);
     return {
-      ...this.summary(post, authors, liked.has(post._id.toHexString())),
+      ...this.summary(post, authors, liked.has(post._id.toHexString()), cards),
       body: post.body,
       images: post.images,
       updatedAt: post.updatedAt,

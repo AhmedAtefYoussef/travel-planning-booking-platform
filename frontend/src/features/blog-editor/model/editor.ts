@@ -5,6 +5,21 @@ import { UPLOAD_LIMITS } from '@/shared/config/upload-limits';
 export type MyPost = Schemas['PostDto'];
 export type MyPostSummary = Schemas['PostSummaryDto'];
 export type PostStatus = MyPost['status'];
+/** One of the author's itineraries in the "Attach itinerary" picker (BLG-13, ITN-03). */
+export type MyItineraryOption = Schemas['ItinerarySummaryDto'];
+
+/** BLG-13: "Egypt in a week (7 days, Private)", so the author sees what readers will be able to open. */
+export function itineraryOptionLabel(
+  itinerary: Pick<MyItineraryOption, 'title' | 'dayCount'> & {
+    visibility?: MyItineraryOption['visibility'];
+  },
+): string {
+  const days = `${itinerary.dayCount} ${itinerary.dayCount === 1 ? 'day' : 'days'}`;
+  const visibility = itinerary.visibility
+    ? `, ${itinerary.visibility === 'PUBLIC' ? 'Public' : 'Private'}`
+    : '';
+  return `${itinerary.title} (${days}${visibility})`;
+}
 
 /**
  * The API's limits (BLG-01, BLG-08, GEN-08). The API stays the authority (GEN-13); these only let the
