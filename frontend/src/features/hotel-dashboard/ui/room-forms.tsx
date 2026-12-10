@@ -4,7 +4,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useForm, type UseFormRegister } from 'react-hook-form';
+import { DiscardChangesLink } from '@/shared/forms/discard-changes-link';
 import { useSave } from '@/shared/forms/use-save';
+import { useUnsavedChanges } from '@/shared/forms/use-unsaved-changes';
 import { Button } from '@/shared/ui/button';
 import { FormAlert } from '@/shared/ui/form-alert';
 import { FormField } from '@/shared/ui/form-field';
@@ -97,6 +99,9 @@ export function NewRoomForm({
     'hotelId',
   ]);
   const errors = formState.errors as Errors;
+  // GEN-14: warn before a reload or Cancel drops the typed room.
+  const dirty = formState.isDirty && !formState.isSubmitting;
+  useUnsavedChanges(dirty);
 
   const onSubmit = handleSubmit(async (v) => {
     await save(
@@ -133,11 +138,12 @@ export function NewRoomForm({
         </FormField>
       </div>
       <NumberFields register={register} errors={errors} currency={currency} />
-      <div>
+      <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={formState.isSubmitting}>
           {formState.isSubmitting ? <Spinner /> : null}
           Add room
         </Button>
+        <DiscardChangesLink href={roomsHref} dirty={dirty} />
       </div>
     </form>
   );
@@ -170,6 +176,7 @@ export function RoomDetailsForm({
     'maxOccupancy',
     'price',
   ]);
+  useUnsavedChanges(formState.isDirty && !formState.isSubmitting);
 
   const onSubmit = handleSubmit(async (values) => {
     const ok = await save(

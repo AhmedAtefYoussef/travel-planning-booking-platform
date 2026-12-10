@@ -5,6 +5,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useSave } from '@/shared/forms/use-save';
+import { useUnsavedChanges } from '@/shared/forms/use-unsaved-changes';
 import { Button } from '@/shared/ui/button';
 import { FormAlert } from '@/shared/ui/form-alert';
 import { FormField } from '@/shared/ui/form-field';
@@ -71,6 +72,7 @@ export function PoliciesForm({ hotelId, current }: PoliciesFormProps) {
   const watched = useWatch({ control });
   const [days, setDays] = useState('10');
   const errors = formState.errors;
+  useUnsavedChanges(formState.isDirty && !formState.isSubmitting);
 
   const preview = (() => {
     const parsed = policiesSchema.safeParse(watched);

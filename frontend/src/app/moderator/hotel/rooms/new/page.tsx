@@ -3,6 +3,7 @@ import { NewRoomForm } from '@/features/hotel-dashboard';
 import { assignedHotelId } from '@/features/hotel-dashboard/server';
 import { publicEnv } from '@/shared/config/env';
 import { ROUTES } from '@/shared/config/routes';
+import { BackLink } from '@/shared/ui/back-link';
 import { Card, CardContent } from '@/shared/ui/card';
 import { PageHeader } from '@/shared/ui/page-header';
 
@@ -18,6 +19,7 @@ export default async function NewRoomPage() {
   const hotelId = await assignedHotelId(`${ROOMS}/new`);
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
+      <BackLink href={ROOMS}>Back to rooms</BackLink>
       <PageHeader
         title="Add a room"
         description="The room starts active with no bookable dates. You'll add them next."
