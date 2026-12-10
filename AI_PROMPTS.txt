@@ -4173,3 +4173,25 @@ Commit the AGENTS.md change.
 How the output was used:
 next dev (Next.js 16.5, from #285) appended a "Next.js upgrade reminders" block to frontend/AGENTS.md during the release check. The file says that block is re-created by next dev, so Claude committed it unchanged to keep the working tree clean for everyone who runs the frontend.
 ================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: FLT-23
+Prompt:
+The e-ticket download uses a plain link, so an expired access token shows raw 401 JSON. Download it through the shared API client instead, with a loading state and an error message, and do the same for the passenger CSV export.
+How the output was used:
+Claude added a shared downloadFile helper (fetch as a blob through the API client with its single-flight 401 refresh, then save through an object URL) and a DownloadButton that shows a spinner and a toast on failure. It replaced the e-ticket links on the booking detail and checkout pages and the passenger CSV link (FLT-29) with it, removed the now unused eTicketUrl and passengerCsvHref helpers, and added tests for the helper, the button and both features. I ran lint, typecheck, tests and the build.
+================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: FLT-29
+Prompt:
+Apply the same blob download to the airline moderator's passenger CSV export.
+How the output was used:
+The CSV export button on the flight bookings page now uses the shared DownloadButton and downloadFile helper, so an expired session is refreshed and a failure shows a toast instead of raw JSON. See the FLT-23 entry for the shared helper.
+================================================

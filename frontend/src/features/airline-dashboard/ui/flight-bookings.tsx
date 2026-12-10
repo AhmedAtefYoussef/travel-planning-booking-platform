@@ -1,4 +1,4 @@
-import { Download, Ticket } from 'lucide-react';
+import { Ticket } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { ROUTES } from '@/shared/config/routes';
@@ -16,8 +16,8 @@ import {
   TableRow,
 } from '@/shared/ui/table';
 import type { FlightBookingsPage } from '../api/dashboard.server';
-import { passengerCsvHref } from '../api/mutations';
 import { BOOKING_STATUSES, type BookingStatus } from '../model/status';
+import { ExportPassengersButton } from './export-passengers-button';
 import { StatusFilter } from './flights-table';
 import { CABIN_LABELS, type CabinClass } from '../model/forms';
 
@@ -85,11 +85,7 @@ export function FlightBookings({
               ({data.total})
             </span>
           </h2>
-          <Button asChild variant="outline">
-            <a href={passengerCsvHref(data.flight.id)} download>
-              <Download aria-hidden="true" /> Export passengers (CSV)
-            </a>
-          </Button>
+          <ExportPassengersButton flightId={data.flight.id} />
         </div>
         <StatusFilter
           current={status}

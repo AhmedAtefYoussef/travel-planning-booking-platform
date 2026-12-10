@@ -11,7 +11,6 @@ export {
 export {
   bookingsHref,
   canDownloadETicket,
-  eTicketUrl,
   flightBookingPath,
   hotelBookingPath,
   rowHref,
