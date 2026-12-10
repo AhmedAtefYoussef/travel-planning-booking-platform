@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import {
   pageParam,
   parseReservationFilter,
@@ -9,6 +10,7 @@ import {
   getHotelReservations,
 } from '@/features/hotel-dashboard/server';
 import { ROUTES } from '@/shared/config/routes';
+import { ListSkeleton } from '@/shared/ui/list-skeleton';
 import { PageHeader } from '@/shared/ui/page-header';
 
 export const metadata: Metadata = {
@@ -28,22 +30,36 @@ export default async function HotelReservationsPage({
   const hotelId = await assignedHotelId(BASE);
   const params = await searchParams;
   const filter = parseReservationFilter(params);
-  const reservations = await getHotelReservations(
-    hotelId,
-    pageParam(params),
-    filter || undefined,
-  );
+  const page = pageParam(params);
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
       <PageHeader
         title="Reservations"
         description="Who is staying, when, in which rooms and for how much. Latest check-in first."
       />
-      <ReservationsList
-        base={BASE}
-        filter={filter}
-        reservations={reservations}
-      />
+      <Suspense fallback={<ListSkeleton label="Loading reservations" />}>
+        <ReservationsSection hotelId={hotelId} page={page} filter={filter} />
+      </Suspense>
     </main>
+  );
+}
+
+/** The reservations list with its own loading state (GEN-04). */
+async function ReservationsSection({
+  hotelId,
+  page,
+  filter,
+}: {
+  hotelId: string;
+  page: number;
+  filter: ReturnType<typeof parseReservationFilter>;
+}) {
+  const reservations = await getHotelReservations(
+    hotelId,
+    page,
+    filter || undefined,
+  );
+  return (
+    <ReservationsList base={BASE} filter={filter} reservations={reservations} />
   );
 }
