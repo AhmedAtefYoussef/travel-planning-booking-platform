@@ -1,6 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, QueryFilter, Model, Types } from 'mongoose';
+import { isOwner } from '../../common/auth/access';
 import type { AuthUser } from '../../common/auth/auth.types';
 import {
   ACCOUNT_ADMIN,
@@ -218,6 +219,22 @@ export class PublicItinerariesService {
     };
   }
 
+  /**
+   * ITN-28: who may read an itinerary without changing it: its owner, or anyone (a guest included) when it
+   * is public, not hidden and its owner is active (the rule of the public pages, ITN-21). Everything else is
+   * the same 404 as an unknown id (ACC-11).
+   */
+  async loadViewable(
+    user: AuthUser | undefined,
+    id: string,
+  ): Promise<ItineraryDocument> {
+    if (user && Types.ObjectId.isValid(id)) {
+      const own = await this.itineraries.findById(id).exec();
+      if (own && isOwner(user, own.ownerId)) return own;
+    }
+    return this.loadPublic(id);
+  }
+
   /** A public, not hidden itinerary; anything else is the same 404 as an unknown id. */
   private async loadPublic(id: string): Promise<ItineraryDocument> {
     const itinerary = Types.ObjectId.isValid(id)
@@ -229,7 +246,7 @@ export class PublicItinerariesService {
     return itinerary;
   }
 
-  private async authorOf(ownerId: Types.ObjectId): Promise<ItineraryAuthorDto> {
+  async authorOf(ownerId: Types.ObjectId): Promise<ItineraryAuthorDto> {
     const id = ownerId.toHexString();
     const account = await this.accounts.find(id);
     return { id, name: account?.name ?? UNKNOWN_AUTHOR };

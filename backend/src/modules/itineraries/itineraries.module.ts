@@ -6,6 +6,8 @@ import { HotelsModule } from '../hotels';
 import { ActivitiesController } from './activities.controller';
 import { ActivitiesService } from './activities.service';
 import { ItinerariesController } from './itineraries.controller';
+import { ItineraryPdfController } from './itinerary-pdf.controller';
+import { ItineraryPdfService } from './itinerary-pdf.service';
 import { ItineraryDaysController } from './itinerary-days.controller';
 import { ItineraryDaysService } from './itinerary-days.service';
 import { ItinerarySearchController } from './itinerary-search.controller';
@@ -37,6 +39,7 @@ import { Itinerary, ItinerarySchema } from './schemas/itinerary.schema';
   controllers: [
     PublicItinerariesController,
     ItinerariesController,
+    ItineraryPdfController,
     ItinerarySearchController,
     ItineraryDaysController,
     ActivitiesController,
@@ -50,6 +53,7 @@ import { Itinerary, ItinerarySchema } from './schemas/itinerary.schema';
     { provide: PUBLIC_ITINERARIES, useExisting: PublicItinerariesProvider },
     PublicItinerariesService,
     ItinerarySearchService,
+    ItineraryPdfService,
   ],
   exports: [MongooseModule, PUBLIC_ITINERARIES],
 })

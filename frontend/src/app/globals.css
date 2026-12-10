@@ -155,3 +155,36 @@
     }
   }
 }
+
+/* ITN-28: printing an itinerary page prints just the plan: no site header or footer, no buttons or
+   anything marked .no-print, black text on white, and no day card split across a page break. */
+@media print {
+  header.sticky,
+  footer,
+  button,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  a {
+    color: inherit !important;
+    text-decoration: none !important;
+  }
+  section,
+  article,
+  li {
+    break-inside: avoid;
+  }
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+}

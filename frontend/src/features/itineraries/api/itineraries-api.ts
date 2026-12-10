@@ -1,4 +1,5 @@
 import { api, unwrap } from '@/shared/api/client';
+import { downloadFile } from '@/shared/api/download';
 import type { AddDayBody, MoveDayBody, UpdateDayBody } from '../model/day-plan';
 import type {
   CreateActivityBody,
@@ -156,5 +157,20 @@ export function deleteActivityImage(
 export function cloneItinerary(id: string): Promise<Itinerary> {
   return unwrap(
     api.POST('/api/itineraries/{id}/clone', { params: { path: { id } } }),
+  );
+}
+
+/** ITN-28: downloads the itinerary as a PDF (owner, or anyone for a public one). */
+export function downloadItineraryPdf(id: string, title: string): Promise<void> {
+  const slug = title
+    .replace(/[^a-z0-9]+/gi, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase();
+  return downloadFile(
+    api.GET('/api/itineraries/{id}/pdf', {
+      params: { path: { id } },
+      parseAs: 'blob',
+    }),
+    slug ? `itinerary-${slug}.pdf` : 'itinerary.pdf',
   );
 }

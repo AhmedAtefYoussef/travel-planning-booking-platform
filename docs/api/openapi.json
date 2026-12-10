@@ -9862,6 +9862,76 @@
         ]
       }
     },
+    "/api/itineraries/{id}/pdf": {
+      "get": {
+        "description": "The same people who can read the itinerary can download it: its owner (private or public), or anyone, a guest included, when it is PUBLIC, not hidden by an admin and its owner has not deactivated their account (ITN-21). A private, hidden or unknown itinerary is the same 404 (ACC-11). The PDF has the title, countries, dates, author, every day (number, date, city, notes) with its activities (name, time, notes, cost) and the budget summary: the cost of each city group and the whole budget per original currency, plus the whole budget converted to `?currency=` (else the caller's preferred currency, else the platform currency) with the date of the exchange rates. If no exchange rate is available the PDF is still produced, without the converted total and with a note. Sent as an attachment named itinerary-<title-slug>.pdf.",
+        "operationId": "ItineraryPdfController_pdfOf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Itinerary id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "currency",
+            "required": false,
+            "in": "query",
+            "description": "Show the converted budget total in this currency (GET /api/currencies) instead of the caller's preferred currency (ACC-09), which defaults to the platform currency.",
+            "schema": {
+              "example": "EUR",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The itinerary PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          }
+        ],
+        "summary": "ITN-28 Export or print an itinerary as PDF",
+        "tags": [
+          "Itineraries"
+        ],
+        "x-public": true
+      }
+    },
     "/api/itineraries/{id}/clone": {
       "post": {
         "description": "Copies a PUBLIC itinerary (not hidden by an admin) into a new PRIVATE itinerary of the caller: every day (same order, city and notes), activity (with its images) and budget entry. `clonedFrom` credits the author of the itinerary it was copied from. The copy is independent: editing or deleting either one never changes the other. A private, hidden or unknown itinerary is 404.",

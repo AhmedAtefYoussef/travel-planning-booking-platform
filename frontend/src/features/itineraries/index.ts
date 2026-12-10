@@ -22,6 +22,7 @@ export {
   type PublicSearch,
 } from './model/public-search';
 export { CloneButton } from './ui/clone-button';
+export { DownloadPdfButton } from './ui/download-pdf-button';
 export { DayPlanner } from './ui/day-planner';
 export { ItineraryDaysView } from './ui/itinerary-days-view';
 export type { CountryOption } from './ui/itinerary-form';

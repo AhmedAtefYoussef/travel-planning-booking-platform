@@ -1506,7 +1506,7 @@ Claude changed only the BLG-01 status text to the wording Ahmed gave. I reviewed
 ================================================
 Date: 2026-11-18
 Student: Ahmed Atef Youssef
-Tool: Claude Code (Claude Sonnet 5.5)
+Tool: Claude Code
 Related Requirement: HTL-01 (TRVL-47), ACC-17, FLT-06, FLT-25, FLT-29, HTL-20, HTL-21, HTL-22, HTL-23, HTL-24, GEN-03, GEN-09, GEN-10
 Prompt:
 Audit Jira against the workbook, the develop branch and every PR, then fix the mismatches and reassign Karim's
@@ -1521,7 +1521,7 @@ itself; this PR only brings the repo docs in line. I reviewed the diff.
 ================================================
 Date: 2026-11-18
 Student: Ahmed Atef Youssef
-Tool: Claude Code (Claude Sonnet 5.5)
+Tool: Claude Code
 Related Requirement: ACC-17, FLT-06, FLT-25, FLT-29, HTL-20, HTL-22, HTL-23, HTL-24, GEN-03
 Prompt:
 Reassign Karim's tasks back to him.
@@ -1785,7 +1785,7 @@ public average on the existing visibleRatings so HTL-02, HTL-12 and HTL-24 show 
 ================================================
 Date: 2026-11-18
 Student: Ahmed Atef Youssef
-Tool: Claude Code (Claude Sonnet 5.5)
+Tool: Claude Code
 Related Requirement: HTL-21 (TRVL-63)
 Prompt:
 Write a spec for hotel reservation cancellation that mirrors the flight cancellation core (FLT-26): owner-only
@@ -2116,7 +2116,7 @@ I agreed to show held and not-bookable nights explicitly rather than as availabl
 ================================================
 Date: 2026-11-19
 Student: Ahmed Atef Youssef
-Tool: Claude Code (Claude Sonnet 5.5)
+Tool: Claude Code
 Related Requirement: GEN-09 (TRVL-104)
 Prompt:
 Add hotel reviews as a report target on POST /api/reports (targetType REVIEW), following the post and itinerary
@@ -2130,7 +2130,7 @@ the change. I reviewed the diff.
 ================================================
 Date: 2026-11-19
 Student: Ahmed Atef Youssef
-Tool: Claude Code (Claude Sonnet 5.5)
+Tool: Claude Code
 Related Requirement: GEN-11 (TRVL-106)
 Prompt:
 Write the GEN-11 booking lifecycle proof: a unit matrix over all 25 ordered status pairs for flight and hotel
@@ -3875,7 +3875,7 @@ Claude built the blog feature (cookie-free loaders, a cached and tagged post loa
 ================================================
 Date: 2026-12-09
 Student: Ahmed Youssef
-Tool: Claude Code (Claude Sonnet 5.5)
+Tool: Claude Code
 Related Requirement: BLG-02, BLG-08, BLG-09, BLG-12
 Prompt:
 Close the blog browse gaps of Milestone 2: keyword search on the listing, clickable tag pages, and the public author page, all typed against the API and rendered as the project brief requires.
@@ -3897,7 +3897,7 @@ Claude added Client Components to the cached ISR post page so no visitor data en
 ================================================
 Date: 2026-12-09
 Student: Ahmed Youssef
-Tool: Claude Code (Claude Sonnet 5.5)
+Tool: Claude Code
 Related Requirement: BLG-06, GEN-09
 Prompt:
 Close the blog interaction gaps of Milestone 2: the like button must use the likedByMe field the API now returns, and an expired access cookie must not make a signed-in user see the guest view.
@@ -3919,7 +3919,7 @@ Claude added the blog-editor feature with /blog/mine: a paged list of the author
 ================================================
 Date: 2026-12-09
 Student: Ahmed Youssef
-Tool: Claude Code (Claude Sonnet 5.5)
+Tool: Claude Code
 Related Requirement: BLG-03
 Prompt:
 Make the author's own posts and drafts reachable from the site navigation.
@@ -4172,4 +4172,15 @@ Prompt:
 Commit the AGENTS.md change.
 How the output was used:
 next dev (Next.js 16.5, from #285) appended a "Next.js upgrade reminders" block to frontend/AGENTS.md during the release check. The file says that block is re-created by next dev, so Claude committed it unchanged to keep the working tree clean for everyone who runs the frontend.
+================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: ITN-28
+Prompt:
+Implement ITN-28 (bonus): a user can export or print an itinerary as PDF. Add GET /api/itineraries/:id/pdf using a small pure-JS library, with the same access rules as the itinerary pages, a Download PDF button on both itinerary detail pages and a print stylesheet.
+How the output was used:
+Claude reused pdfkit (already used for the FLT-23 e-ticket) and moved the font loading into common/pdf so both PDFs share it. The new route is open to guests like the public itinerary page: the owner, or anyone for a public, visible itinerary of an active owner; everything else is 404. The PDF lists the days, activities and budget; the converted total is left out with a note when no exchange rate exists. The frontend downloads through the shared API client with 401 refresh. I reviewed the access rules and the PDF text before committing.
 ================================================

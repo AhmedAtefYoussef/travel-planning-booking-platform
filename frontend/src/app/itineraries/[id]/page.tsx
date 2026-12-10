@@ -11,6 +11,7 @@ import {
 } from '@/features/budgets/server';
 import {
   CloneButton,
+  DownloadPdfButton,
   ItineraryDaysView,
   namesFor,
   pluralDays,
@@ -118,7 +119,12 @@ async function PublicItineraryBody({ id }: { id: string }) {
             ? `Based on an itinerary by ${it.clonedFrom.authorName}`
             : undefined
         }
-        actions={<CloneButton itineraryId={it.id} ownerId={it.ownerId} />}
+        actions={
+          <div className="flex flex-col items-start gap-3 sm:items-end">
+            <CloneButton itineraryId={it.id} ownerId={it.ownerId} />
+            <DownloadPdfButton itineraryId={it.id} title={it.title} />
+          </div>
+        }
       />
       <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
         <Fact icon={UserRound} label="Author">
