@@ -119,6 +119,105 @@ describe('Budget entries and totals (e2e): ITN-14', () => {
     await app.close();
   });
 
+  describe('ITN-14 / ITN-16 read back, ITN-09 city groups', () => {
+    it('lists entries and transport costs (10 per page), and totals per city group', async () => {
+      const it = await itinerary(owner, 'PUBLIC');
+      for (let i = 0; i < 11; i++) {
+        await addEntry(owner, it, it.day1, {
+          category: 'FOOD',
+          amountMinor: 100,
+          currency: 'USD',
+        }).expect(201);
+      }
+      await addEntry(owner, it, it.day2, {
+        category: 'ACCOMMODATION',
+        amountMinor: 900,
+        currency: 'EUR',
+      }).expect(201);
+      await http()
+        .post(`/api/itineraries/${it.id}/transport-costs`)
+        .set('Cookie', owner.cookie)
+        .send({
+          dayId: it.day2,
+          mode: 'TRAIN',
+          fromCityId: 'cairo',
+          toCityId: 'paris',
+          amountMinor: 500,
+          currency: 'USD',
+        })
+        .expect(201);
+
+      const first = await http()
+        .get(`/api/itineraries/${it.id}/budgets`)
+        .set('Cookie', owner.cookie)
+        .expect(200);
+      expect(first.body).toMatchObject({ page: 1, limit: 10, total: 12 });
+      expect(first.body.items).toHaveLength(10);
+      expect(first.body.items[0]).toEqual(
+        expect.objectContaining({
+          id: expect.any(String),
+          dayId: it.day1,
+          category: 'FOOD',
+          amountMinor: 100,
+          currency: 'USD',
+        }),
+      );
+      const second = await http()
+        .get(`/api/itineraries/${it.id}/budgets?page=2`)
+        .set('Cookie', stranger.cookie)
+        .expect(200);
+      expect(second.body.items).toHaveLength(2);
+
+      const costs = await http()
+        .get(`/api/itineraries/${it.id}/transport-costs`)
+        .set('Cookie', owner.cookie)
+        .expect(200);
+      expect(costs.body.items).toEqual([
+        expect.objectContaining({
+          mode: 'TRAIN',
+          fromCityId: 'cairo',
+          toCityId: 'paris',
+          dayId: it.day2,
+        }),
+      ]);
+
+      const groups = (
+        (await summary(owner, it)) as Summary & {
+          byCityGroup: {
+            cityId: string;
+            fromDay: number;
+            toDay: number;
+            totalMinor: number;
+          }[];
+        }
+      ).byCityGroup;
+      expect(groups.map((g) => [g.cityId, g.fromDay, g.toDay])).toEqual([
+        ['cairo', 1, 1],
+        ['paris', 2, 2],
+      ]);
+      expect(groups[0].totalMinor).toBe(1100);
+      expect(groups[1].totalMinor).toBe(1000 + 500);
+    });
+
+    it('answers 404 to a stranger for a private itinerary, 400 for a bad id or page', async () => {
+      const it = await itinerary(owner);
+      for (const path of ['budgets', 'transport-costs']) {
+        await http()
+          .get(`/api/itineraries/${it.id}/${path}`)
+          .set('Cookie', stranger.cookie)
+          .expect(404);
+        await http()
+          .get(`/api/itineraries/not-an-id/${path}`)
+          .set('Cookie', owner.cookie)
+          .expect(400);
+        await http()
+          .get(`/api/itineraries/${it.id}/${path}?page=0`)
+          .set('Cookie', owner.cookie)
+          .expect(400);
+      }
+    });
+  });
+
   describe('ITN-14 budget entries', () => {
     it('the owner adds, edits and deletes non-negative entries', async () => {
       const it = await itinerary(owner);
@@ -289,6 +388,34 @@ describe('Budget entries and totals (e2e): ITN-14', () => {
       const pub = await itinerary(owner, 'PUBLIC');
       await summary(stranger, pub);
       await http().get(`/api/itineraries/${pub.id}/budget-summary`).expect(401);
+    });
+
+    it('a public itinerary that is hidden or whose owner deactivated is 404 for others (GEN-10, ACC-12)', async () => {
+      const hidden = await itinerary(owner, 'PUBLIC');
+      await connection
+        .collection('itineraries')
+        .updateOne(
+          { _id: new Types.ObjectId(hidden.id) },
+          { $set: { isHidden: true } },
+        );
+      await http()
+        .get(`/api/itineraries/${hidden.id}/budget-summary`)
+        .set('Cookie', stranger.cookie)
+        .expect(404);
+
+      const leaver = await loginAs(app, Role.User);
+      const pub = await itinerary(leaver, 'PUBLIC');
+      await summary(stranger, pub);
+      await connection
+        .collection('users')
+        .updateOne(
+          { _id: new Types.ObjectId(leaver.userId) },
+          { $set: { status: 'DEACTIVATED' } },
+        );
+      await http()
+        .get(`/api/itineraries/${pub.id}/budget-summary`)
+        .set('Cookie', stranger.cookie)
+        .expect(404);
     });
 
     it('a currency with no cached rate is 503, never a made-up total', async () => {

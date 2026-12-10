@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -39,6 +39,7 @@ export class RoomGuestsInputDto {
   adults!: number;
 
   @ApiProperty({
+    type: [Number],
     example: [6],
     required: false,
     default: [],
@@ -111,13 +112,29 @@ export class HotelReservationDto {
   @ApiProperty({ example: '2027-12-13' }) checkOut!: string;
   @ApiProperty({ example: 3 }) nights!: number;
   @ApiProperty({ example: 'Africa/Cairo' }) timeZone!: string;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '14:00',
+    description:
+      'HTL-09: check-in time (HH:mm, hotel local) from the policies accepted at booking; null when the booking has no policy snapshot',
+  })
+  checkInTime?: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '12:00',
+    description:
+      'HTL-09: check-out time (HH:mm, hotel local) from the policies accepted at booking; null when the booking has no policy snapshot',
+  })
+  checkOutTime?: string | null;
   @ApiProperty({ type: [ReservedRoomDto] }) rooms!: ReservedRoomDto[];
   @ApiProperty({
     example: 39000,
     description: 'Sum of the room subtotals, minor units',
   })
   totalMinor!: number;
-  @ApiProperty({ example: 'EGP' }) currency!: string;
+  @ApiProperty({ example: 'USD' }) currency!: string;
   @ApiProperty({
     description: 'While PENDING_PAYMENT: when the 10-minute hold ends',
   })

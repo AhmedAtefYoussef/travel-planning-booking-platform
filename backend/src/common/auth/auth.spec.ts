@@ -179,6 +179,22 @@ describe('AuthStubGuard safety', () => {
     ).toThrow(/localhost/);
   });
 
+  it.each([
+    ['x-forwarded-for', '203.0.113.7'],
+    ['x-forwarded-host', 'travel.example.com'],
+    ['forwarded', 'for=203.0.113.7'],
+    ['x-real-ip', '203.0.113.7'],
+  ])(
+    'refuses the stub header on a loopback request forwarded by a proxy (%s)',
+    (name, value) => {
+      expect(() =>
+        guard(dev).canActivate(
+          context({ 'x-dev-user': 'ADMIN', [name]: value }).ctx,
+        ),
+      ).toThrow(/localhost/);
+    },
+  );
+
   it('lets public routes through even with the stub off', () => {
     expect(
       guard({ AUTH_STUB: false, NODE_ENV: 'production' }, true).canActivate(

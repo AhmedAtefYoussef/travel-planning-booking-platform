@@ -21,8 +21,16 @@ import {
   ApiQuery,
   ApiTags,
   ApiConsumes,
+  ApiExtraModels,
+  getSchemaPath,
 } from '@nestjs/swagger';
-import { CurrentUser, Roles, Public } from '../../common/auth/auth.decorators';
+import {
+  CurrentUser,
+  OptionalAuth,
+  OptionalUser,
+  Public,
+  Roles,
+} from '../../common/auth/auth.decorators';
 import { Role } from '../../common/auth/auth.types';
 import type { AuthUser } from '../../common/auth/auth.types';
 import {
@@ -36,8 +44,10 @@ import {
 } from '../../common/swagger/api-responses.decorator';
 import { LikeStateDto } from './dto/like.dto';
 import {
+  CREATE_POST_MULTIPART_SCHEMA,
   CreatePostDto,
   ListPostsQueryDto,
+  MAX_MULTIPART_FIELD_BYTES,
   PostDto,
   PostSummaryDto,
   UpdatePostDto,
@@ -76,6 +86,7 @@ const PAGE_QUERY = {
 
 /** Blog posts (brief section 6.6). Guests read published posts; registered users write. */
 @ApiTags('Blog')
+@ApiExtraModels(CreatePostDto)
 @Controller('posts')
 export class PostsController {
   constructor(
@@ -86,13 +97,25 @@ export class PostsController {
 
   @Post()
   @Roles(Role.User)
+  @UseInterceptors(
+    ImageFilesInterceptor('images', UPLOAD_LIMITS.maxImagesPerEntity, {
+      fields: 20,
+      fieldSize: MAX_MULTIPART_FIELD_BYTES,
+    }),
+  )
+  @ApiConsumes('application/json', 'multipart/form-data')
   @ApiOperation({
     summary: 'BLG-01 Create a post as a draft or published',
     description:
-      'Title (1-150 characters) and body are required; tags are optional (at most 5, 30 characters each; trimmed, lowercased, no repeats). Images are uploaded to the post afterwards (added by BLG-10, GEN-08). status DRAFT (the default) keeps the post private to its author; PUBLISHED makes it public.',
+      'Title (1-150 characters) and body are required; tags are optional (at most 5, 30 characters each; trimmed, lowercased, no repeats). Send JSON, or multipart/form-data with the same fields (repeat "tags" or send one) plus up to 5 JPG or PNG files (5 MB each, GEN-08) in the field "images". Any invalid field or image refuses the whole request with 400 and nothing is created or stored. Images can also be added afterwards (BLG-10). status DRAFT (the default) keeps the post private to its author; PUBLISHED makes it public.',
   })
   @ApiBody({
-    type: CreatePostDto,
+    schema: {
+      oneOf: [
+        { $ref: getSchemaPath(CreatePostDto) },
+        CREATE_POST_MULTIPART_SCHEMA,
+      ],
+    },
     examples: {
       published: {
         summary: 'Publish a post with tags',
@@ -129,8 +152,9 @@ export class PostsController {
   create(
     @CurrentUser() user: AuthUser,
     @Body() dto: CreatePostDto,
+    @UploadedFiles() files: UploadedFileLike[] | undefined,
   ): Promise<PostDto> {
-    return this.posts.create(user, dto);
+    return this.posts.create(user, dto, files ?? []);
   }
 
   @Patch(':id')
@@ -184,11 +208,11 @@ export class PostsController {
   }
 
   @Get()
-  @Public()
+  @OptionalAuth()
   @ApiOperation({
     summary: 'BLG-02 / BLG-09 Browse or search published posts',
     description:
-      'Published, non-hidden posts with title, author, date, excerpt, tags, like and comment counts; 10 per page. tag filters by one tag (BLG-08). Without q the newest come first. q searches the title, the tags and the author name ignoring case (BLG-09) and orders results by interaction score (likes + comments) descending, newest first on a tie. No match returns an empty page (total 0): the "no results" state.',
+      'Published, non-hidden posts with title, author, date, excerpt, tags, like and comment counts and likedByMe (BLG-06: whether the signed-in caller likes it; false for guests); 10 per page. tag filters by one tag (BLG-08). Without q the newest come first. q searches the title, the tags and the author name ignoring case (BLG-09) and orders results by interaction score (likes + comments) descending, newest first on a tie. No match returns an empty page (total 0): the "no results" state.',
   })
   @ApiQuery({ name: 'tag', required: false, example: 'egypt' })
   @ApiQuery({
@@ -202,8 +226,11 @@ export class PostsController {
   @ApiQuery(PAGE_QUERY)
   @ApiPaginatedResponse(PostSummaryDto)
   @ApiErrorResponses(400)
-  list(@Query() query: ListPostsQueryDto): Promise<Page<PostSummaryDto>> {
-    return this.posts.listPublic(query);
+  list(
+    @Query() query: ListPostsQueryDto,
+    @OptionalUser() viewer: AuthUser | undefined,
+  ): Promise<Page<PostSummaryDto>> {
+    return this.posts.listPublic(query, viewer);
   }
 
   /** Declared before GET :id so "mine" is never read as an id. */
@@ -212,7 +239,7 @@ export class PostsController {
   @ApiOperation({
     summary: 'BLG-03 List my posts, drafts included',
     description:
-      'The caller’s own posts, newest first, 10 per page, with title, status, date, like count and comment count. Drafts and posts hidden by an admin are included.',
+      'The caller’s own posts, newest first, 10 per page, with title, status, date, like count, comment count and likedByMe (BLG-06). Drafts and posts hidden by an admin are included.',
   })
   @ApiQuery(PAGE_QUERY)
   @ApiPaginatedResponse(PostSummaryDto)
@@ -241,13 +268,32 @@ export class PostsController {
     return this.posts.getMine(user, id);
   }
 
+  @Get('mine/:id/comments')
+  @Roles(Role.User)
+  @ApiOperation({
+    summary: 'GEN-10 List a post’s comments including my own hidden ones',
+    description:
+      'The signed-in reader’s view of GET /api/posts/:id/comments: oldest first, 10 per page, plus the caller’s own comments that an admin hid, flagged `hidden: true`. Other people’s hidden comments never appear. The author of a draft or hidden post can list its comments here (as with GET /api/posts/mine/:id); for anyone else a draft or hidden post is 404.',
+  })
+  @ApiParam(POST_ID_PARAM)
+  @ApiQuery(PAGE_QUERY)
+  @ApiPaginatedResponse(CommentDto)
+  @ApiErrorResponses(400, 404)
+  listCommentsAsReader(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Query() query: PaginationQueryDto,
+  ): Promise<Page<CommentDto>> {
+    return this.comments.listForReader(user, id, query.page);
+  }
+
   @Post(':id/like')
   @Roles(Role.User)
   @HttpCode(200)
   @ApiOperation({
     summary: 'BLG-06 Like a post',
     description:
-      'A user likes a published post at most once: a second like is 409 ALREADY_LIKED, even when both arrive at the same time. Returns the new like count.',
+      'A user likes a published post at most once: a second like is 409 ALREADY_LIKED, even when both arrive at the same time. Returns the new like count and likedByMe: true.',
   })
   @ApiParam(POST_ID_PARAM)
   @ApiOkResponse({ type: LikeStateDto })
@@ -264,7 +310,7 @@ export class PostsController {
   @ApiOperation({
     summary: 'BLG-06 Remove my like from a post',
     description:
-      'Removes the caller’s like and returns the new like count; 404 when the caller had not liked the post.',
+      'Removes the caller’s like and returns the new like count and likedByMe: false; 404 when the caller had not liked the post.',
   })
   @ApiParam(POST_ID_PARAM)
   @ApiOkResponse({ type: LikeStateDto })
@@ -341,17 +387,20 @@ export class PostsController {
   }
 
   @Get(':id')
-  @Public()
+  @OptionalAuth()
   @ApiOperation({
     summary: 'BLG-02 View a published post',
     description:
-      'Title, author, date, body, tags, images and like and comment counts. Comments are listed separately (added by BLG-05). Drafts and hidden posts are 404 here; their author opens them from their own posts (added by BLG-03).',
+      'Title, author, date, body, tags, images, like and comment counts and likedByMe (BLG-06: whether the signed-in caller likes it; false for guests). Comments are listed separately (added by BLG-05). Drafts and hidden posts are 404 here; their author opens them from their own posts (added by BLG-03).',
   })
   @ApiParam(POST_ID_PARAM)
   @ApiOkResponse({ type: PostDto })
   @ApiErrorResponses(400, 404)
-  get(@Param('id', ParseObjectIdPipe) id: string): Promise<PostDto> {
-    return this.posts.getPublic(id);
+  get(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @OptionalUser() viewer: AuthUser | undefined,
+  ): Promise<PostDto> {
+    return this.posts.getPublic(id, viewer);
   }
 
   @Get(':id/comments')

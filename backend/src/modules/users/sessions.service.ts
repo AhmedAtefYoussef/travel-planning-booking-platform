@@ -100,7 +100,9 @@ export class SessionsService {
 
   /**
    * ACC-06 refresh: swaps the presented refresh token for a new one in the same atomic update, so a
-   * token can be used once; null when it is unknown, revoked, expired or idle.
+   * token can be used once. It checks the session is usable (so an idle one is refused) but never writes
+   * `lastActivityAt`: only authenticated requests (`touch`) renew the idle window, so a client refreshing
+   * on a timer cannot keep an abandoned session alive.
    */
   async rotate(
     refreshToken: string,
@@ -115,10 +117,9 @@ export class SessionsService {
           refreshTokenHash: hashRefreshToken(next),
           previousRefreshTokenHash: presented,
           rotatedAt: now,
-          lastActivityAt: now,
         },
       },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (session) {
       return {

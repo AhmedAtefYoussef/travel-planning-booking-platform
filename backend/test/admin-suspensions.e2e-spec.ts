@@ -186,6 +186,16 @@ function suiteHarness() {
     const moderator = await loginAs(ctx.app, Role.HotelModerator, {
       providerId: hotelId,
     });
+    // PAY-02/HTL-09: a hotel can only be booked once it has set its check-in/check-out times.
+    await http()
+      .put(`/api/hotels/${hotelId}/policies`)
+      .set('Cookie', moderator.cookie)
+      .send({
+        checkInTime: '14:00',
+        checkOutTime: '12:00',
+        cancellationTiers: [],
+      })
+      .expect(200);
     const roomRes = await http()
       .post(`/api/hotels/${hotelId}/rooms`)
       .set('Cookie', moderator.cookie)
@@ -503,6 +513,18 @@ describe('Admin suspends moderators and deactivates providers (e2e): ACC-15, GEN
       expect(notice.title).toBe('Your airline has been deactivated');
       expect(notice.body).toContain('Suspension Air AQV');
 
+      // ACC-15: the traveller holding a Confirmed booking is an affected party too.
+      const travellerNotices = (await h.notificationsOf(traveller)).filter(
+        (n) => n.type === 'PROVIDER_DEACTIVATED',
+      );
+      expect(travellerNotices).toEqual([
+        expect.objectContaining({
+          title: 'Update on your airline booking',
+          link: `/bookings/flights/${bookingId}`,
+        }),
+      ]);
+      expect(travellerNotices[0].body).toContain('remains valid');
+
       expect(await h.auditRows('DEACTIVATE_PROVIDER', airlineId)).toEqual([
         expect.objectContaining({
           actor: { id: ctx.admin.userId, role: Role.Admin },
@@ -511,6 +533,7 @@ describe('Admin suspends moderators and deactivates providers (e2e): ACC-15, GEN
           metadata: {
             providerName: 'Suspension Air AQV',
             moderatorsNotified: 1,
+            travellersNotified: 1,
           },
         }),
       ]);
@@ -518,6 +541,15 @@ describe('Admin suspends moderators and deactivates providers (e2e): ACC-15, GEN
 
     it('reactivates an airline: back in search, bookable again, moderator notified, audited', async () => {
       const { airlineId, moderator, leg } = await h.airlineWithFlight('AQW');
+      const traveller = await loginAs(ctx.app, Role.User);
+      const bookingId = await h.confirmedFlightBooking(traveller, leg);
+      const cancelled = await loginAs(ctx.app, Role.User);
+      const cancelledId = await h.confirmedFlightBooking(cancelled, leg);
+      await ctx.flightBookings.updateOne(
+        { _id: cancelledId },
+        { status: BookingStatus.Cancelled },
+      );
+      const bystander = await loginAs(ctx.app, Role.User);
       await h.patchProvider('airline', airlineId, 'deactivate').expect(200);
 
       const res = await h
@@ -530,6 +562,19 @@ describe('Admin suspends moderators and deactivates providers (e2e): ACC-15, GEN
       expect((await h.notificationsOf(moderator))[0].type).toBe(
         'PROVIDER_REACTIVATED',
       );
+      // ACC-15: the traveller with a live Confirmed booking is told the provider is back; others are not.
+      const reactivated = (who: typeof traveller) =>
+        h
+          .notificationsOf(who)
+          .then((all) => all.filter((n) => n.type === 'PROVIDER_REACTIVATED'));
+      expect(await reactivated(traveller)).toEqual([
+        expect.objectContaining({
+          title: 'Update on your airline booking',
+          link: `/bookings/flights/${bookingId}`,
+        }),
+      ]);
+      expect(await reactivated(cancelled)).toEqual([]);
+      expect(await reactivated(bystander)).toEqual([]);
       expect(await h.auditRows('REACTIVATE_PROVIDER', airlineId)).toHaveLength(
         1,
       );
@@ -567,6 +612,15 @@ describe('Admin suspends moderators and deactivates providers (e2e): ACC-15, GEN
       expect((await h.notificationsOf(moderator))[0].type).toBe(
         'PROVIDER_DEACTIVATED',
       );
+      expect(
+        (await h.notificationsOf(guest)).filter(
+          (n) => n.type === 'PROVIDER_DEACTIVATED',
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          link: `/bookings/hotels/${reservationId}`,
+        }),
+      ]);
       expect(await h.auditRows('DEACTIVATE_PROVIDER', hotelId)).toEqual([
         expect.objectContaining({ targetType: 'HOTEL' }),
       ]);
@@ -587,6 +641,20 @@ describe('Admin suspends moderators and deactivates providers (e2e): ACC-15, GEN
       expect((await h.notificationsOf(moderator))[0].type).toBe(
         'PROVIDER_REACTIVATED',
       );
+      expect(
+        (await h.notificationsOf(guest)).filter(
+          (n) => n.type === 'PROVIDER_REACTIVATED',
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          link: `/bookings/hotels/${reservationId}`,
+        }),
+      ]);
+      expect(
+        (await h.notificationsOf(other)).filter(
+          (n) => n.type === 'PROVIDER_REACTIVATED',
+        ),
+      ).toEqual([]);
       expect(await h.auditRows('REACTIVATE_PROVIDER', hotelId)).toEqual([
         expect.objectContaining({ targetType: 'HOTEL' }),
       ]);

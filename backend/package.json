@@ -27,29 +27,31 @@
     "arch:check": "depcruise src --config .dependency-cruiser.cjs --output-type err-long",
     "verify": "npm run format:check && npm run lint:ci && npm run typecheck && npm run test:cov && npm run test:e2e && npm run build && npm run openapi:generate && npm run openapi:check && npm run arch:check",
     "db:check": "ts-node --transpile-only scripts/db-check.ts",
+    "db:indexes": "ts-node --transpile-only scripts/check-indexes.ts",
     "seed": "ts-node --transpile-only scripts/seed.ts",
-    "seed:demo": "ts-node --transpile-only scripts/seed-demo.ts"
+    "seed:demo": "ts-node --transpile-only scripts/seed-demo.ts",
+    "e2e:server": "ts-node --transpile-only scripts/start-e2e-server.ts"
   },
   "dependencies": {
     "@fontsource/dejavu-sans": "^5.3.0",
-    "@nestjs/common": "^11.2.8",
+    "@nestjs/common": "^11.2.12",
     "@nestjs/config": "^4.0.4",
-    "@nestjs/core": "^11.2.8",
+    "@nestjs/core": "^11.2.12",
     "@nestjs/jwt": "^11.0.2",
     "@nestjs/mongoose": "^11.0.4",
-    "@nestjs/platform-express": "^11.2.8",
+    "@nestjs/platform-express": "^11.2.12",
     "@nestjs/swagger": "^11.4.8",
-    "@nestjs/throttler": "^6.4.0",
+    "@nestjs/throttler": "^6.8.0",
     "bcrypt": "^6.0.0",
     "class-transformer": "^0.5.1",
-    "class-validator": "^0.14.4",
+    "class-validator": "^0.15.1",
     "cookie-parser": "^1.4.7",
     "fontkit": "^2.0.4",
     "helmet": "^8.3.0",
     "luxon": "^3.7.2",
-    "mongoose": "^8.24.8",
+    "mongoose": "^9.13.3",
     "multer": "^2.5.0",
-    "pdfkit": "^0.20.2",
+    "pdfkit": "^0.21.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
   },
@@ -58,7 +60,7 @@
     "@eslint/js": "^9.18.0",
     "@nestjs/cli": "^11.0.0",
     "@nestjs/schematics": "^11.0.0",
-    "@nestjs/testing": "^11.2.8",
+    "@nestjs/testing": "^11.2.12",
     "@types/bcrypt": "^6.0.0",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.0",
@@ -66,17 +68,17 @@
     "@types/jest": "^30.0.0",
     "@types/luxon": "^3.7.6",
     "@types/multer": "^2.3.0",
-    "@types/node": "^24.0.0",
+    "@types/node": "^24.19.4",
     "@types/pdfkit": "^0.17.7",
     "@types/supertest": "^7.0.0",
     "dependency-cruiser": "^16.10.4",
     "eslint": "^9.18.0",
-    "eslint-config-prettier": "^10.0.1",
+    "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-prettier": "^5.2.2",
-    "globals": "^17.0.0",
+    "globals": "^17.15.0",
     "jest": "^30.0.0",
-    "mongodb-memory-server": "^10.4.3",
-    "prettier": "^3.4.2",
+    "mongodb-memory-server": "^12.0.0",
+    "prettier": "^3.10.2",
     "source-map-support": "^0.5.21",
     "supertest": "^7.0.0",
     "ts-jest": "^29.2.5",
@@ -84,7 +86,7 @@
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
     "typescript": "^5.7.3",
-    "typescript-eslint": "^8.20.0"
+    "typescript-eslint": "^8.74.0"
   },
   "jest": {
     "moduleFileExtensions": [
@@ -99,6 +101,17 @@
     ],
     "testRegex": ".*.spec.ts$",
     "transform": {
+      "node_modules[/\\\\].+\\.js$": [
+        "ts-jest",
+        {
+          "tsconfig": {
+            "allowJs": true,
+            "module": "commonjs",
+            "esModuleInterop": true
+          },
+          "diagnostics": false
+        }
+      ],
       "^.+.(t|j)s$": "ts-jest"
     },
     "collectCoverageFrom": [
@@ -133,6 +146,12 @@
         "branches": 65,
         "functions": 65
       }
+    },
+    "transformIgnorePatterns": [
+      "node_modules[/\\\\](?!(@noble|fontkit|brotli|dfa|unicode-properties|unicode-trie|linebreak|png-js|restructure)[/\\\\])(?!.*node_modules[/\\\\](@noble|fontkit|brotli|dfa|unicode-properties|unicode-trie|linebreak|png-js|restructure)[/\\\\])"
+    ],
+    "moduleNameMapper": {
+      "^#binary-trie$": "<rootDir>/node_modules/pdfkit/node_modules/unicode-properties/binaryTrie.browser.js"
     }
   },
   "engines": {
@@ -140,12 +159,16 @@
   },
   "overrides": {
     "multer": "^2.5.0",
-    "glob": "^14.0.6",
+    "glob": {
+      ".": "^14.0.6",
+      "minimatch": "^11.0.10"
+    },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "^11.0.5"
+      "minimatch": "^11.0.10"
     },
     "test-exclude": {
-      "minimatch": "^11.0.5"
-    }
+      "minimatch": "^11.0.10"
+    },
+    "terser": "^5.51.3"
   }
 }

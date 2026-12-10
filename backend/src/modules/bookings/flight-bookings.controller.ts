@@ -164,6 +164,21 @@ export class FlightBookingsController {
     return this.bookings.quote(dto);
   }
 
+  @Post()
+  @HttpCode(HttpStatus.OK)
+  @Roles(Role.User)
+  @ApiOperation({
+    summary:
+      'FLT-19 FLT-21 Booking summary before payment (alias of POST /quote, holds nothing)',
+    description: `The route the project brief lists for flight booking. It is an alias of POST /api/flight-bookings/quote: same body, same guards, same response and same errors. It only returns the booking summary and creates no booking: the booking itself is created by POST /api/flight-bookings/hold and then paid (PAY-01). ${RULES}`,
+  })
+  @ApiBody({ type: FlightBookingRequestDto, examples: BODY_EXAMPLES })
+  @ApiOkResponse({ type: FlightQuoteDto })
+  @ApiErrorResponses(400, 404, 409)
+  summary(@Body() dto: FlightBookingRequestDto): Promise<FlightQuoteDto> {
+    return this.quote(dto);
+  }
+
   @Post('hold')
   @Roles(Role.User)
   @ApiOperation({

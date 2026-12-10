@@ -42,7 +42,7 @@ describe('Hotels (e2e): HTL-01', () => {
           address: '12 Corniche El Nil',
           cityId: 'cairo',
           description: 'Riverside hotel with a rooftop pool.',
-          photos: ['https://cdn.example.com/hotels/nile-view-1.jpg'],
+          photos: ['/uploads/hotels/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.jpg'],
           starClass: 4,
           amenities: [' WiFi ', 'wifi', 'Pool'],
         })
@@ -53,7 +53,7 @@ describe('Hotels (e2e): HTL-01', () => {
         cityId: 'cairo',
         countryCode: 'EG',
         description: 'Riverside hotel with a rooftop pool.',
-        photos: ['https://cdn.example.com/hotels/nile-view-1.jpg'],
+        photos: ['/uploads/hotels/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.jpg'],
         starClass: 4,
         amenities: ['WiFi', 'Pool'],
         isActive: true,
@@ -119,7 +119,9 @@ describe('Hotels (e2e): HTL-01', () => {
           name: 'Photo Hotel',
           address: 'Gallery road 1',
           cityId: 'cairo',
-          photos: Array(6).fill('https://cdn.example.com/p.jpg'),
+          photos: Array(6).fill(
+            '/uploads/hotels/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.jpg',
+          ),
         })
         .expect(400);
     });
@@ -154,8 +156,8 @@ describe('Hotels (e2e): HTL-01', () => {
         starClass: 5,
         amenities: ['Gym', 'Airport shuttle'],
         photos: [
-          'https://cdn.example.com/a.jpg',
-          'https://cdn.example.com/b.jpg',
+          '/uploads/hotels/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.jpg',
+          '/uploads/hotels/4a1b2c3d-5e6f-4a7b-8c9d-0e1f2a3b4c5d.jpg',
         ],
       }).expect(200);
       expect(res.body).toMatchObject({
@@ -164,8 +166,8 @@ describe('Hotels (e2e): HTL-01', () => {
         starClass: 5,
         amenities: ['Gym', 'Airport shuttle'],
         photos: [
-          'https://cdn.example.com/a.jpg',
-          'https://cdn.example.com/b.jpg',
+          '/uploads/hotels/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.jpg',
+          '/uploads/hotels/4a1b2c3d-5e6f-4a7b-8c9d-0e1f2a3b4c5d.jpg',
         ],
         address: '12 Corniche El Nil',
         cityId: 'cairo',
@@ -195,7 +197,9 @@ describe('Hotels (e2e): HTL-01', () => {
       const res = await patch(hotelId, moderatorOf(hotelId), {
         name: null,
         starClass: 0,
-        photos: Array(6).fill('https://cdn.example.com/p.jpg'),
+        photos: Array(6).fill(
+          '/uploads/hotels/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.jpg',
+        ),
       }).expect(400);
       expect(
         [

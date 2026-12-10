@@ -8,6 +8,13 @@ export class LikeStateDto {
   @ApiProperty({ example: true })
   liked!: boolean;
 
+  @ApiProperty({
+    example: true,
+    description:
+      'BLG-06: the same flag post responses carry as likedByMe; true after a like, false after removing it',
+  })
+  likedByMe!: boolean;
+
   @ApiProperty({ example: 5 })
   likeCount!: number;
 }

@@ -57,9 +57,25 @@ export function parseDevUser(header: string): AuthUser | null {
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
-/** True when the TCP peer is this machine (proxy headers are ignored on purpose). */
+/**
+ * Headers a reverse proxy adds when it forwards someone else's request. The Next.js frontend proxies
+ * /api to this server from the same machine, so its requests arrive from loopback too: without this
+ * check any visitor of the frontend could send `x-dev-user: ADMIN` through it (ACC-19, GEN-13).
+ */
+const PROXY_HEADERS = [
+  'forwarded',
+  'x-forwarded-for',
+  'x-forwarded-host',
+  'x-real-ip',
+] as const;
+
+/**
+ * True when the request was made on this machine and not forwarded for someone else: the TCP peer is
+ * loopback and no proxy header is present (their values are never trusted, only their presence).
+ */
 export function isLoopback(req: Request): boolean {
-  return LOOPBACK.has(req.socket?.remoteAddress ?? '');
+  if (!LOOPBACK.has(req.socket?.remoteAddress ?? '')) return false;
+  return PROXY_HEADERS.every((name) => req.headers?.[name] === undefined);
 }
 
 /**

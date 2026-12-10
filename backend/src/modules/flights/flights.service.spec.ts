@@ -1,12 +1,16 @@
 import { Types, type Model } from 'mongoose';
 import { AuthUser, ProviderType, Role } from '../../common/auth/auth.types';
-import type { Airport, ReferenceService } from '../../common/contracts';
+import type {
+  Airport,
+  FlightBookingsLookup,
+  ReferenceService,
+} from '../../common/contracts';
 import { ValidationFailedException } from '../../common/errors/app.exception';
 import type { AirlinesService } from './airlines.service';
 import type { CreateFlightDto } from './dto/flight.dto';
 import type { FlightScheduleNotifier } from './flight-schedule-notifier';
 import { FlightsService } from './flights.service';
-import type { Flight } from './schemas/flight.schema';
+import { FlightStatus, type Flight } from './schemas/flight.schema';
 
 const AIRPORTS: Record<string, Airport> = {
   CAI: {
@@ -53,6 +57,7 @@ const NOW = new Date('2026-11-08T12:00:00Z');
 const silentNotifier = () =>
   ({
     timesChanged: jest.fn(() => Promise.resolve(null)),
+    syncBookings: jest.fn(() => Promise.resolve(null)),
   }) as unknown as FlightScheduleNotifier;
 
 function setup() {
@@ -383,7 +388,7 @@ describe('FlightsService cabins (FLT-04)', () => {
           }) as unknown,
         },
       },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
   });
 
@@ -433,7 +438,7 @@ describe('FlightsService cabins (FLT-04)', () => {
         $inc: { 'cabins.$.seatsAvailable': -60 },
       },
       // Schema validators (safe integers, minimums) also run on the update, behind the DTO.
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
   });
 
@@ -698,6 +703,7 @@ describe('FlightsService.update (FLT-05)', () => {
 
   function updateSetup(
     cabins: { totalSeats: number; seatsAvailable: number }[] = [],
+    everBooked = false,
   ) {
     const flight = {
       _id: flightId,
@@ -737,17 +743,29 @@ describe('FlightsService.update (FLT-05)', () => {
       ),
     } as unknown as ReferenceService;
     const timesChanged = jest.fn(() => Promise.resolve(1));
+    const syncBookings = jest.fn(() => Promise.resolve(0));
+    const hasEverBeenBooked = jest.fn(() => Promise.resolve(everBooked));
     const service = new FlightsService(
       model as unknown as Model<Flight>,
       reference,
       activeAirline(),
-      { timesChanged } as unknown as FlightScheduleNotifier,
+      { timesChanged, syncBookings } as unknown as FlightScheduleNotifier,
+      { hasEverBeenBooked } as unknown as FlightBookingsLookup,
     );
-    return { service, findOneAndUpdate, timesChanged, model, flight };
+    return {
+      service,
+      hasEverBeenBooked,
+      findOneAndUpdate,
+      timesChanged,
+      syncBookings,
+      model,
+      flight,
+    };
   }
 
   it('changes the times in local time, saves UTC and the new local date, and notifies', async () => {
-    const { service, findOneAndUpdate, timesChanged } = updateSetup();
+    const { service, findOneAndUpdate, timesChanged, syncBookings } =
+      updateSetup();
     const dto = await service.update(
       moderator,
       flightId.toHexString(),
@@ -780,6 +798,32 @@ describe('FlightsService.update (FLT-05)', () => {
       departureLocal: '2030-12-02T01:00:00.000+02:00',
       arrivalLocal: '2030-12-02T05:15:00.000+04:00',
     });
+    // FLT-05: the bookings' copies move with the flight, before anyone is told.
+    expect(syncBookings).toHaveBeenCalledWith(
+      flightId.toHexString(),
+      new Date('2030-12-01T23:00:00Z'),
+      new Date('2030-12-02T01:15:00Z'),
+    );
+    expect(syncBookings.mock.invocationCallOrder[0]).toBeLessThan(
+      timesChanged.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('fails the edit and notifies no one when the booking sync fails', async () => {
+    const { service, syncBookings, timesChanged } = updateSetup();
+    syncBookings.mockRejectedValueOnce(new Error('db down'));
+    await expect(
+      service.update(
+        moderator,
+        flightId.toHexString(),
+        {
+          departureLocal: '2030-12-02T01:00',
+          arrivalLocal: '2030-12-02T05:15',
+        },
+        NOW,
+      ),
+    ).rejects.toThrow('db down');
+    expect(timesChanged).not.toHaveBeenCalled();
   });
 
   it('keeps the local time of a field that is not sent', async () => {
@@ -823,6 +867,37 @@ describe('FlightsService.update (FLT-05)', () => {
         'Airports cannot be changed once the flight has bookings (3 seat(s) booked or held) (FLT-05)',
     });
     expect(findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('refuses to change airports when the flight had a booking that is now cancelled (all seats free)', async () => {
+    const { service, findOneAndUpdate, hasEverBeenBooked } = updateSetup(
+      [{ totalSeats: 100, seatsAvailable: 100 }],
+      true,
+    );
+    await expect(
+      service.update(moderator, flightId.toHexString(), { to: 'LHR' }, NOW),
+    ).rejects.toMatchObject({
+      status: 409,
+      message:
+        'Airports cannot be changed once the flight has had a booking, even a cancelled one (FLT-05)',
+    });
+    expect(hasEverBeenBooked).toHaveBeenCalledWith(flightId.toHexString());
+    expect(findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('does not look up bookings for a time-only change, which stays allowed after a cancelled booking', async () => {
+    const { service, findOneAndUpdate, hasEverBeenBooked } = updateSetup(
+      [{ totalSeats: 100, seatsAvailable: 100 }],
+      true,
+    );
+    await service.update(
+      moderator,
+      flightId.toHexString(),
+      { departureLocal: '2030-12-01T09:30' },
+      NOW,
+    );
+    expect(hasEverBeenBooked).not.toHaveBeenCalled();
+    expect(findOneAndUpdate).toHaveBeenCalled();
   });
 
   it('still allows time changes when seats are booked', async () => {
@@ -904,7 +979,8 @@ describe('FlightsService.update (FLT-05)', () => {
   });
 
   it('rejects an empty edit; an unchanged edit saves and notifies nothing', async () => {
-    const { service, findOneAndUpdate, timesChanged } = updateSetup();
+    const { service, findOneAndUpdate, timesChanged, syncBookings } =
+      updateSetup();
     await expect(
       service.update(moderator, flightId.toHexString(), {}, NOW),
     ).rejects.toMatchObject({ status: 400 });
@@ -916,5 +992,127 @@ describe('FlightsService.update (FLT-05)', () => {
     );
     expect(findOneAndUpdate).not.toHaveBeenCalled();
     expect(timesChanged).not.toHaveBeenCalled();
+    // ...but it re-syncs the bookings, which heals a sync an earlier edit could not finish.
+    expect(syncBookings).toHaveBeenCalledWith(
+      flightId.toHexString(),
+      new Date('2030-12-01T12:30:00Z'),
+      expect.any(Date),
+    );
+  });
+});
+
+describe('FlightsService.listForAirline (FLT-03, FE-07)', () => {
+  function listSetup(docs: object[], total: number) {
+    const query = {
+      sort: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      exec: jest.fn(() => Promise.resolve(docs)),
+    };
+    const model = {
+      find: jest.fn(() => query),
+      countDocuments: jest.fn(() => ({ exec: () => Promise.resolve(total) })),
+    };
+    const reference = {
+      getAirport: jest.fn((code: string) =>
+        Promise.resolve(AIRPORTS[code] ?? null),
+      ),
+    } as unknown as ReferenceService;
+    const airlines = {
+      load: jest.fn(() => Promise.resolve({ _id: airlineId })),
+    } as unknown as AirlinesService;
+    const service = new FlightsService(
+      model as unknown as Model<Flight>,
+      reference,
+      airlines,
+      silentNotifier(),
+    );
+    return { service, model, query, reference, airlines };
+  }
+
+  const flightDoc = (from: string, to: string, departure: string) => ({
+    id: new Types.ObjectId().toHexString(),
+    airlineId,
+    flightNumber: 'MS777',
+    status: 'SCHEDULED',
+    from,
+    to,
+    departureUtc: new Date(departure),
+    arrivalUtc: new Date(new Date(departure).getTime() + 2 * 3_600_000),
+    departureLocalDate: departure.slice(0, 10),
+    cabins: [],
+    createdAt: NOW,
+    updatedAt: NOW,
+  });
+
+  it("returns a page of the airline's flights, soonest first, with local times", async () => {
+    const docs = [
+      flightDoc('CAI', 'DXB', '2026-12-01T12:30:00Z'),
+      flightDoc('LHR', 'JFK', '2026-12-02T09:00:00Z'),
+    ];
+    const { service, model, query, reference } = listSetup(docs, 12);
+    const page = await service.listForAirline(
+      moderator,
+      airlineId.toHexString(),
+      { page: 2 },
+    );
+
+    expect(model.find).toHaveBeenCalledWith({ airlineId });
+    expect(query.sort).toHaveBeenCalledWith({ departureUtc: 1, _id: 1 });
+    expect(query.skip).toHaveBeenCalledWith(10);
+    expect(query.limit).toHaveBeenCalledWith(10);
+    expect(page).toMatchObject({
+      page: 2,
+      limit: 10,
+      total: 12,
+      totalPages: 2,
+    });
+    expect(page.items.map((f) => f.departure.local)).toEqual([
+      '2026-12-01T14:30:00.000+02:00',
+      '2026-12-02T09:00:00.000+00:00',
+    ]);
+    // Each airport is looked up once per page.
+    expect(reference.getAirport).toHaveBeenCalledTimes(4);
+  });
+
+  it('filters by status when one is given', async () => {
+    const { service, model } = listSetup([], 0);
+    const page = await service.listForAirline(
+      moderator,
+      airlineId.toHexString(),
+      { page: 1, status: FlightStatus.Cancelled },
+    );
+    expect(model.find).toHaveBeenCalledWith({
+      airlineId,
+      status: 'CANCELLED',
+    });
+    expect(page).toEqual({
+      items: [],
+      page: 1,
+      limit: 10,
+      total: 0,
+      totalPages: 0,
+    });
+  });
+
+  it('refuses the moderator of another airline before reading anything (ACC-11)', async () => {
+    const { service, model } = listSetup([], 0);
+    await expect(
+      service.listForAirline(moderator, new Types.ObjectId().toHexString(), {
+        page: 1,
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(model.find).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 when the moderator's airline no longer exists", async () => {
+    const { service, airlines, model } = listSetup([], 0);
+    (airlines.load as jest.Mock).mockRejectedValueOnce(
+      Object.assign(new Error('Airline not found'), { status: 404 }),
+    );
+    await expect(
+      service.listForAirline(moderator, airlineId.toHexString(), { page: 1 }),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(model.find).not.toHaveBeenCalled();
   });
 });

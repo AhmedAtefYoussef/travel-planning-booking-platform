@@ -198,7 +198,7 @@ export class RefundsServiceImpl
       this.kickDispatcher();
     }
     return {
-      refundId: refund.id as string,
+      refundId: refund.id,
       status: refund.status,
       amountMinor: refund.amountMinor,
     };
@@ -214,7 +214,7 @@ export class RefundsServiceImpl
       .exec();
     return refund
       ? {
-          id: refund.id as string,
+          id: refund.id,
           status: refund.status,
           amountMinor: refund.amountMinor,
           currency: refund.currency,
@@ -308,7 +308,7 @@ export class RefundsServiceImpl
         if (await this.sendRefund(refund, now)) sent += 1;
       } catch (e) {
         this.logger.error(
-          `Refund ${refund.id as string} could not be dispatched; the next run tries again`,
+          `Refund ${refund.id} could not be dispatched; the next run tries again`,
           e instanceof Error ? e.stack : String(e),
         );
       }
@@ -325,13 +325,13 @@ export class RefundsServiceImpl
     refund: RefundDocument,
     now: Date = new Date(),
   ): Promise<boolean> {
-    const refundId = refund.id as string;
+    const refundId = refund.id;
     const payment = await this.payments.findById(refund.paymentId).exec();
     if (!payment) {
       this.logger.error(`Refund ${refundId}: its payment is missing`);
       return false;
     }
-    const paymentId = payment.id as string;
+    const paymentId = payment.id;
     const late = refund.reason === RefundReason.HoldExpired;
     let info: RefundInfo;
     try {
@@ -458,12 +458,23 @@ export class RefundsServiceImpl
         .exec();
     }
     if (status === RefundStatus.Pending) return;
-    if (refund.status !== RefundStatus.Pending && refund.status !== status) {
-      // Only a PENDING refund changes (PAY-03), but Stripe contradicting a settled refund (e.g. failing
-      // one we showed as REFUNDED) means money may not have moved: loud, for a person to check.
-      // Stripe's code only, never its message.
-      this.logger.error(
-        `Refund ${refund.id as string} (Stripe ${stripeRefundId}) is ${refund.status} but Stripe event ${event.id} reports ${status}${status === RefundStatus.Failed ? ` (stripe:${o.failure_reason ?? 'unknown'})` : ''}; left unchanged, needs a manual check`,
+    // The one extra transition (PAY-03): Stripe can fail a refund it reported as succeeded (e.g. the
+    // card was closed), and then the money did not reach the customer. Only a verified refund.failed,
+    // or a refund.updated that says `failed`, may move REFUNDED -> FAILED.
+    const lateFailure =
+      status === RefundStatus.Failed &&
+      refund.status === RefundStatus.Refunded &&
+      (event.type === 'refund.failed' ||
+        (event.type === 'refund.updated' && o.status === 'failed'));
+    if (
+      refund.status !== RefundStatus.Pending &&
+      refund.status !== status &&
+      !lateFailure
+    ) {
+      // FAILED is final and nothing returns to PENDING: a stale or reordered event (e.g. `succeeded`
+      // delivered after `failed`) changes nothing. Stripe's code only, never its message.
+      this.logger.warn(
+        `Refund ${refund.id} (Stripe ${stripeRefundId}) is ${refund.status} but Stripe event ${event.id} reports ${status}; left unchanged`,
       );
       return;
     }
@@ -474,7 +485,13 @@ export class RefundsServiceImpl
       status === RefundStatus.Failed
         ? `stripe:${o.failure_reason ?? 'unknown'}`
         : undefined,
+      lateFailure ? stripeRefundId : undefined,
     );
+    if (lateFailure) {
+      this.logger.error(
+        `Refund ${refund.id} (Stripe ${stripeRefundId}) was REFUNDED but Stripe event ${event.id} reports it FAILED (stripe:${o.failure_reason ?? 'unknown'}); now FAILED, the customer was told`,
+      );
+    }
   }
 
   /* ---------------------------------------- helpers ---------------------------------------- */
@@ -515,12 +532,24 @@ export class RefundsServiceImpl
     id: Types.ObjectId,
     status: RefundStatus,
     failureReason: string | undefined,
+    lateFailureOf?: string,
   ): Promise<void> {
+    // Normally only PENDING settles. A verified Stripe failure of THIS Stripe refund may also overturn
+    // REFUNDED (never the other way round), in the same atomic update that notifies the owner.
+    const from =
+      status === RefundStatus.Failed && lateFailureOf
+        ? {
+            $or: [
+              { status: RefundStatus.Pending },
+              { status: RefundStatus.Refunded, stripeRefundId: lateFailureOf },
+            ],
+          }
+        : { status: RefundStatus.Pending };
     const updated = await this.refunds
       .findOneAndUpdate(
-        { _id: id, status: RefundStatus.Pending },
+        { _id: id, ...from },
         { $set: { status, ...(failureReason && { failureReason }) } },
-        { new: true, session },
+        { returnDocument: 'after', session },
       )
       .exec();
     if (updated) {
@@ -610,7 +639,7 @@ function notFound(): AppException {
 
 function toDto(r: RefundDocument): RefundDto {
   return {
-    id: r.id as string,
+    id: r.id,
     bookingType: r.bookingType,
     bookingId: r.bookingId.toHexString(),
     amountMinor: r.amountMinor,

@@ -37,6 +37,7 @@ function setup(
       upcoming === null
         ? jest.fn().mockRejectedValue(new Error('bookings unavailable'))
         : jest.fn().mockResolvedValue(upcoming),
+    liveBookingsOf: jest.fn(),
   };
   const service = new DeactivationService(
     users as unknown as Model<User>,

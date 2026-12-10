@@ -5,6 +5,7 @@ import type {
 } from './policies.contract';
 import type { AuthUser, ProviderType, Role } from '../auth/auth.types';
 import type { Page } from '../pagination/pagination';
+import type { BookingType } from './booking.contract';
 
 /* ----------------------------------------------------------------------------------------------
  * Search (FLT-11/FLT-12/FLT-15 by Joudy & Ahmed, HTL-11/HTL-12 by Sandra) reused by itineraries
@@ -171,6 +172,12 @@ export enum AuditAction {
   ResolveReport = 'RESOLVE_REPORT',
   HideContent = 'HIDE_CONTENT',
   DeleteContent = 'DELETE_CONTENT',
+  /** GEN-08 / HTL-01: an admin (not the hotel's moderator) uploaded photos to a hotel (target HOTEL). */
+  AddHotelImages = 'ADD_HOTEL_IMAGES',
+  /** GEN-08 / HTL-01: an admin deleted an uploaded hotel photo (target HOTEL). */
+  RemoveHotelImage = 'REMOVE_HOTEL_IMAGE',
+  /** GEN-08 / FLT-01: an admin set or replaced an airline logo (target AIRLINE); metadata.replaced = there was a previous logo. */
+  SetAirlineLogo = 'SET_AIRLINE_LOGO',
 }
 
 export enum AuditTargetType {
@@ -247,6 +254,22 @@ export interface ConfirmedFlightBooking {
 export interface FlightBookingsLookup {
   /** Bookings on this flight whose status is Confirmed (GEN-11). */
   confirmedBookings(flightId: string): Promise<ConfirmedFlightBooking[]>;
+  /**
+   * FLT-05: whether the flight has ever had a booking, whatever its status now (Pending Payment,
+   * Confirmed, Completed, Cancelled). An Expired hold never became a booking, so it does not count.
+   */
+  hasEverBeenBooked(flightId: string): Promise<boolean>;
+  /**
+   * FLT-05: copy a flight's new times into the Pending Payment and Confirmed bookings that hold it
+   * (the segment times, and the booking's startsAt/endsAt). Completion (GEN-11), the cancellation
+   * window and refund tier (FLT-26), My bookings grouping (FLT-25) and the e-ticket (FLT-23) all read
+   * those copies. Idempotent: returns how many bookings changed, 0 when all were already in sync.
+   */
+  syncFlightTimes(
+    flightId: string,
+    departureUtc: Date,
+    arrivalUtc: Date,
+  ): Promise<number>;
 }
 
 /* ----------------------------------------------------------------------------------------------
@@ -536,6 +559,68 @@ export interface UpcomingBookings {
    * be confirmed by the webhook. Throws on a malformed id (fail closed).
    */
   countUpcomingConfirmed(userId: string, now: Date): Promise<number>;
+  /**
+   * ACC-15: the Confirmed, not yet finished bookings (endsAt after `now`) on one airline (any segment)
+   * or hotel, so a provider deactivation can tell those travellers their booking stays valid.
+   * Throws on a malformed id (fail closed).
+   */
+  liveBookingsOf(
+    providerType: ProviderType,
+    providerId: string,
+    now: Date,
+    session?: ClientSession,
+  ): Promise<ConfirmedFlightBooking[]>;
+}
+
+/* ----------------------------------------------------------------------------------------------
+ * Providers behind a booking (ACC-15). The bookings module provides these; payments asks which
+ * providers a booking depends on (BOOKING_PROVIDERS) to refuse paying for a deactivated one, and the
+ * admin module ends a deactivated provider's unpaid holds (PROVIDER_HOLDS).
+ * -------------------------------------------------------------------------------------------- */
+
+export interface BookingProviderRefs {
+  providerType: ProviderType;
+  /** The hotel, or every airline on the booking's segments. */
+  providerIds: string[];
+}
+
+export interface BookingProviders {
+  /** The providers of a booking, or null when the booking does not exist (or the id is malformed). */
+  providersOf(
+    bookingType: BookingType,
+    bookingId: string,
+  ): Promise<BookingProviderRefs | null>;
+}
+
+export interface ReleasedHold {
+  bookingType: BookingType;
+  bookingId: string;
+  /** The account that held it; it receives the in-app notice. */
+  userId: string;
+}
+
+export interface ProviderHolds {
+  /**
+   * ACC-15: ends every unpaid (Pending Payment) hold on this airline (any segment) or hotel: each goes
+   * to Expired, its seats or nights are given back and its open PaymentIntent is cancelled. One hold
+   * failing is logged and skipped. Returns the holds released. Safe to call again.
+   */
+  releaseHoldsOf(
+    providerType: ProviderType,
+    providerId: string,
+  ): Promise<ReleasedHold[]>;
+}
+
+/**
+ * The payments module provides it under PAYMENT_INTENTS (PAY-01): cancels the PaymentIntent of a hold
+ * that was released before its 10 minutes ended (FLT-06, ACC-15). Never throws: a failure is logged and
+ * the expiry job stays the safety net. Idempotent.
+ */
+export interface PaymentIntents {
+  cancelOpenIntentForBooking(
+    bookingType: BookingType,
+    bookingId: string,
+  ): Promise<void>;
 }
 
 /* ----------------------------------------------------------------------------------------------

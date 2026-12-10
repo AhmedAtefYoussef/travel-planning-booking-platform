@@ -63,6 +63,24 @@ export class RoomsService {
   }
 
   /**
+   * HTL-04/HTL-05: reads one room with its bookable ranges, for the moderator's room page. Scope first
+   * (403 before any read, ACC-11), then the hotel (404). A deactivated hotel and an inactive room stay
+   * readable (ACC-15). Writes nothing.
+   */
+  async findOne(
+    user: AuthUser,
+    hotelId: string,
+    roomId: string,
+  ): Promise<RoomDto> {
+    const hotel = await this.hotels.loadInScope(user, hotelId);
+    const room = await this.rooms
+      .findOne({ _id: roomId, hotelId: hotel._id })
+      .exec();
+    if (!room) throw roomNotFound();
+    return toRoomDto(room);
+  }
+
+  /**
    * HTL-04: adds bookable date ranges. The overlap check and the insert are one atomic update, so two
    * concurrent requests cannot both add overlapping ranges. Ranges are half-open: they may touch.
    */
@@ -93,7 +111,7 @@ export class RoomsService {
       .findOneAndUpdate(
         filter,
         { $push: { availability: { $each: ranges, $sort: { from: 1 } } } },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
       .exec();
     if (room) return toRoomDto(room);
@@ -154,7 +172,7 @@ export class RoomsService {
       .findOneAndUpdate(
         { _id: roomId, hotelId: hotel._id },
         { $set: changes },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
       .exec();
     if (!room) throw roomNotFound();
@@ -517,7 +535,7 @@ export function overlapFieldErrors(ranges: RangeLike[]): FieldError[] {
 
 export function toRoomDto(room: RoomDocument): RoomDto {
   return {
-    id: room.id as string,
+    id: room.id,
     hotelId: room.hotelId.toHexString(),
     number: room.number,
     type: room.type,

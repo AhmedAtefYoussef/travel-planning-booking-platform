@@ -44,7 +44,6 @@ import { RoomsService } from './rooms.service';
 
 /**
  * Rooms of a hotel (HTL-03..HTL-06). Only the moderator assigned to the hotel manages its rooms.
- * Stub auth until ACC-11: x-dev-user `HOTEL_MODERATOR:<userId>:<hotelId>`.
  */
 @ApiTags('Hotels')
 @Controller('hotels/:id/rooms')
@@ -71,6 +70,27 @@ export class RoomsController {
     @Query() query: AvailableRoomsQueryDto,
   ) {
     return this.hotelDetails.availableRooms(hotelId, query);
+  }
+
+  @Get(':roomId')
+  @Roles(Role.HotelModerator)
+  @ApiOperation({
+    summary:
+      'HTL-04, HTL-05 Hotel moderator reads one room with its bookable ranges',
+    description:
+      'Returns the room with its beds, occupancy, price and all its bookable ranges, earliest first. An inactive room is included, and the room stays readable while an admin has deactivated the hotel (ACC-15). Only the moderator assigned to this hotel (403 otherwise, ACC-11); a room that does not belong to the hotel is 404. Changes nothing.',
+  })
+  @ApiParam({ name: 'id', description: 'Hotel id' })
+  @ApiParam({ name: 'roomId', description: 'Room id' })
+  @ApiOkResponse({ type: RoomDto })
+  // 403 is documented by @Roles.
+  @ApiErrorResponses(400, 404)
+  findOne(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) hotelId: string,
+    @Param('roomId', ParseObjectIdPipe) roomId: string,
+  ): Promise<RoomDto> {
+    return this.rooms.findOne(user, hotelId, roomId);
   }
 
   @Post()

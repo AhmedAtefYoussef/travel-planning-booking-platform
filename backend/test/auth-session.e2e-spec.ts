@@ -89,7 +89,7 @@ describe('Logout, refresh and idle expiry (e2e): ACC-06', () => {
 
       // Both cookies are expired with the same path they were set with.
       expect(pick(res, 'access_token')).toMatch(
-        /^access_token=;.*Path=\/api(;|$)/,
+        /^access_token=;.*Path=\/(;|$)/,
       );
       expect(pick(res, 'refresh_token')).toMatch(
         /^refresh_token=;.*Path=\/api\/auth(;|$)/,
@@ -268,6 +268,35 @@ describe('Logout, refresh and idle expiry (e2e): ACC-06', () => {
         .post('/api/auth/login')
         .send({ email: login.email, password: PASSWORD })
         .expect(200);
+    });
+
+    it('refresh does not renew idle time: a timer-driven refresh cannot keep an idle session alive', async () => {
+      const login = await loggedIn();
+      await idleFor(login, 20);
+      const res = await refreshWith(login.refresh).expect(200);
+      const newRefresh = pair(pick(res, 'refresh_token'));
+      const rotated = await sessions.findOne({
+        refreshTokenHash: hashRefreshToken(
+          decodeURIComponent(newRefresh.split('=')[1]),
+        ),
+      });
+      // Still about 20 minutes idle: refresh did not write lastActivityAt.
+      expect(Date.now() - rotated!.lastActivityAt.getTime()).toBeGreaterThan(
+        19 * MINUTE,
+      );
+      // 11 more idle minutes (31 in total) and the refreshed session is dead, refresh included.
+      await sessions.updateOne(
+        { _id: rotated!._id },
+        { $set: { lastActivityAt: new Date(Date.now() - 31 * MINUTE) } },
+      );
+      await refreshWith(newRefresh).expect(401);
+    });
+
+    it('a refresh right after real activity still works', async () => {
+      const login = await loggedIn();
+      await idleFor(login, 29);
+      await me(login.access).expect(200);
+      await refreshWith(login.refresh).expect(200);
     });
 
     it('a request inside the window restarts the 30 minutes', async () => {

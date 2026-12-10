@@ -24,6 +24,8 @@ describe('FlightScheduleNotifier (FLT-05)', () => {
 
   it('notifies every user with a Confirmed booking, linking to their booking', async () => {
     const bookings: FlightBookingsLookup = {
+      syncFlightTimes: jest.fn(),
+      hasEverBeenBooked: jest.fn(),
       confirmedBookings: jest.fn(() =>
         Promise.resolve([
           { bookingId: 'b1', userId: 'u1' },
@@ -55,7 +57,11 @@ describe('FlightScheduleNotifier (FLT-05)', () => {
   it('sends nothing when there are no Confirmed bookings', async () => {
     const notifyMany = jest.fn();
     const notifier = new FlightScheduleNotifier(
-      { confirmedBookings: () => Promise.resolve([]) },
+      {
+        confirmedBookings: () => Promise.resolve([]),
+        syncFlightTimes: jest.fn(),
+        hasEverBeenBooked: jest.fn(),
+      },
       { notify: jest.fn(), notifyMany },
     );
     await expect(notifier.timesChanged(change)).resolves.toBe(0);
@@ -72,6 +78,8 @@ describe('FlightScheduleNotifier (FLT-05)', () => {
   it('logs a notification failure instead of failing the saved edit', async () => {
     const notifier = new FlightScheduleNotifier(
       {
+        syncFlightTimes: jest.fn(),
+        hasEverBeenBooked: jest.fn(),
         confirmedBookings: () =>
           Promise.resolve([{ bookingId: 'b', userId: 'u' }]),
       },
@@ -82,5 +90,31 @@ describe('FlightScheduleNotifier (FLT-05)', () => {
     );
     await expect(notifier.timesChanged(change)).resolves.toBeNull();
     expect(Logger.prototype.error).toHaveBeenCalled();
+  });
+
+  it('syncs the bookings through the lookup and lets a failure through (FLT-05)', async () => {
+    const syncFlightTimes = jest.fn(() => Promise.resolve(2));
+    const notifier = new FlightScheduleNotifier(
+      {
+        confirmedBookings: jest.fn(),
+        syncFlightTimes,
+        hasEverBeenBooked: jest.fn(),
+      },
+      { notify: jest.fn(), notifyMany: jest.fn() },
+    );
+    const dep = new Date('2027-12-01T14:00:00Z');
+    const arr = new Date('2027-12-01T16:15:00Z');
+    await expect(notifier.syncBookings('f1', dep, arr)).resolves.toBe(2);
+    expect(syncFlightTimes).toHaveBeenCalledWith('f1', dep, arr);
+
+    syncFlightTimes.mockRejectedValueOnce(new Error('down'));
+    await expect(notifier.syncBookings('f1', dep, arr)).rejects.toThrow('down');
+  });
+
+  it('skips the sync with a warning before bookings exist', async () => {
+    await expect(
+      new FlightScheduleNotifier().syncBookings('f1', new Date(), new Date()),
+    ).resolves.toBeNull();
+    expect(Logger.prototype.warn).toHaveBeenCalled();
   });
 });

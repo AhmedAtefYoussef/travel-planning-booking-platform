@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
-import { assertOwner } from '../../common/auth/access';
+import { assertOwner, isOwner } from '../../common/auth/access';
 import type { AuthUser } from '../../common/auth/auth.types';
 import { VISIBLE_CONTENT_FILTER } from '../../common/contracts';
 import { AppException } from '../../common/errors/app.exception';
@@ -21,7 +21,7 @@ import { Post } from './schemas/post.schema';
 type CommentLike = Pick<
   Comment,
   'postId' | 'authorId' | 'body' | 'createdAt' | 'updatedAt'
-> & { _id: Types.ObjectId };
+> & { _id: Types.ObjectId; isHidden?: boolean };
 
 /**
  * Comments (BLG-05, BLG-07). Only public posts take comments: published, not hidden, and not written by a
@@ -44,6 +44,42 @@ export class CommentsService {
     const filter = {
       postId: new Types.ObjectId(postId),
       ...VISIBLE_CONTENT_FILTER,
+    };
+    const result = await paginate<Comment, CommentLike>(
+      this.comments,
+      filter,
+      page,
+      { sort: { createdAt: 1 } },
+    );
+    const authors = await this.postsService.authorsOf(
+      result.items.map((c) => c.authorId),
+    );
+    return mapPage(result, (c) => toCommentDto(c, authors));
+  }
+
+  /**
+   * GEN-10: the signed-in reader's view of a post's comments: the visible ones plus the caller's own
+   * hidden ones, flagged `hidden: true`. Other people's hidden comments never appear. A public post is
+   * open to any signed-in user; the author also reaches their own draft or hidden post (as /posts/mine/:id
+   * does), anyone else's answers 404.
+   */
+  async listForReader(
+    user: AuthUser,
+    postId: string,
+    page: number,
+  ): Promise<Page<CommentDto>> {
+    const post = await this.posts
+      .findById(postId, { authorId: 1 })
+      .lean<{ authorId: Types.ObjectId }>()
+      .exec();
+    if (!post) throw postNotFound();
+    if (!isOwner(user, post.authorId)) await this.assertPublicPost(postId);
+    const filter = {
+      postId: new Types.ObjectId(postId),
+      $or: [
+        VISIBLE_CONTENT_FILTER,
+        { authorId: new Types.ObjectId(user.id), isHidden: true },
+      ],
     };
     const result = await paginate<Comment, CommentLike>(
       this.comments,
@@ -98,21 +134,29 @@ export class CommentsService {
       .findOneAndUpdate(
         { _id: comment._id, authorId: comment.authorId },
         { $set: { body } },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
       .exec();
     if (!updated) throw commentNotFound();
     return this.toDto(updated);
   }
 
-  /** BLG-07: the author deletes their own comment; the post's comment count goes down with it. */
+  /**
+   * BLG-07: the author deletes their own comment; the post's comment count goes down with it, unless
+   * an admin had already hidden the comment, which took it out of the count then (GEN-10).
+   */
   async remove(user: AuthUser, commentId: string): Promise<void> {
     const comment = await this.loadOwn(user, commentId);
     await this.connection.transaction(async (session) => {
       const deleted = await this.comments
-        .deleteOne({ _id: comment._id }, { session })
+        .findOneAndDelete(
+          { _id: comment._id },
+          { session, projection: { isHidden: 1 } },
+        )
+        .lean()
         .exec();
-      if (deleted.deletedCount !== 1) throw commentNotFound();
+      if (!deleted) throw commentNotFound();
+      if (deleted.isHidden === true) return;
       await this.posts
         .updateOne(
           { _id: comment.postId, commentCount: { $gte: 1 } },
@@ -174,6 +218,7 @@ function toCommentDto(
     body: comment.body,
     createdAt: comment.createdAt,
     updatedAt: comment.updatedAt,
+    ...(comment.isHidden === true ? { hidden: true as const } : {}),
   };
 }
 

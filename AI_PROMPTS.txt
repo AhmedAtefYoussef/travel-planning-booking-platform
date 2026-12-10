@@ -1476,6 +1476,7 @@ edit, DELETE .../rooms/:roomId, all inside one transaction that first writes the
 conflicts, plus unit and e2e tests. I chose separate /blocks routes over PATCH .../availability because that
 route already replaces the bookable ranges (HTL-05).
 ================================================
+
 ================================================
 Date: 2026-11-18
 Student: Ahmed Atef Youssef
@@ -2661,4 +2662,1481 @@ the requirement IDs from its endpoint summaries, kept only where traceability.md
 The admin, moderation, itineraries, budgets and blog modules were added, and the other rows gained the
 requirements merged since the table was written; the three background jobs are noted. I checked the
 table against the traceability matrix.
+================================================
+
+================================================
+Date: 2026-11-23
+Student: Ahmed Atef Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ACC-19 (TRVL-145)
+Prompt:
+Review the project description, requirements workbook, Jira board and develop branch, then plan and
+implement my Milestone 2 frontend tasks (FE-01, GEN-17, FE-02), starting with the backend change the
+Next.js foundation needs so private pages can be server-rendered.
+How the output was used:
+Claude moved the access_token cookie from path /api to /, so the Next.js server receives the session on
+page requests, and kept refresh_token on /api/auth. It moved cookie writing and clearing into shared
+setAuthCookies and clearAuthCookies helpers used by the auth and users controllers, which also expire the
+old /api copy. It added unit tests for both helpers, updated the e2e cookie assertions and added an ADR-0001
+amendment. I ran the full backend unit and e2e suites.
+================================================
+
+================================================
+Date: 2026-11-23
+Student: Ahmed Atef Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-16 (TRVL-145)
+Prompt:
+Scaffold the Milestone 2 Next.js frontend so every teammate's page can plug in: tooling, CI readiness,
+layered folder structure and the same-origin API rewrite.
+How the output was used:
+Claude scaffolded Next.js 16.4 (App Router, TypeScript, Tailwind v4) in frontend/ with exact versions at
+least two weeks old, read the bundled Next 16 docs (Cache Components, proxy.ts, rewrites) before writing
+config, and added Vitest, Prettier, a typecheck script, ESLint layer rules (app -> features -> shared), a
+zod-validated env module with build-safe defaults, error and not-found boundaries, the /api and /uploads
+rewrites, and Dependabot and lint-staged entries. I ran lint, typecheck, tests and an env-free build, and
+checked that auth cookies pass through the rewrite on port 3001.
+================================================
+
+================================================
+Date: 2026-11-24
+Student: Ahmed Atef Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: TRVL-145
+Prompt:
+Generate the frontend's typed API client from the backend's OpenAPI document.
+How the output was used:
+Claude found that docs/api/openapi.json (last exported 2026-11-17) listed 66 operations while the running
+API documents 141, so frontend types generated from it would miss most endpoints. It re-exported the
+document from the running API in the same format as npm run openapi:export (no endpoint was removed),
+as its own docs PR. I compared the operation lists before and after.
+================================================
+
+================================================
+Date: 2026-11-24
+Student: Ahmed Atef Youssef
+Tool: Claude Code (Claude Opus 5.5, with a Claude Sonnet subagent)
+Related Requirement: GEN-17 (TRVL-116), GEN-02, GEN-03, GEN-04, GEN-05, GEN-11, GEN-16
+Prompt:
+Build the consistent visual design system for the frontend with Tailwind v4 and shadcn/ui: tokens,
+shared components and a usage guide every teammate follows.
+How the output was used:
+Claude initialised shadcn/ui (Radix, pinned versions), placed the primitives in src/shared/ui, and
+defined semantic colour tokens for light and dark themes (ocean-blue brand plus success, warning and info
+status colours) with larger touch targets. A Sonnet subagent wrote the composites (FormField,
+ConfirmDialog, EmptyState, ErrorState, Spinner, PageHeader, Pagination, StatusBadge), their tests, a
+WCAG AA contrast test over the tokens, the /design-system showcase page and docs/frontend/design-system.md.
+I reviewed the components, ran lint, typecheck, 65 tests and the build, and checked the showcase at
+desktop and mobile widths.
+================================================
+
+================================================
+Date: 2026-11-24
+Student: Ahmed Atef Youssef
+Tool: Claude Code (Claude Opus 5.5, with a Claude Sonnet subagent)
+Related Requirement: ACC-19, ACC-10, ACC-11, GEN-02, GEN-13 (TRVL-145)
+Prompt:
+Build the frontend's API client and session handling: typed requests, cookie-only auth, refresh on
+expiry, route protection with correct HTTP statuses, and API field errors on forms.
+How the output was used:
+Claude generated TypeScript types from docs/api/openapi.json at build time (not committed), wrote an
+openapi-fetch client that always sends cookies and refreshes the session once (single-flight) on 401,
+a typed ApiError with code and fieldErrors, a server client that forwards the visitor's cookies, server
+session helpers (getSession, requireUser), a client AuthProvider fed only by GET /auth/me, a safe `next`
+redirect helper, and proxy.ts, which sends guests to /session/refresh (307) and wrong roles to a 404
+before rendering, because with Cache Components a page-level check would answer 200. A Sonnet subagent
+wrote 60 unit tests. I checked the redirects and 404s live against the API.
+================================================
+
+================================================
+Date: 2026-11-24
+Student: Ahmed Atef Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-23 (Dependabot PR #162)
+Prompt:
+Merge the green Dependabot PRs and fix the failing one (pdfkit 0.20 -> 0.21).
+How the output was used:
+Claude found that pdfkit 0.21 still ships CommonJS but now depends on ESM-only packages (fontkit 3,
+@noble/hashes and @noble/ciphers 2, and others), which Node loads at runtime but CommonJS Jest cannot.
+It configured both Jest configs to transform exactly those packages with ts-jest and to map
+unicode-properties' #binary-trie import to its base64 loader, because the Node loader uses
+import.meta.url. I ran the full unit suite with coverage, the e2e suite, and a plain-Node PDF render.
+================================================
+
+================================================
+Date: 2026-11-24
+Student: Ahmed Atef Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-14, GEN-16, ACC-11, ACC-10 (TRVL-145)
+Prompt:
+Continue with the rest of my tasks (the FE-01 app shell).
+How the output was used:
+Claude added a central route table, a role-aware navigation model with tests, a sticky responsive header
+(account menu, mobile sheet menu, skip link) and footer, guarded layouts for every private section
+(proxy.ts plus a server RequireSection check inside Suspense) with placeholder pages naming the story
+that delivers each one, a design-system home page, and the README guide on sections and access. It also
+fixed the ESLint layer rule so routes may import a feature's server entry. I checked each section's HTTP
+status per role against the API and the guest and mobile views in the browser.
+================================================
+
+================================================
+Date: 2026-11-24
+Student: Ahmed Atef Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: PAY-01, PAY-02, GEN-11, FLT-23 (TRVL-146)
+Prompt:
+Continue my plan: finish the FE-02 checkout core (shared pay flow with Stripe) and verify it end to end.
+How the output was used:
+Claude built the shared checkout for held flight and hotel bookings: a pure state machine (policies,
+payment, confirming, confirmed, expired), a hold countdown, the policies step with versioned acceptance,
+the Stripe Payment Element step with decline handling and retry, and confirmation polling with backoff
+until the webhook confirms the booking. It added unit tests for the model and money and time-zone
+formatting, and fixed a build failure where the header's usePathname blocked prerendering of routes with
+dynamic params. I checked the API contract and paid in the browser with Stripe test cards (decline, then
+success) against a throwaway database, which confirmed the booking and served the e-ticket PDF.
+================================================
+
+================================================
+Date: 2026-11-24
+Student: Ahmed Atef Youssef
+Tool: Claude Code (Claude Opus 5.5, Claude Sonnet 5.5 subagent)
+Related Requirement: FLT-19, FLT-21, FLT-22, GEN-06, GEN-02 (TRVL-146)
+Prompt:
+Continue my plan: build the flight checkout details step (PR7) from the search hand-off to the seat hold.
+How the output was used:
+Claude added a pure passenger model that mirrors the API's rules for UX only (age group from the date of
+birth on each leg's local departure date, at least one adult, no more infants than adults, unique
+documents, extra bags capped by the airline policy), the /checkout/flight route that reloads the selected
+flights on the server, and a passenger form with a live price from the quote endpoint that holds the seats
+and continues to the shared pay page. A Sonnet subagent wrote the form and the model tests, which I
+reviewed and adjusted. I checked the quote totals against the API and held a round trip for two adults
+and an infant in the browser against a throwaway database.
+================================================
+
+================================================
+Date: 2026-11-24
+Student: Ahmed Atef Youssef
+Tool: Claude Code (Claude Opus 5.5, Claude Sonnet 5.5 subagent)
+Related Requirement: HTL-16, HTL-17, HTL-18, GEN-02 (TRVL-146)
+Prompt:
+Continue my plan: build the hotel checkout details step (PR8) and close FE-02.
+How the output was used:
+Claude added a pure rooms model that mirrors the API's rules for UX only (stay of 1 to 30 nights, up to
+10 distinct rooms, child ages 0-17, guests within each room's occupancy, at least one adult), a server
+loader that reloads the hotel with the stay dates and marks rooms that are no longer free, the
+/checkout/hotel route, and a configurable platform currency for prices shown before a booking exists.
+A Sonnet subagent wrote the room guests form and the model tests, which I reviewed. I held two rooms,
+paid with a Stripe test card and saw the reservation confirmed, against a throwaway database.
+================================================
+
+================================================
+Date: 2026-11-24
+Student: Ahmed Atef Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-16 (TRVL-146)
+Prompt:
+Fix the HotelBookingRequestDto childrenAges Swagger type so the frontend no longer needs a cast.
+How the output was used:
+Claude added type: [Number] to the childrenAges ApiProperty, updated the committed OpenAPI snapshot for
+that schema only (the full export also reorders unrelated path parameters, which were left out), and
+removed the cast in the frontend's holdHotel call now that the generated type is number[]. I ran the
+backend bookings tests, the OpenAPI contract and architecture checks, and the frontend checks and build.
+================================================
+
+================================================
+Date: 2026-11-24
+Student: Ahmed Atef Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ACC-19 (TRVL-145)
+Prompt:
+Refresh the committed OpenAPI snapshot so it matches what the backend generates.
+How the output was used:
+Claude re-exported docs/api/openapi.json, checked that two exports in a row are identical, and confirmed
+the diff holds only the path-parameter order the current NestJS versions emit and the corrected login
+description (access_token cookie path / since PR #154). It regenerated the frontend types and ran the
+OpenAPI contract check and the frontend typecheck, tests and build.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-08
+Prompt:
+Send the upload body-size fix found while testing activity photos as its own PR, so blog and hotel
+photo uploads get it without waiting for the itinerary PRs.
+How the output was used:
+Claude raised experimental.proxyClientMaxBodySize to 26mb in frontend/next.config.ts. Testing had
+shown that Next.js buffers proxied /api request bodies only up to 10 MB, so a GEN-08 batch of five
+5 MB images was cut off and failed with a 500, while the same batch sent straight to the API
+succeeded. I reran the frontend checks and the build.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-03, GEN-04 (TRVL-155, TRVL-99)
+Prompt:
+Review the project description, the requirements workbook, the Jira board and the develop branch, plan
+my Milestone 2 itinerary tasks (FE-11, FE-12, GEN-04) as small PRs, and build the first one: the
+My itineraries list and the read-only itinerary detail, verified against the running backend.
+How the output was used:
+Claude mapped the itinerary API contract and the frontend conventions, then added the itineraries
+feature (server loaders, page-param and reference-data helpers, list cards, a read-only day view
+grouped by city with subtotals) and the /itineraries/mine and /itineraries/mine/[id] pages with
+empty, error and not-found states. I reviewed the code, ran lint, typecheck, unit tests and the
+build, and checked the pages and the endpoints against a local backend on a throwaway in-memory
+database (never the team Atlas cluster) at 375, 768 and 1280 px.
+================================================
+
+================================================
+Date: 2026-11-24
+Student: Joudy
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FE-06 (TRVL-150): FLT-11, FLT-12, FLT-15, FLT-17
+Prompt:
+Build the flight search, results and flight details pages on the M2 frontend setup, following the
+features/ layering, with the search kept in the URL, local airport times and a direct path to checkout.
+How the output was used:
+Claude wrote features/flights (pure URL parsing and validation, checkout and details links, server
+adapters for search, details and the cached airport list, the form, toolbar, result cards and details
+view) and the /flights and /flights/[id] routes. Unit and component tests found a render loop in the
+first form draft, which was fixed. I reviewed the code and ran lint, typecheck, the tests and the build.
+================================================
+
+================================================
+Date: 2026-11-29
+Student: Karim Walid
+Tool: Claude (Claude Opus 5.5 coordinating Claude Sonnet sub-agents)
+Related Requirement: GEN-03 (TRVL-98)
+Prompt:
+Two sub-agents building FE-05 and FE-10 each extended the shared ConfirmDialog differently; unify the change so
+every destructive action uses one confirmation component and the branches merge cleanly.
+How the output was used:
+Opus merged the two extensions into one GEN-03 change (children, onOpenChange, confirmDisabled) with tests, and
+synced both feature branches to the same file.
+================================================
+
+================================================
+Date: 2026-11-29
+Student: Karim Walid
+Tool: Claude (Claude Opus 5.5 coordinating Claude Sonnet and Haiku sub-agents)
+Related Requirement: FE-05 part 1 (TRVL-149): ACC-17, GEN-07
+Prompt:
+Part 1 of FE-05: the admin overview, the read-only bookings table and the audit log, with filters, pagination and
+loading, empty and error states.
+How the output was used:
+A Sonnet sub-agent built features/admin (zod-parsed GET filter forms kept in the URL, fieldErrors next to inputs,
+tables on desktop and cards on mobile, compact audit metadata, tests) and the Dynamic SSR pages; Opus reviewed it.
+================================================
+
+================================================
+Date: 2026-11-29
+Student: Karim Walid
+Tool: Claude (Claude Opus 5.5 coordinating Claude Sonnet and Haiku sub-agents)
+Related Requirement: FE-10 part 1 (TRVL-154): FLT-25, HTL-20, PAY-03, GEN-06
+Prompt:
+Plan and implement my Milestone 2 Jira tasks following the frontend conventions; part 1 of FE-10: the my-bookings
+lists grouped Upcoming / Past / Cancelled and read-only detail pages with refund status.
+How the output was used:
+Haiku sub-agents mapped the frontend conventions and the API contract; a Sonnet sub-agent built features/bookings
+(zod-parsed URL params, link tabs, cards with airport-local times, detail pages with the PAY-03 refund block, tests)
+and the Dynamic SSR pages; Opus reviewed the Next.js 16 patterns against the existing checkout pages.
+================================================
+
+================================================
+Date: 2026-11-29
+Student: Karim Walid
+Tool: Claude (Claude Opus 5.5 coordinating Claude Sonnet sub-agents)
+Related Requirement: HTL-23 (TRVL-154 needs it)
+Prompt:
+FE-10 must show, edit and delete the user's existing review of a completed stay, but the API could not tell whether
+a reservation has a review; add GET /api/hotel-bookings/:id/review for the owner.
+How the output was used:
+A Sonnet sub-agent added ReviewsService.findForReservation and the owner-only route (same 404 for strangers and
+unknown ids, 404 when no review yet), with unit specs and a new e2e case; Opus reviewed the diff. I approved adding
+the endpoint instead of a frontend workaround.
+================================================
+
+================================================
+Date: 2026-11-29
+Student: Karim Walid
+Tool: Claude (Claude Opus 5.5 coordinating Claude Sonnet and Haiku sub-agents)
+Related Requirement: ACC-15, ACC-13 (TRVL-149 needs it)
+Prompt:
+Plan and implement my Milestone 2 Jira tasks. FE-05 needs to list and pick airlines and hotels, which no endpoint
+offered; add an admin-only, read-only GET /api/admin/providers following the repository's architecture.
+How the output was used:
+A Sonnet sub-agent wrote ProviderDirectoryService (one $unionWith aggregation over the Airline and Hotel read models
+exported by the flights and hotels index.ts, case-insensitive name sort, escaped q), the query DTO, the controller
+route, unit specs and an e2e suite; Opus reviewed the module boundaries and the diff. I approved adding the endpoint
+instead of a frontend workaround.
+================================================
+
+================================================
+Date: 2026-11-24
+Student: Joudy
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-09, ACC-12 (backend startup against the shared database)
+Prompt:
+The backend fails at startup with MongoServerError 85 (index already exists with a different name:
+reporterId_1_targetType_1_targetId_1) and warns about a duplicate index on {"status":1}. Find why and
+propose the smallest code-only fix, without dropping, renaming or changing anything in the database.
+How the output was used:
+Claude found that report.schema.ts names the unique index one_report_per_user_and_item while the shared
+database already has the same index under MongoDB's default name, and that users.status was indexed
+twice. It removed the custom name and the duplicate declaration, and added a read-only npm run db:indexes
+check. I reviewed the change and ran the backend unit tests, lint and the architecture check.
+================================================
+
+================================================
+Date: 2026-11-24
+Student: Joudy
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-03 (FE-07 moderator dashboard)
+Prompt:
+Add a small endpoint that lists an airline moderator's own flights for the FE-07 dashboard: own airline
+only, 10 per page, optional status filter, sorted by departure, with tests and Swagger.
+How the output was used:
+Claude added GET /api/airlines/:id/flights (AirlineFlightsQueryDto, FlightsService.listForAirline) with
+an airlineId + departureUtc index, unit tests for paging, sort, filter, scope and 404, and an e2e spec for
+200/400/401/403/404. I reviewed the code and ran lint, typecheck, unit tests and the architecture check.
+================================================
+
+================================================
+Date: 2026-11-26
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-16 (TRVL-115)
+Prompt:
+Plan my Milestone 2 tasks (FE-08 hotel search, FE-09 hotel dashboard, GEN-16) from the brief, the workbook and Jira,
+then build the shared GEN-16 pieces first so every page gives clear feedback and prevents common input errors.
+How the output was used:
+Claude added describeApiError (error -> title, message and recovery hint, keyed on the API code and status),
+FormAlert and useSave (promoted from FE-07 with the same API), date helpers (todayIn, addDays, nightsBetween,
+validateStay), DateRangeFields, a RouteError for app/error.tsx (Next 16 retry()) and an EmptyState not-found page.
+A Sonnet subagent wrote the tests. I reviewed the diff and ran lint, typecheck, tests and build.
+================================================
+
+================================================
+Date: 2026-11-26
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5 with a Sonnet subagent)
+Related Requirement: FE-08 / HTL-11, HTL-12 (TRVL-152)
+Prompt:
+Build the FE-08 hotel search page: destination (city or country), stay dates, guests and rooms, results
+with price per night and minimum rating filters and sort by price or rating, following the FE-06 flight
+search pattern (criteria in the URL, dynamic SSR, field errors from the API).
+How the output was used:
+Claude wrote the search-params model (the HTL-11 rules mirrored before sending, URL <-> API query, API
+field -> form field mapping) and a Sonnet subagent built the cached destination loader, the search
+loader, the form, the filter toolbar, the result cards, the page and the tests. I reviewed the diff,
+ran lint, typecheck, tests and build, and checked the page in a browser at 375 px and desktop against a
+local in-memory backend seeded with the demo data.
+================================================
+
+================================================
+Date: 2026-11-26
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FE-08 / HTL-11, HTL-12 (TRVL-152)
+Prompt:
+The hotel search PR is very large; split it so the team leader can review it properly (brief 10.5).
+How the output was used:
+Claude split FE-08 search along the feature's layers: the model and data loaders stay in the first PR,
+and this PR adds the presentation layer on top of it (search form, filter and sort toolbar, result
+cards, the results list and the /hotels page). No code changed in the split. I re-ran lint, typecheck,
+tests and build on both branches.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-02, HTL-24 (TRVL-152)
+Prompt:
+Build the FE-08 hotel details page: profile, photos, amenities, check-in/out times, the cancellation
+policy and paginated reviews, linked from the search results, keeping the search for "Back to results".
+How the output was used:
+Claude added the details helpers (cancellation tiers in words, reviews paging, search kept in the URL),
+the profile and reviews loaders, the profile, policies and reviews sections and the /hotels/[id] page with
+its error boundary. I checked the page against the local demo API and ran lint, typecheck, tests and build.
+================================================
+
+================================================
+Date: 2026-12-03
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5, Sonnet review and extraction subagents)
+Related Requirement: all mandatory requirements (TRVL-160)
+Prompt:
+Audit the project end to end: extract the requirements workbook, map the backend and frontend against it and
+the Jira stories, review every completed feature for gaps and defects, fix them with tests, and verify
+backend, frontend and CI.
+How the output was used:
+Subagents extracted the workbook and reviewed four requirement areas (ACC/GEN, FLT, HTL/PAY, ITN/BLG); Claude
+triaged their findings, confirmed each defect in the code, fixed four (separate PRs) and wrote
+docs/requirements/audit-2026-12.md with the remaining gaps and the frontend findings for the story owners.
+I reviewed the report and ran npm run verify (backend) and lint/typecheck/test/build (frontend).
+================================================
+
+================================================
+Date: 2026-12-03
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5, Sonnet review subagents)
+Related Requirement: FLT-05 (TRVL-32)
+Prompt:
+Audit every completed backend feature against the requirements workbook and fix the defects found, with tests (December 2026 compliance audit).
+How the output was used:
+A Sonnet review subagent traced that a flight time edit never reached the bookings' copied times. Claude added FLIGHT_BOOKINGS_LOOKUP.syncFlightTimes (idempotent pipeline update) and called it from the edit before notifying, test first. I reviewed the diff and ran npm run verify on all audit fixes together.
+================================================
+
+================================================
+Date: 2026-12-03
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5, Sonnet review subagents)
+Related Requirement: ACC-12 (TRVL-22)
+Prompt:
+Audit every completed backend feature against the requirements workbook and fix the defects found, with tests (December 2026 compliance audit).
+How the output was used:
+Two review subagents found the budget summary still served a deactivated owner's public itinerary. Claude wrote the failing e2e case, then applied the same deactivated-owner rule as the public itinerary pages. I reviewed the diff and ran npm run verify on all audit fixes together.
+================================================
+
+================================================
+Date: 2026-12-03
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5, Sonnet review subagents)
+Related Requirement: GEN-10 (TRVL-105)
+Prompt:
+Audit every completed backend feature against the requirements workbook and fix the defects found, with tests (December 2026 compliance audit).
+How the output was used:
+A review subagent found hidden comments still counted in commentCount and interactionScore. Claude wrote the failing e2e case and made hide/unhide/delete keep the counters to visible comments only. I reviewed the diff and ran npm run verify on all audit fixes together.
+================================================
+
+================================================
+Date: 2026-12-03
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5, Sonnet review subagents)
+Related Requirement: ACC-15 (TRVL-25)
+Prompt:
+Audit every completed backend feature against the requirements workbook and fix the defects found, with tests (December 2026 compliance audit).
+How the output was used:
+A review subagent found provider deactivation notified only moderators, not travellers with Confirmed bookings. Claude added UPCOMING_BOOKINGS.liveBookingsOf and a traveller notice in the same transaction, with unit and e2e tests. I reviewed the diff and ran npm run verify on all audit fixes together.
+================================================
+
+================================================
+Date: 2026-12-06
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5 review subagent)
+Related Requirement: ACC-10 (TRVL-20)
+Prompt:
+Review all open pull requests against the project brief, the requirements workbook and the linked Jira issues before approving or giving feedback.
+How the output was used:
+While reviewing #231 a subagent found that safeNextPath returned the URL-normalised path, so /.//evil.com became //evil.com (open redirect, already live via /session/refresh). Claude added the normalised-path check and four regression cases; I confirmed the inputs in Node and ran the vitest suite.
+================================================
+
+================================================
+Date: 2026-12-07
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: TRVL-129 (CI: mergeability and Jira sync)
+Prompt:
+Fix the Mergeability workflow startup failure.
+How the output was used:
+Claude read the run annotation: since 2026-12-03 GitHub blocks pull_request_target on public repositories by default, so every Mergeability and Jira sync run on a PR failed at startup. It moved both workflows to pull_request (teammates' same-repository branches get the write token and secrets; forks are skipped, and the develop/main push sweep still covers them) and checked out the base branch so conflicting PRs, which have no merge ref, still run. I reviewed the YAML and watched the PR's own runs.
+================================================
+
+================================================
+Date: 2026-12-06
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5 audit subagents, Sonnet 5.5 fix subagents)
+Related Requirement: ITN-14, ITN-16, ITN-09 (TRVL-78, TRVL-79, TRVL-75)
+Prompt:
+Verify every backend endpoint against the reviewed requirements workbook with parallel audit subagents and fix the gaps found, with tests (December 2026 second compliance audit).
+How the output was used:
+An Opus audit subagent found budget entries and transport costs could be created but never listed back, and city-group subtotals were never converted. A Sonnet subagent added GET /api/itineraries/:id/budgets and /transport-costs (paginated, same read rule as the budget summary) and byCityGroup totals built from the converted per-day totals, with unit and e2e tests. I reviewed the diff and ran npm run verify on all fixes together.
+================================================
+
+================================================
+Date: 2026-12-06
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5 audit subagents, Sonnet 5.5 fix subagents)
+Related Requirement: GEN-06, HTL-09 (TRVL-101, TRVL-54)
+Prompt:
+Verify every backend endpoint against the reviewed requirements workbook with parallel audit subagents and fix the gaps found, with tests (December 2026 second compliance audit).
+How the output was used:
+An Opus audit subagent found flight booking, hold, quote and provider-booking responses gave UTC times only. A Sonnet subagent added airport-local times and IANA zones (one reference lookup per airport, UTC fallback with a warning) and the hotel check-in/out times on the reservation detail. I reviewed the diff and ran npm run verify.
+================================================
+
+================================================
+Date: 2026-12-06
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5 audit subagents, Sonnet 5.5 fix subagents)
+Related Requirement: GEN-10 (TRVL-105)
+Prompt:
+Verify every backend endpoint against the reviewed requirements workbook with parallel audit subagents and fix the gaps found, with tests (December 2026 second compliance audit).
+How the output was used:
+An Opus audit subagent found admins could not read hidden content and authors could not see their own hidden comments. A Sonnet subagent added GET /api/admin/content/:type/:id (view method on each moderation adapter) and GET /api/posts/mine/:id/comments, with tests. I reviewed the diff and ran npm run verify.
+================================================
+
+================================================
+Date: 2026-12-06
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5 audit subagents, Sonnet 5.5 fix subagents)
+Related Requirement: ACC-15, PAY-01 (TRVL-25, TRVL-67)
+Prompt:
+Verify every backend endpoint against the reviewed requirements workbook with parallel audit subagents and fix the gaps found, with tests (December 2026 second compliance audit).
+How the output was used:
+An Opus audit subagent found a hold made before a provider was deactivated could still be paid, and a cancelled flight's released hold kept a payable PaymentIntent. A Sonnet subagent added the PROVIDER_INACTIVE payment gate, late-success refund, release and notice of open holds on deactivation, and PaymentIntent cancellation, with Stripe mocked in tests. I reviewed the diff and ran npm run verify.
+================================================
+
+================================================
+Date: 2026-12-06
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5 audit subagents, Sonnet 5.5 fix subagents)
+Related Requirement: GEN-08 (TRVL-103)
+Prompt:
+Verify every backend endpoint against the reviewed requirements workbook with parallel audit subagents and fix the gaps found, with tests (December 2026 second compliance audit).
+How the output was used:
+An Opus audit subagent found hotel photos and airline logos accepted external URLs that skip the JPG/PNG, 5 MB and stored-on-server checks. A Sonnet subagent restricted new writes to /uploads/<folder>/ URLs; stored legacy links stay readable. I reviewed the diff and ran npm run verify.
+================================================
+
+================================================
+Date: 2026-12-07
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BLG-02, ITN-21 (TRVL-160; public pages need SEO metadata, brief section 9)
+Prompt:
+Raise the metadataBase PR that the review of #238 recommended.
+How the output was used:
+Claude added a validated server-only SITE_URL (default http://localhost:3001, trailing slashes stripped) with unit tests, set metadataBase in the root layout so relative Open Graph images such as /uploads/... become absolute, and documented SITE_URL in frontend/.env.example. I ran lint, typecheck, the vitest suite and next build.
+================================================
+
+================================================
+Date: 2026-12-07
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5 lead, Sonnet 5.5 fix subagents)
+Related Requirement: ACC-05, ACC-06, BLG-09, GEN-02, HTL-11, ITN-21, ITN-26, FLT-05, FLT-19, FLT-21
+Prompt:
+Fix the low-severity risks found by the December 2026 workbook endpoint audit.
+How the output was used:
+Four Sonnet subagents fixed nine low-severity risks in separate worktrees: a stricter rate limit on change-password and account deletion, refresh no longer renewing the 30-minute idle window, author search without the 500-user cap, the health check hiding the replica set in production, sign-in for the diagnostics write and hash demos, hotels without a time zone left out of search, clone-of-clone attribution kept on the original author, a guest budget summary route for public itineraries, a truncated flag on itinerary flights, airports locked once a flight has had any booking, and POST /api/flight-bookings as the brief's summary route. I reviewed every diff, kept four risks open for a decision (late webhook after hold expiry, hotels without check-in/out times, the multi-room price reading, images at post creation) and ran npm run verify on all fixes together.
+================================================
+
+================================================
+Date: 2026-12-07
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5 lead, Sonnet 5.5 fix subagents)
+Related Requirement: PAY-01, PAY-02, HTL-09, HTL-12, BLG-01, GEN-08
+Prompt:
+Resolve the four audit risks left for a decision (late payment webhook, hotels without check-in/out times, the multi-room price reading, images at post creation) by the workbook's exact wording.
+How the output was used:
+Claude decided each case from the requirement text and four Sonnet subagents implemented them in separate worktrees: a payment that succeeded inside the hold is confirmed by the Stripe success time in one atomic Pending Payment update (refunded only if the hold was already released); hotels without check-in/out times cannot be held or have their policies accepted (409 HOTEL_POLICIES_INCOMPLETE); hotel search filters and sorts by the cheapest qualifying room with a new cheapestRoomPerNight field; POST /api/posts also takes up to 5 images as multipart under GEN-08 and creates nothing if one is invalid. I reviewed every diff and ran npm run verify on all of them together.
+================================================
+
+================================================
+Date: 2026-12-07
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ACC-19, GEN-13 (TRVL-112, TRVL-111)
+Prompt:
+Audit the repository end to end against the brief and the workbook, upgrade the CI/CD verification, remediate security vulnerabilities and remove obsolete files.
+How the output was used:
+The audit found that the x-dev-user stub guard trusted every loopback peer, and the Next.js /api rewrite is one, so with AUTH_STUB=true any visitor of the frontend could act as ADMIN. Claude made the stub refuse requests that carry proxy headers (Forwarded, X-Forwarded-For/Host, X-Real-IP) with unit and e2e tests, defaulted AUTH_STUB to false in .env.example, added nosniff, frame, referrer, permissions and production HSTS headers to the Next.js pages, and pinned patched terser and minimatch through scoped npm overrides (npm audit now reports 0 in both apps). Mongoose sanitizeFilter was considered and left off because it would rewrite every legitimate $-operator filter; whitelisted DTOs already block operator injection. I reviewed the diff and ran the backend unit and e2e suites, lint, typecheck and the frontend lint, typecheck, tests and build.
+================================================
+
+================================================
+Date: 2026-12-07
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-13, ACC-19, ACC-10, ACC-11, FLT-11, HTL-11, GEN-04, GEN-17 (TRVL-136)
+Prompt:
+Upgrade the CI/CD workflows to run rigorous automated verification and validation across the backend and frontend against the API specification and the requirements, and remove obsolete files and configuration.
+How the output was used:
+Claude added a check that the committed docs/api/openapi.json (the frontend's typed contract) matches the code, re-ran the frontend job when only that file changes, added Prettier and Vitest coverage thresholds to the frontend job and dropped its obsolete Milestone 2 detection step, and added a fullstack-e2e job: Playwright drives the built Next.js app against the real API on a seeded in-memory MongoDB (search, route protection, httpOnly cookie sessions, the stub-through-proxy regression, page security headers). Test traceability is now blocking and counts frontend and browser tests; GEN-04 and GEN-17 are cited by existing tests. Every action is pinned to a commit SHA with a CI check, Node comes from .nvmrc, the dev-dependency audit is reported in the job summary, frontend/AGENTS.md is no longer tracked and SECURITY.md was added. I reviewed the diff and ran the script tests, both apps' lint, typecheck and tests, the drift check in both directions and the Playwright suite.
+================================================
+
+================================================
+Date: 2026-12-07
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: TRVL-136 (brief sections 10.3 and 10.7)
+Prompt:
+Explain how the stale-branch issue helps the project, then open a PR to make it useful for the final sprint.
+How the output was used:
+Claude noted the report had said "none" every week: merged branches are auto-deleted, and a 14-day idle threshold cannot trigger before the 11/12 deadline, so it missed the eight branches holding unmerged work with no open PR. It moved the report into a tested script, runs it daily with a 3-day threshold, and lists every unmerged branch without a PR, longest idle first, with idle ones flagged. I checked the output against the live branches and a temporary merged ref.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5 lead, Sonnet 5.5 fix subagent)
+Related Requirement: ITN-21, ITN-14, HTL-16, GEN-02
+Prompt:
+Fix the Swagger document of the public budget summary (GET /api/itineraries/public/{id}/budget-summary listed cookie security and 401/403 although guests can call it), remove stale "stub auth until ACC-11" comments, describe the real cookie auth in the Swagger text, and complete the env example.
+How the output was used:
+The class-level Roles(User) of BudgetsController could not be undone by a method-level Public(), so the guest route moved into its own PublicBudgetsController (the PublicItinerariesController pattern): same path, same behaviour, now documented with no security and no 401/403, while every protected budget route keeps its docs. A new unit spec asserts both, and the existing e2e still covers guest 200 and private/hidden/unknown 404. The Swagger description now names the access_token cookie from POST /api/auth/login and mentions x-dev-user only as a dev-only fallback under AUTH_STUB=true; RATE_LIMIT_ENABLED and TRUST_PROXY are now real lines in .env.example (SWAGGER_ENABLED stays commented so production keeps Swagger off by default), and the HTL-16 two-room example now points at GET /api/hotels/{id}/rooms/available. I regenerated docs/api/openapi.json and ran format, lint, typecheck, unit and e2e tests and npm run verify.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5 lead, Sonnet 5.5 fix subagent)
+Related Requirement: PAY-03, PAY-01, PAY-04
+Prompt:
+Fix the defects found in live Stripe test-card testing: a refund that Stripe fails minutes after reporting it succeeded stays REFUNDED (PAY-03), five concurrent payment requests for one hold answer 503 for four of them (PAY-01), and the booking examples show EGP instead of the platform currency (PAY-04).
+How the output was used:
+Claude wrote the failing unit and e2e tests first, then allowed exactly one extra refund transition: REFUNDED to FAILED, only from a verified refund.failed or refund.updated(status=failed) for the same Stripe refund id, in one conditional update that stores the failure reason and notifies the owner once (FAILED never goes back, replays and out-of-order events change nothing). Stripe's idempotency_key_in_use no longer maps to 503: POST /api/payments waits briefly for the payment the concurrent request stores and returns it, else answers 409 PAYMENT_IN_PROGRESS. The fake Stripe can now hold a key in flight. Swagger currency examples now say USD. I reviewed the diff and ran npm run verify, the OpenAPI export and the frontend typecheck.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-07
+Prompt:
+Close the verified GEN-07 gap: when an admin (not the provider's own moderator) uploads or deletes hotel images or sets an airline logo, no audit entry is written. Record those actions in the audit log, test them first, and keep the OpenAPI contract in sync.
+How the output was used:
+Claude added the ADD_HOTEL_IMAGES, REMOVE_HOTEL_IMAGE and SET_AIRLINE_LOGO audit actions. The hotels and airlines services now write the audit entry in the same transaction as the photo or logo update, only when the actor role is ADMIN, and the entry stores image ids only, never file paths or contents, so a moderator's change, a rejected upload or a missing image writes nothing. The new e2e tests in uploads.e2e-spec.ts failed before the change; the OpenAPI contract now lists the three actions in the audit-log filter and response. After review, Claude also listed the three actions in the audit catalogue in docs/architecture/contracts.md, named them in the Swagger descriptions of the three endpoints (OpenAPI re-exported), and added a concurrent double-delete e2e test (one 200, one 404, one audit entry) and an admin removeImage unit test. I reviewed the diff and ran the backend verify (format, lint, typecheck, unit with coverage, e2e, build, OpenAPI check, architecture check) and the frontend typecheck.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-19, FLT-03
+Prompt:
+Fix two defects found in live testing: a passenger name of only spaces passed the flight quote but failed the hold with a raw Mongoose message, and a duplicate flight number returned a 409 that named internal index fields.
+How the output was used:
+Claude trimmed passenger names and document numbers in the DTO before validation, so quote and hold both answer 400 with the same field error, and turned the duplicate-key error on create and edit into one flightNumber field error with code DUPLICATE_KEY. Both fixes have e2e tests that failed first. I reviewed the diff and ran the full verify script.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BLG-06
+Prompt:
+Add a likedByMe flag to every post response (listing and search, detail, my posts, tag page, author page, like and unlike) so the blog UI can render the like toggle. It must be true only when the signed-in caller likes the post, false for guests, without making the public routes require auth, and a list page must use one batched query, never one per post.
+How the output was used:
+Claude added an @OptionalAuth() decorator and an @OptionalUser() parameter decorator: AuthGuard now resolves the cookie session on those public routes and treats a missing, invalid or expired token, a logged-out session or a suspended account as a guest instead of answering 401. PostsService.likedBy runs one find on {userId, postId in page ids}, served by the existing unique {postId, userId} index, so no new index was needed; a guest or an empty page runs no query. LikeStateDto also carries likedByMe. Following a security review it also treats a pending password change as a guest, logs non-JWT failures at warn, and sends Vary: Cookie and Cache-Control: private, no-cache on these routes. It wrote the guard and service unit tests and a blog-liked-by-me e2e suite (guest, liker, another user, mine, tag and author pages, like and unlike, and a spy proving one query per page). I regenerated docs/api/openapi.json and the frontend schema types and ran the backend verify and the frontend typecheck.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5 subagent, Claude Opus 5.5 lead)
+Related Requirement: FLT-01, HTL-01, ACC-13
+Prompt:
+Close FE-8: add the admin's "New airline" and "New hotel" forms on /admin/providers, with client-side validation that mirrors the backend DTOs, server error mapping, tests, and a shortcut to create the new provider's moderator.
+How the output was used:
+Claude added two dialogs on the providers page that call POST /api/airlines and POST /api/hotels through the typed client. They validate name, code, address, city (country and city selects from the cached reference data), star class, description and amenities with the DTO limits, show the API's fieldErrors and a duplicate airline code (409 DUPLICATE_KEY) next to its input, save through the shared useSave flow so offline, 5xx and expired-session errors get the standard wording, disable the buttons while saving, toast on success and refresh the list. After creating, a panel offers "Create moderator for this airline/hotel", which opens the existing create-moderator dialog with that provider and role preselected (the dialog gained optional initialProvider and controlled open, onOpenChange and onCloseAutoFocus props, so it stays mounted, animates out and returns focus to the New airline/New hotel button). Logo and photos are not part of creation because the API accepts only URLs returned by the GEN-08 upload after the provider exists. I reviewed the diff and ran format, lint, typecheck, the vitest suite with coverage and next build.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-17, FLT-21, GEN-08, GEN-16, PAY-01
+Prompt:
+Fix the frontend defects found in the live check: unknown or foreign detail pages answering 200, the flight checkout review missing passengers and baggage, the Date.now prerender warnings on checkout, oversized uploads failing with a plain-text 500, and the duplicate payment request.
+How the output was used:
+Claude made proxy.ts ask the API about a flight, hotel or booking detail page before rendering, so an unknown id or another traveller's booking gets a real 404 with the not-found page and no data, while the rest of the page still streams. It also answers 413 in the API error shape for multipart bodies above the proxy limit, shows each passenger with type and extra bags and the baggage cost line in the checkout review, reads the clock lazily in the passenger form and moves serverApi() to request time with connection() to remove the prerender warnings, shares one in-flight POST /api/payments per booking, and retries once after a second on 409 PAYMENT_IN_PROGRESS. I reproduced the Date.now warning in next dev with and without the change and ran the new Vitest tests, lint, typecheck, coverage, build and the Playwright spec on spare ports.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-13
+Prompt:
+The CI job dependency-audit (backend) fails on two critical advisories in the mongodb driver (GHSA-qmhq-mh7j-xr7c and GHSA-77w5-j825-v4qm, mongodb below 7.8.0), pulled in by mongoose 8. Upgrade to a Mongoose release that uses a fixed driver and adapt the code without changing behaviour.
+How the output was used:
+Claude upgraded mongoose to 9.13.3 (mongodb 7.9) after reading the Mongoose 9 migration guide, and changed only what it affects: the audit-log pre('bulkWrite') hook no longer receives next() and now throws, FilterQuery became QueryFilter, new: true became returnDocument: 'after', and a few typed test fixtures and enum filters were adjusted to the stricter query typing. The seat-hold $inc updates, the unique room-night index, runInTransaction, pagination and timestamps are untouched. I ran the full backend verify (format, lint, typecheck, coverage, e2e on the in-memory replica set, build, OpenAPI check, architecture check) and npm audit --omit=dev --audit-level=high.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-23
+Prompt:
+After the mongoose 9 upgrade CI's backend e2e failed one test, "FLT-23 e-ticket prints a Latin Extended name and replaces an Arabic one with a safe fallback", with the PDF text decoded as replacement characters. It passed locally. Find the root cause and fix it without weakening the test.
+How the output was used:
+Claude reproduced it by rendering the e-ticket with random booking references: about 1 PDF in 200 failed to decode, on any Mongoose version, so the upgrade was not the cause. The test reader (test/support/pdf-text.ts) cut each PDF stream at the first CR LF "endstream" match, which also eats the last byte of a deflate stream when that byte is 0x0D (1 in 256, driven by the random reference in the text). The stream then failed to inflate and its font's CMap came out empty. The reader now cuts streams by their declared /Length, and a new unit test builds a stream ending in 0x0D to cover it. I ran the renderer and e-ticket e2e specs, lint, format, typecheck and the full backend unit suite.
+================================================
+
+================================================
+Date: 2026-12-03
+Student: Abdelrahman Aly
+Tool: Claude Code (Claude Opus)
+Related Requirement: FE-03 (TRVL-147): ACC-01, ACC-04, ACC-05, ACC-07a, ACC-08, ACC-09, ACC-12, ACC-13
+Prompt:
+Build the FE-03 frontend pages on the shared Next.js foundation: registration, login, change password and
+profile, including self-deactivation. Use only the Milestone 1 API with httpOnly cookies, show the API's
+field errors next to the inputs, cover loading, error and empty states, and test everything thoroughly.
+How the output was used:
+Claude added an account feature (forms, pure validation and landing rules, server loaders) and the /login,
+/register, /account and /account/change-password pages. Login shows the generic, locked, suspended and
+429 messages, returns to ?next when the role may open it, and sends a temporary password to the change
+page first; registration logs in right after; the profile sends only changed fields; deactivation asks
+for the password and explains the upcoming-bookings block. I reviewed the code and ran the unit tests,
+lint, typecheck and build three times, then checked the pages against a local backend.
+================================================
+
+================================================
+Date: 2026-12-03
+Student: Abdelrahman Aly
+Tool: Claude Code (Claude Opus)
+Related Requirement: ACC-10 (TRVL-20)
+Prompt:
+Implement ACC-10 in the frontend: a guest who attempts a restricted action (book, review, post) must be
+sent to log in and returned to that action afterwards. Reuse the existing route protection, provide a
+simple way for teammates to apply the rule to buttons on public pages, and test it.
+How the output was used:
+Claude made the header's Log in and Sign up links carry the current page as next, added a
+useRequireSignIn hook (requireSignIn and signInIfUnauthenticated for 401 responses) documented in the
+frontend README, and made the proxy keep next when it sends a temporary password to the change-password
+page. The open-redirect checks of the existing next-path helper were reused and extended with tests. I
+reviewed the diff and confirmed the redirect and return flow in the browser against the local backend.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: ACC-04, ACC-05, ACC-07a, ACC-10, ACC-13
+Prompt:
+Rebase the account pages (#231) onto the latest develop and close the Milestone 2 gaps found in the
+verification: a moderator with a temporary password must be able to finish the forced password change
+and land on their home page, and login, lockout, suspended, return-after-login and checkout must work.
+How the output was used:
+Claude rebased the branch, ran the real API with the built app and found two defects through Playwright:
+login for a pending password change used the API's homePath (the change page itself) as the page to return
+to, and the router cache kept prefetched redirects so the form never left. landingAfterLogin now ignores that
+homePath, the change page is never a target, and the forced change leaves with a full page load. I added
+Playwright specs for guest, login and back (My bookings and a hotel checkout), wrong password, lockout,
+suspension, registration, profile, password change, deactivation and the forced change, and checked the
+lint, typecheck, unit tests with coverage and the production build.
+================================================
+
+================================================
+Date: 2026-12-03
+Student: Abdelrahman Aly
+Tool: Claude Code (Claude Opus)
+Related Requirement: FE-04 (TRVL-148): GEN-01
+Prompt:
+Build the in-app notifications frontend: a header bell with the unread count that polls the API, and a
+notifications page with a paginated list, mark one or all as read, and links to the related booking or
+content. Follow the shared UI kit and the page-size rule, and test it.
+How the output was used:
+Claude added a notifications feature: the bell polls the unread count every 30 seconds while the tab is
+visible and updates at once when items are marked read; the page has All and Unread tabs, 10 per page,
+relative times, mark one or all as read, and opens only same-site links. I reviewed the code, ran the
+tests, lint, typecheck and build, and checked the bell and page with real notifications from a local
+backend.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: GEN-01, ACC-07a
+Prompt:
+Rebase the notifications frontend onto the stacked account pages and the latest develop, and check the
+header bell, the list with pagination of 10, mark read and mark all read against the real API.
+How the output was used:
+Claude rebased the branch onto the rebased account pages and kept the traceability row for GEN-01 with the
+#PR placeholder instead of the closed pull request. The live check showed the bell polling the unread count
+into 403 errors for a moderator whose temporary password is still pending, so the bell now renders and
+polls only after the change. I added a Playwright spec that gives a user 12 notifications through admin
+suspend and reactivate rounds, then checks the count, 10 per page, mark one read, page 2 of the unread tab
+and mark all read, plus the guest redirect, and ran lint, typecheck, unit tests and the build.
+================================================
+
+================================================
+Date: 2026-12-03
+Student: Abdelrahman Aly
+Tool: Claude Code (Claude Opus)
+Related Requirement: FE-15 (TRVL-159): GEN-09, GEN-10
+Prompt:
+Build the admin moderation interface: the list of open reports with dismiss, hide and delete actions
+behind a confirmation, and direct hiding or deletion of posts, comments, reviews and itineraries. Extend
+the existing admin console consistently and test it.
+How the output was used:
+Claude added /admin/reports to the admin feature: reports filtered by status and content type, 10 per
+page, each open report resolvable with an optional note after a confirmation, and a direct moderation
+form by content type and id, with a reusable AdminContentActions component for content pages. Conflicts
+such as an already resolved report or already hidden content get clear messages. I reviewed the code,
+ran the tests, lint, typecheck and build, and resolved real reports against a local backend.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: GEN-10, GEN-09, ACC-14
+Prompt:
+Rebase the admin moderation frontend onto the stacked notifications branch and the latest develop, close the
+gaps from the verification (the admin accounts list shows a raw provider id, GEN-09 and GEN-10 are traced to a
+closed pull request) and check the reports page against the real API.
+How the output was used:
+Claude rebased the branch and kept both sides of the admin API client. The accounts section now looks up each
+moderator's airline or hotel name once through the public provider endpoints and shows it instead of the id,
+keeping the id when a provider cannot be read, with unit tests. The traceability rows for GEN-10 and ACC-14 take
+the #PR placeholder, and GEN-09 is marked partial: report buttons exist for blog posts and comments in #263,
+none for reviews and itineraries. I added a Playwright spec that creates public itineraries, reports them as
+another user, then dismisses one and hides the other as the admin after the confirmations, and ran lint,
+typecheck, unit tests and the build.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-15 (TRVL-152)
+Prompt:
+Add the free rooms for the chosen dates to the hotel page and a room picker that leads to hotel checkout.
+How the output was used:
+Claude added the stay and room-selection model (stay checks, a starting split of guests per room and the
+checkout link, tested against checkout's own parser), the free-rooms loader, the stay form, the paged room
+list and the picker with its selection bar. I checked search -> hotel -> two rooms -> checkout against the
+local demo API and ran lint, typecheck, tests and build.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5 subagent, Claude Opus 5.5 lead)
+Related Requirement: HTL-02, HTL-15, HTL-16
+Prompt:
+Close the hotel detail gaps from the Milestone 2 V&V report on Sandra's room-picker branch: rebase it onto develop, give the hotel page a title that carries the hotel's name, and prove the picked rooms reach the checkout link.
+How the output was used:
+Claude replaced the static page title with generateMetadata that reads the memoised hotel details (a hotel the API hides gets "Hotel not found", an unreachable API a generic title), and added a Playwright spec that opens the seeded hotel from a search, checks the title, picks a free room and checks that the checkout link carries the stay dates and one rooms=<id>:<adults> entry. I ran prettier, lint, typecheck, the Vitest coverage run and the new spec against the in-memory API.
+================================================
+
+================================================
+Date: 2026-11-24
+Student: Joudy
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FE-07 (TRVL-151): FLT-01, FLT-03 to FLT-06, FLT-08, FLT-09, FLT-29
+Prompt:
+Build the airline moderator dashboard on the M2 frontend: airline profile and logo, baggage and refund
+policies, the airline's flights with create/edit and cabins, cancelling a flight behind a confirmation,
+and the bookings and passenger CSV of each flight.
+How the output was used:
+Claude wrote features/airline-dashboard (form schemas mirroring the API rules, server loaders, browser
+mutations, forms, tables and the confirm-before-cancel button) and the /moderator/airline pages with
+dashboard tabs. It found that two backend classes share the Swagger name AirlinePolicyDto, so the policy
+page reads the airline policy with its real shape. I reviewed the code and ran lint, typecheck, the
+tests and the build.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: FLT-01, FLT-03, FLT-04, FLT-05, FLT-06, FLT-08, FLT-09, FLT-29, FLT-30
+Prompt:
+Check the airline moderator dashboard (PR #259) against the Milestone 2 workbook on the latest develop and cover its main workflows with a Playwright spec.
+How the output was used:
+Claude rebuilt the branch against a live seeded API as the demo airline moderator and went through the profile, the flight list, creating a flight (a repeated number shows the API's flightNumber message on that field, an arrival before the departure is refused on the arrival field), adding and editing a cabin, the bookings page, the baggage policy, the cancellation tiers (a repeated threshold is refused) and cancelling a flight behind its confirmation. It added e2e/airline-dashboard.spec.ts for those paths. I reviewed the spec and ran it with lint, typecheck, the coverage run and the build.
+================================================
+
+================================================
+Date: 2026-12-06
+Student: Malak Hussein
+Tool: Claude Code (Claude Opus 5.5, Sonnet and Haiku survey subagents)
+Related Requirement: GEN-14 (TRVL-113)
+Prompt:
+Review the brief, the requirements workbook, the Jira board and develop, then plan and implement my GEN-14 navigation task without conflicting with teammates' open branches; add tests and run Prettier, ESLint, typecheck, tests and the production build.
+How the output was used:
+Claude surveyed the open branches to keep clear of the header files being changed elsewhere, made the most specific menu link the active one, grouped the footer into a site map, and added shared Breadcrumbs, BackLink, useUnsavedChanges and DiscardChangesLink with tests. I reviewed the plan and the diff before committing.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: GEN-14, GEN-03
+Prompt:
+Make the GEN-14 navigation pieces (breadcrumbs, back link, unsaved-changes guard and discard link) work on the pages that exist on develop, keeping the components generic so pages added later can use them.
+How the output was used:
+Claude replaced the "Admin console" buttons on the four admin lists with a breadcrumb trail (Admin, then the list), made the hotel page back link and the booking detail back link use the shared BackLink, added the unsaved-changes guard to the flight and hotel checkout forms and the review form, and put a Cancel control on the checkout forms that asks "Discard your changes?" only when something was typed. It added a Vitest case for the guard and e2e/navigation.spec.ts, and ran the spec on spare ports with lint, typecheck, coverage and the build.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-04 (TRVL-99)
+Prompt:
+Audit the frontend for empty states that lack a friendly message or a next action, and fix the gaps outside the itinerary pages.
+How the output was used:
+Claude found that the admin lists showed the same "none found" text whether nothing existed, the filters matched nothing or the page was past the end, and that flight, hotel and review results had no way out of an empty filtered or past-the-end view. It added a shared admin empty state (clear filters, go to the first page) used by the accounts, audit, bookings and providers lists, and clear-filters and first-page links on the flight, hotel and review results, with RTL tests citing GEN-04. Profile, notifications and moderator pages are still placeholders, so GEN-04 stays partial. I reviewed the diff and ran the frontend format check, lint, typecheck, tests and build and the CI check scripts.
+================================================
+
+================================================
+Date: 2026-12-06
+Student: Karim Walid
+Tool: Claude (Claude Opus 5.5)
+Related Requirement: GEN-03 (TRVL-98)
+Prompt:
+Check whether I have remaining tasks after my PRs merged, then close them out.
+How the output was used:
+Claude found the GEN-03 traceability row had reverted to "Not started" during a merge-conflict resolution, although #193, #194 and #195 are merged. I approved this one-line fix that cites all three PRs and marks the row Done.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: GEN-03
+Prompt:
+Make the GEN-03 traceability row accurate against the current develop before the Milestone 2 review.
+How the output was used:
+Claude listed every place on develop that opens the shared ConfirmDialog (cancel a flight booking or hotel reservation, delete your own review, suspend an account, deactivate a provider) and found that the row marked Done is too strong while the airline dashboard cancel-flight, blog and itinerary deletes are still on open branches. It changed the row to Partial with those examples and kept the PRs #193, #194 and #195. I checked the list against the code and the docs checks.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-01, ITN-20 (TRVL-155)
+Prompt:
+Build the second itinerary slice on top of the list PR: create, edit and delete an itinerary and
+switch it between Public and Private, with field-level errors and a confirmation before deleting.
+How the output was used:
+Claude added the form model (zod rules mirroring the API, a change-only PATCH body), the browser API
+calls, a shared create/edit form, the owner action bar and the /itineraries/mine/new page. A
+subagent wrote the model tests; Claude fixed their types and added form component tests. Browser
+testing found two bugs that were fixed: checkbox ids clashed when a hidden page stayed mounted, and
+API errors on a single country were not shown. I reviewed the code and ran lint, typecheck, tests,
+the build and the flows against a local backend on a throwaway in-memory database.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-03, GEN-04, GEN-16, ACC-11 (TRVL-155)
+Prompt:
+Address Ahmed's review of the my-itineraries PR (#204) in the next PR: keep another user's
+itinerary private on every error status and test it, use a generic message when the API answered,
+give the error states a way to recover, wrap long words on small screens, and correct the GEN-04 note.
+How the output was used:
+Claude moved the status mapping into a pure model helper (400, 403 and 404 are all "not found";
+other failures show the API's message or a generic one through toApiError; "unreachable" only when
+the request threw) with unit and loader tests, added an optional action slot to the shared
+ErrorState for "Try again" links, added break-words to titles, notes and activities, and updated the
+traceability note. While writing the loader tests it found that beforeEach(() => mock.mockReset())
+returns the mock, which Vitest then runs as a cleanup hook; the hook now has a block body.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-01, ITN-20, GEN-16 (TRVL-155)
+Prompt:
+Address Ahmed's review of #217: use the shared GEN-16 helpers for form and toast errors so a lost
+session, an offline save or a conflict keeps its recovery hint, fix the toggle's aria-label and the
+visibility error's aria-describedby, and rebase the branch onto develop.
+How the output was used:
+Claude rebased the branch onto develop (the formatting commit dropped out, develop already had it),
+replaced the hand-written alert with FormAlert + formErrorFor, added an errorText helper on top of
+describeApiError for the toasts and the delete dialog, and fixed the two accessibility nits, with
+tests for the 401 case. I reviewed the diff and ran format, lint, typecheck, tests and the build.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-05, ITN-07, ITN-08, ITN-09 (TRVL-155)
+Prompt:
+Build the day planner on top of the itinerary CRUD PR: add days with a city from the predefined
+list and notes, edit and delete days with confirmation, move days by drag and drop and by buttons,
+and show consecutive same-city days as groups with their subtotals, respecting the 60-day limit.
+How the output was used:
+Claude added the day model (form rules, change-only bodies, drag-and-drop move maths and an
+optimistic regroup shown while a move saves), the day API calls, a city loader, the day form and the
+DayPlanner with @dnd-kit (pinned, installed with npm 11 so the lockfile only gained entries). A
+subagent wrote most model tests. Browser testing found and fixed a hydration mismatch in dnd-kit's
+ids, and confirmed the drag, keyboard, button, rollback-on-error and 60-day paths. I reviewed the
+code and ran lint, typecheck, tests, the build and the flows against a local throwaway database.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-05, ITN-08, GEN-16 (TRVL-155)
+Prompt:
+Address Ahmed's review of #218: when the city list fails, say so in the day dialog with "Try again"
+instead of an empty picker, use the shared GEN-16 helpers for the day form and the planner's toasts,
+keep Edit and Delete disabled while a move is in flight, make the drag handle a ghost Button, and
+add an RTL test for Move up with the optimistic order and its rollback. Rebase onto develop.
+How the output was used:
+Claude rebuilt the branch on the rebased #217 with only its own changes, made loadCitiesFor return
+a failure (any failed page fails the list, no memoisation), showed FormAlert + Try again in the
+day dialog and blocked adding a day without cities, switched the form and toasts to FormAlert,
+formErrorFor and errorText, and added day-planner.test.tsx (optimistic move, rollback with a toast,
+keyboard pick-up, city-list failure). I reviewed the diff and ran format, lint, typecheck, tests and
+the build.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-10, ITN-12, GEN-08 (TRVL-155)
+Prompt:
+Build activities on top of the day planner: add, edit and delete an activity with name,
+description, optional time and optional cost in a supported currency, and attach or remove JPG/PNG
+photos under the shared upload rules (5 MB each, 5 per activity), with confirmation before deleting.
+How the output was used:
+Claude added the activity model (major/minor money conversion per currency decimals, change-only
+PATCH bodies with removeTime/removeCost), the image checks, the activity and image API calls, the
+activity form, the photo manager and the dialogs in the planner. A subagent wrote most model tests.
+Browser testing showed a full 5 x 5 MB batch failing with a 500 because Next.js buffers proxied
+request bodies only up to 10 MB; Claude raised experimental.proxyClientMaxBodySize to 26mb in
+next.config.ts (it helps every GEN-08 upload) and re-ran the test. I reviewed the code and ran
+lint, typecheck, tests, the build and the flows against a local throwaway database.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-10, ITN-12, GEN-08, GEN-16 (TRVL-155)
+Prompt:
+Address Ahmed's review of #219: when the currency list fails, lock the cost and currency fields with
+a FormAlert, and refuse an unknown currency instead of assuming 2 decimals (a JPY cost would be sent
+100 times too large). Use the shared GEN-16 helpers in the activity form and photos, put the photo
+limits on the "Add photos" button, explain the bodySerializer placeholder, and add an RTL test that
+a 6th photo or a GIF sends nothing. Rebase onto the reworked #218.
+How the output was used:
+Claude rebuilt the branch on the new #218 with only its own changes, made loadCurrencies return a
+failure, added digitsLookup (an unknown code has no decimals), a currency error in the schema and a
+cost lock that keeps a saved cost untouched on update, switched the form and photos to FormAlert,
+formErrorFor and errorText, and added model and RTL tests (JPY, locked cost, 6th file, GIF, 401). I
+reviewed the diff and ran format, lint, typecheck, tests and the build.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-21, ITN-20, GEN-04 (TRVL-156, TRVL-99)
+Prompt:
+Build the public itinerary pages on top of the activities PR: search public itineraries by keyword,
+country, city and length (dynamic SSR), show one read-only with author, days, activities and budget
+(ISR), and let a signed-in traveller clone it as a private copy crediting the author.
+How the output was used:
+Claude added the public search model (URL parsing with per-field messages), a cookie-free API
+client, a cached public itinerary loader tagged per itinerary ('use cache', cacheTag, cacheLife) and
+a Server Action that calls updateTag after every owner change, so a Private itinerary leaves public
+view at once (ITN-20). It added the search form, result cards, the clone button and both pages with
+metadata for SEO. A subagent wrote the search model tests. Browser testing with a guest, the owner
+and a second traveller checked search, empty states, validation, cloning, and that making the
+itinerary private or editing it shows up on the public page immediately. I reviewed the code and
+ran lint, typecheck, tests and the build.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-21, ITN-20, GEN-16 (TRVL-156)
+Prompt:
+Address Ahmed's review of #220: shorten the public cache window to about a minute, export
+refreshPublicItinerary for admin moderation, await it on visibility changes and delete and skip it
+without a session, make loadAllCities throw instead of caching an empty list, make the public page
+true ISR with a cookie-free cached body, and add Try again, a canonical URL and the GEN-16 clone
+toast. Rebase onto the reworked #219.
+How the output was used:
+Claude rebuilt the branch on the new #219 with only its own changes, added PUBLIC_CACHE_LIFE (60 s),
+a session check in the action, a non-throwing await before navigation, strict cookie-free city and
+country loaders, and a 'use cache' body component tagged per itinerary (the build shows the route as
+a prerendered shell). On a local in-memory stack I checked that a direct API change shows within
+60 s, a make-private hides the page at once, the canonical and og:url are set, and a JPY cost is
+stored in whole yen. I reviewed the diff and ran format, lint, typecheck, tests and the build.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-25, ITN-26, GEN-04, GEN-06 (TRVL-156, TRVL-99)
+Prompt:
+Build the last itinerary slice: find hotels for a city group's dates and flights to the first
+day's city from a chosen airport, reusing the hotel and flight search, with empty states and
+local flight times.
+How the output was used:
+Claude used the itinerary-scoped endpoints (they apply the ITN-25/26 rules), wrote the loaders,
+plain GET forms, compact result lists and the two dynamic SSR pages, and added "Find hotels" on
+each city group and "Find flights" in the planner. The teammates' result cards could not be reused
+because these endpoints return slimmer items, so the lists link to their hotel and flight pages with
+the stay or passengers prefilled; local times come from their airport list. A subagent wrote the
+query model and its tests. Browser testing with the demo flights and hotel checked results, empty
+states, validation, not-found and 375 px layouts. I reviewed the code and ran all checks.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-25, GEN-04, GEN-16 (TRVL-156)
+Prompt:
+Address Ahmed's review of #222: split it into a hotels PR (ITN-25) and a flights PR (ITN-26), show
+an unexpected-field 400 on the hotels page like the flights page does, use path helpers instead of
+.split('?')[0] for the form actions, and set GEN-04 back to Partial because the other features'
+empty states are not done yet. Rebase onto the reworked #220.
+How the output was used:
+Claude rebuilt #222 on the new #220, applied the fixes, then derived the hotel half by removing the
+flight declarations, exports, tests and the "Find flights" button with small scripts, so the two
+PRs together equal the reviewed code. It added itineraryHotelsPath with tests and the otherProblem
+alert. I reviewed the diff and ran format, lint, typecheck, tests and the build.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-26, GEN-04, GEN-06, GEN-16 (TRVL-156)
+Prompt:
+Second half of the #222 split: flights to the itinerary's first city. Per Ahmed's review, show an
+error with Try again when the airport list fails instead of an empty picker with UTC times (GEN-06),
+read the route arrow as "to" with sr-only text instead of an aria-label on the icon, and use the path
+helper for the form action.
+How the output was used:
+Claude added the flight half back on top of the hotels PR from the reviewed full state (model,
+loader, form, list, page and the "Find flights" button), moved the flight tests into their own file
+citing ITN-26, and applied the three fixes with a test for itineraryFlightsPath. I reviewed the diff
+and ran format, lint, typecheck, tests and the build.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Malak Hussein
+Tool: Claude Code
+Related Requirement: ITN-18, ITN-14 (TRVL-157)
+Prompt:
+Start FE-13 with a read-only budget page: the itinerary's total budget by category, city and day, converted to the user's preferred currency with the rate date, in its own feature module and route so it stays clear of the open itinerary PRs.
+How the output was used:
+Claude built features/budgets (summary and currency loaders, category and currency helpers, the summary view and a no-JavaScript currency picker) and the /itineraries/mine/[id]/budget page with its error boundary, plus unit and component tests. It checked the page against a local API on a throwaway in-memory database (conversion, currency switch, empty state, another user's itinerary, guest redirect, mobile width, and the 503 error page) and rounded the displayed exchange rates after that check. I reviewed the diff before committing the changes.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Malak Hussein
+Tool: Claude Code
+Related Requirement: ITN-14 (TRVL-157)
+Prompt:
+Start FE-13 PR B: let the user add, edit and delete budget entries for each itinerary day on the budget page, using the list endpoint from #240, without changing the itinerary pages.
+How the output was used:
+Claude added the entry form (day, category, amount in the chosen currency's decimals, currency and note), the paged entry list with Edit and a confirmed Delete, the browser-side create, update and delete calls and the server loader for the list, plus unit and component tests. It checked the flow in a browser against a local API on a throwaway in-memory database: adding, the amount check, editing only the changed fields, cancelling and confirming a delete, paging with the currency kept, and mobile width. I reviewed the diff before committing the changes.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Malak Hussein
+Tool: Claude Code
+Related Requirement: ITN-16 (TRVL-157)
+Prompt:
+Start FE-13 PR C: let the user add, edit and delete intercity transport costs (mode, from-city, to-city, amount, currency, day) on the budget page, reusing PR B's form and list patterns.
+How the output was used:
+Claude added the transport form (cities grouped by country from the reference data, a different-city check, the amount in the currency's decimals, and a day that can change), the paged transport list with Edit and a confirmed Delete, the browser-side create, update and delete calls and the server loader, and moved the amount check into one shared function used by both forms, with unit and component tests. It checked the flow in a browser against a local API on a throwaway in-memory database: the same-city check, adding, editing the day and amount, confirming a delete, the intercity total updating, paging the transport list on its own, and mobile width. I reviewed the diff before committing the changes.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: ITN-18, ITN-14, ITN-16, ITN-21
+Prompt:
+Rebase the itinerary and budget frontend PRs onto the latest develop and integrate the budget work with the itinerary pages: link the budget from the itinerary editor, and make the public itinerary page show the budget converted to one currency with the exchange-rate date instead of the raw per-currency total.
+How the output was used:
+Claude put the budget stack on top of the rebased itinerary stack, added a Budget button to the itinerary page header (the budget page stays the one place for the per-day entries, the transport costs and the summary), and replaced the raw budgetTotal on the cached public page with the converted budget from the public budget-summary route, fetched without cookies and tagged with the itinerary's cache tag. A small client component lets a visitor pick another currency, and a signed-in visitor sees their preferred currency. Saving or deleting a budget entry or transport cost now expires the cached public page like the day planner does. It added unit and component tests and a Playwright spec, and checked the pages against a local API and a fake exchange-rate source on throwaway ports. I reviewed the diff before committing it.
+================================================
+
+================================================
+Date: 2026-12-06
+Student: Malak Hussein
+Tool: Claude Code
+Related Requirement: BLG-02 (TRVL-158)
+Prompt:
+Start FE-14 with the blog browse PR: the paged blog listing and the published post page, following the brief's rendering strategies, with tests and a live check against the API. Split search and tag pages (BLG-08, BLG-09) into a second PR so each stays under 800 lines.
+How the output was used:
+Claude built the blog feature (cookie-free loaders, a cached and tagged post loader for ISR, post cards, results states) and the /blog and /blog/[id] pages with SEO metadata, loading, error and not-found states. It checked them against a local API on a throwaway in-memory database at three screen sizes. After the team lead's review it made the post page true ISR (generateStaticParams placeholder; verified a cache HIT on the second visit), shortened the post cache to 5 minutes, threw listing failures to the route error boundary for Retry, restored og:image now that metadataBase exists, used the UI kit Badge and Card, and added loader and PostArticle tests. I reviewed the diff before committing the changes. The changes were reviewed locally and are ready for commit and team-lead review.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: BLG-02, BLG-08, BLG-09, BLG-12
+Prompt:
+Close the blog browse gaps of Milestone 2: keyword search on the listing, clickable tag pages, and the public author page, all typed against the API and rendered as the project brief requires.
+How the output was used:
+Claude added keyword search to /blog (a GET form; the API order by likes plus comments is shown untouched, with a no-results state), a /blog/tags/[tag] page backed by GET /api/tags/{tag}/posts, and a cached /authors/[id] page (cookie-free loader with cacheTag, posts and itineraries paged independently). Tags and author names now link to those pages, Pagination got an optional landmark label, and unit and component tests cover the loaders, paths, query parsing and views.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Malak Hussein
+Tool: Claude Code
+Related Requirement: BLG-05, BLG-06, BLG-07, GEN-09 (TRVL-158)
+Prompt:
+Start the comments PR: implement BLG-05 (comments), BLG-06 (likes), BLG-07 (editing and deleting own comments) and GEN-09 (reporting posts and comments) on the published post page, based on the project requirements and existing code patterns, on a branch built on the blog browse PR, with tests and a live check.
+How the output was used:
+Claude added Client Components to the cached ISR post page so no visitor data enters the shared HTML: a Like toggle that reads the live count, a paged comments section (oldest first, 1-500 characters with a counter, edit and confirm-before-delete for your own comments) and a Report dialog with a required reason. Guests get login links that return to the post; admins see the post read-only. The post response has no "liked by me" field, so the Like button learns it from the API's 409 ALREADY_LIKED; this is reported as a backend gap, not changed. It checked every flow, including the duplicate-report 409, against a local API on a throwaway in-memory database, and ran lint, typecheck, the test suite with coverage, the build and the repo checks. I reviewed the diff before committing the changes.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: BLG-06, GEN-09
+Prompt:
+Close the blog interaction gaps of Milestone 2: the like button must use the likedByMe field the API now returns, and an expired access cookie must not make a signed-in user see the guest view.
+How the output was used:
+Claude replaced the like button's guessing (it started unpressed and learned from a 409) with a read of likedByMe and the live count from GET /api/posts/{id}, taken after a single-flight session refresh because that public endpoint answers an expired cookie with the guest view. The button is disabled until the status is known, still treats 409 ALREADY_LIKED as liked, and the tests cover the pressed start, the refresh order and the failure path.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Malak Hussein
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BLG-03, BLG-04 (TRVL-158)
+Prompt:
+Continue the remaining FE-14 tasks on a separate branch from the latest develop, split into small PRs. First PR: the author's "My posts" page listing their own posts (drafts and admin-hidden ones included) with status, date, likes, comments and tags, and deleting a post after a confirmation. Inspect the existing APIs and frontend patterns first and test everything.
+How the output was used:
+Claude added the blog-editor feature with /blog/mine: a paged list of the author's posts from GET /api/posts/mine with Published, Draft and "Hidden by an admin" badges, the date, like and comment counts and tags, a View link only when readers can see the post, and Delete behind a confirmation dialog that also refreshes the cached public post page. /blog/mine was added to the USER-only sections in roles.ts and the proxy matcher, with a test. Claude wrote unit and component tests and checked the page in a browser against a local API on a throwaway in-memory database. I reviewed the diff before committing the changes.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: BLG-03
+Prompt:
+Make the author's own posts and drafts reachable from the site navigation.
+How the output was used:
+Claude added a My posts link to the signed-in user's navigation (a new ROUTES.myPosts entry, USER role only) so the My posts list, the new post form and the editor can be reached without typing the URL, with a unit test.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Malak Hussein
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BLG-01, BLG-08 (TRVL-158)
+Prompt:
+Second editor PR, on top of the My posts page: let the author write a new post and save it as a draft or publish it, with tags, browser-side checks that match the API's limits, and the API's field errors shown on the matching inputs.
+How the output was used:
+Claude added /blog/mine/new with a react-hook-form and zod form: title up to 150 and body up to 20,000 characters with live counters, and a tag input (Enter, comma or the Add button; lowercased, no repeats, at most 5 of 30 characters). Publish and Save draft send the post to POST /api/posts, then open My posts with a confirmation. The My posts page gained the "Write a post" button. Claude wrote unit and component tests and checked the flow in a browser against the local throwaway stack. I reviewed the diff before committing the changes.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Malak Hussein
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BLG-04, BLG-08 (TRVL-158)
+Prompt:
+Third editor PR, on top of writing a post: let the author edit one of their posts (title, body, tags), publish a draft or move a published post back to drafts, and delete it from the edit page, sending only what changed.
+How the output was used:
+Claude added /blog/mine/[id]/edit, which loads the post from GET /api/posts/mine/{id} (another user's post shows the not-found page). The form now also edits a post: a draft offers Publish and Save draft, a published post Save changes and Move to drafts; only the changed fields go to PATCH /api/posts/{id}, an unchanged form says so instead of saving, and the cached public post page is refreshed. The page shows a notice when an admin has hidden the post, and has a Delete section. The My posts list gained Edit links. Claude wrote unit and component tests and checked the flows in a browser against the local throwaway stack. I reviewed the diff before committing the changes.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Malak Hussein
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BLG-10, GEN-08 (TRVL-158)
+Prompt:
+Third editor PR: photos on a post. Let the author choose photos when writing a post, and add or remove photos on the edit page, checking JPG/PNG, 5 MB each and 5 per post in the browser before upload and showing the API's reason when it refuses.
+How the output was used:
+Claude added a photo picker with previews to the new-post form (sent in the same multipart request, so a refused photo creates nothing) and a Photos section on the edit page that uploads straight away and removes a photo after a confirmation, then refreshes the page and the cached public post. Claude wrote unit and component tests and checked uploads, the 5-photo limit, a refused PDF and removal in a browser against the local throwaway stack. I reviewed the diff before committing the changes.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-01, GEN-08 (TRVL-153)
+Prompt:
+Start the FE-09 hotel moderator dashboard with the parts that need no new endpoint: the dashboard shell,
+and the hotel profile and photos.
+How the output was used:
+Claude added the hotel-dashboard feature (form rules mirroring the API limits, the profile and photos
+forms, the moderator's hotel loader), the dashboard tabs and the /moderator/hotel page, and moved
+NativeSelect into the shared UI kit. I checked every form against the local demo API as the demo hotel
+moderator and ran lint, typecheck, tests and build.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-09, HTL-10 (TRVL-153)
+Prompt:
+Add the hotel policies tab to the dashboard: check-in/check-out times and the cancellation refund tiers.
+How the output was used:
+Claude added the policies rules (HH:mm times, unique whole-day thresholds, 0-100% refunds) with a live
+refund preview, the policies form and the /moderator/hotel/policies page. I checked saving and the
+repeated-threshold error against the local demo API and ran lint, typecheck, tests and build.
+================================================
+
+================================================
+Date: 2026-12-06
+Student: Joudy
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-15 (TRVL-114)
+Prompt:
+Run read-only responsive and keyboard checks of the flight pages at 375, 768 and 1280 px, classify the
+findings by severity, then fix the ones I chose for GEN-15: keep the search on Back to search, fold the
+search form on phones once there are results, and use real section headings.
+How the output was used:
+Claude found the issues in the live browser and wrote backToSearchHref (rebuilds the link from the parsed
+search, so it can only point to /flights), the SearchPanel with a one-line summary and Edit search, and h2/h3
+headings, with unit and component tests, plus docs/frontend/usability.md. I chose the scope, ran lint,
+typecheck, the tests and the build, and checked every fix on my laptop at the three widths.
+================================================
+
+================================================
+Date: 2026-12-07
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-08, HTL-22 (TRVL-153)
+Prompt:
+Add the room calendar (each room's status per night) and the reservations list to the hotel dashboard.
+How the output was used:
+Claude added the calendar and reservations helpers (window in the URL, status words and letters, status
+filter), their loaders, the calendar grid and reservations list, and the two dashboard tabs. I checked a
+blocked night, an unpaid hold, the filters and the 375 px layout against the local demo API and ran lint,
+typecheck, tests and build.
+================================================
+
+================================================
+Date: 2026-12-07
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-03, HTL-05 (TRVL-153)
+Prompt:
+Build the hotel rooms editor with the endpoints that exist today (no new backend endpoint), starting with
+the rooms list, adding a room and editing an active room.
+How the output was used:
+Claude added the room rules (API limits, prices in minor units), the room loaders (the calendar's room
+list joined to the hotel page's room details), the API calls, the rooms list, the add and edit forms and
+three pages. I checked them as the demo hotel moderator against the local demo API and ran lint,
+typecheck, tests and build.
+================================================
+
+================================================
+Date: 2026-12-07
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-04, HTL-06 (TRVL-153)
+Prompt:
+Finish the rooms editor: add bookable dates, block and unblock nights, deactivate, reactivate and delete a
+room, each behind the API's rules.
+How the output was used:
+Claude added the date-range rules (after today, up to 366 nights), the range and status API calls, the
+dates and status actions on the room page, and plain wording for refusals (overlaps, held nights, a room
+that was reserved). I walked through every action as the demo hotel moderator against the local demo API
+and ran lint, typecheck, tests and build.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5 subagent, Claude Opus 5.5 lead)
+Related Requirement: HTL-04, HTL-05, HTL-06
+Prompt:
+Close the hotel dashboard gaps from the Milestone 2 V&V report on Sandra's stacked branches: rebase the whole stack onto develop, then add the missing edit of a room's existing bookable date ranges (HTL-05, PATCH /api/hotels/{id}/rooms/{roomId}/availability), which had no UI.
+How the output was used:
+Claude added a "Bookable dates" panel to the room page that lists the room's upcoming ranges, changes or removes one by sending the whole list with that one change, and adds more, with the overlap rule checked before sending and the API's 409 reason (a booked or held night would fall outside) shown as it is; removal asks first. The room page hands the panel the room's ranges; the panel only writes when the moderator changes something. I covered it with Vitest tests and a Playwright spec that adds a room, adds, overlaps, changes and removes a range and deletes the room, and ran prettier, lint, typecheck, coverage and build.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5 subagent, Claude Opus 5.5 lead)
+Related Requirement: HTL-04, HTL-05
+Prompt:
+Replace the room page's read of a room's bookable ranges, which sent a no-op PATCH of the room's numbers: it could revert a newer edit, failed for a deactivated hotel (ACC-15) and for older values. Add a real read of one room to the API and use it.
+How the output was used:
+Claude added GET /api/hotels/{id}/rooms/{roomId} for the hotel moderator (inactive rooms included, readable while the hotel is deactivated, 403 for another hotel's moderator, 404 for a room that is not the hotel's), with unit and e2e tests, and regenerated the OpenAPI file. The room page now reads the room with it and gives the ranges to the Bookable dates panel, which no longer loads anything or sends a PATCH when it opens. I reworded the earlier commit and its entry above so they no longer describe the no-op PATCH, and ran the backend verify script and the frontend prettier, lint, typecheck, coverage and build.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-16 (TRVL-115)
+Prompt:
+Do the GEN-16 responsive pass on the merged hotel pages: check every state at phone, tablet and desktop
+widths, fix what is missing and keep it from regressing.
+How the output was used:
+Claude loaded the hotel search (empty, results, refused filters, bad dates, no results) and the details page
+(reviews pages, unknown hotel) at 375, 768 and 1280 px against the local demo API and found no sideways
+scrolling. It found that a past check-in hid a backwards check-out, so the stay check now reports both at once,
+with a unit test, and added a Playwright spec that guards the widths and that message. I read the screenshots
+and ran lint, typecheck, tests, build and the new spec.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ACC-15
+Prompt:
+ACC-15 says affected parties receive an in-app notification when an admin deactivates or reactivates a hotel or airline. Check that travellers holding Confirmed bookings with the provider are notified on both deactivate and reactivate, deduplicate users, keep it inside the existing notification flow, and extend the unit and e2e tests (cancelled bookings and uninvolved users must get nothing).
+How the output was used:
+Claude found that deactivation already notified travellers but reactivation only notified moderators. It made the traveller lookup (live Confirmed bookings that have not ended) run for both directions, added a reactivation notice that says the booking was never affected, notified each traveller once even with several bookings, updated the Swagger descriptions and regenerated the OpenAPI file. Unit and e2e tests cover confirmed, cancelled and uninvolved users; lint, format, typecheck and the test suites pass.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-13
+Prompt:
+Apply all open Dependabot updates in one PR (backend mongodb-memory-server 12 and dev tooling, frontend next, dev tooling, radix-ui, @hookform/resolvers and lucide-react) so they can be closed together, and confirm the dev-only mongodb below 7.8.0 critical alert is cleared.
+How the output was used:
+Claude read each Dependabot diff for the exact versions, applied them to backend/package.json and frontend/package.json, regenerated both lockfiles with npm install, and ran npm ci, lint, format check, typecheck, unit tests and build in each package. In the backend, npm ls mongodb shows only 7.9.1 (mongoose) and 7.10.0 (mongodb-memory-server-core), and npm audit and npm audit --omit=dev report 0 vulnerabilities.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: TRVL-160 (GEN-13)
+Prompt:
+Audit the repository before the Milestone 2 release: force-pushes to teammates' branches and PRs merged with failing CI slipped in under deadline pressure. Stabilise branches without destructive history rewrites and make sure every merged PR passes its required checks.
+How the output was used:
+Claude found the force-push events on feature branches and four PRs merged on 2026-12-02 with pr-governance red, and drafted two CONTRIBUTING rules: rebase or force-push only your own branch while no one depends on it (merge develop into shared or stacked branches), and merge only on green required checks. Claude checked the wording against the existing workflow section; the team leader reviews it in the PR.
+================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-09
+Prompt:
+GEN-09 says a registered user can report a post, comment, review or itinerary with a reason, at most once per item. The UI only reports posts and comments. Add the Report control to hotel reviews and public itineraries by reusing the existing ReportButton, matching the blog's behaviour (reason, confirmation, toast, already-reported 409, shared error helpers), and add unit tests.
+How the output was used:
+Claude moved the generic report button, rules and API call out of the blog feature into a new moderation feature (the blog imports it from there, no duplicate), added REVIEW and ITINERARY targets, and a ReportAction wrapper that shows guests a login link back to the page and hides the control from the item's own author and from non-USER roles. It is placed on each hotel review and on the public itinerary page. Unit tests cover the placements and the moved rules; lint, format, typecheck and the frontend tests pass. I checked the targetType values against the backend contract.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Malak Hussein
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-14 (TRVL-113)
+Prompt:
+Finish my GEN-14 navigation task now that #258 and the blog editor are in develop: add "Write a post" to the navigation and guard the post editor against losing unsaved changes with the shared helpers.
+How the output was used:
+Claude added ROUTES.newPost, used ROUTES.myPosts and ROUTES.newPost for the editor paths and added "Write a post" to the signed-in user's navigation, so only the most specific link is marked current. In the post form, Cancel now uses DiscardChangesLink and the form calls useUnsavedChanges while a field is edited or a photo is picked and no save is running. A browser check showed the signed-in header already overflowed between 768 and about 900 px, pushing the account menu off screen, so the full header now starts at 1024 px with the menu sheet below that. Claude wrote unit tests for the link and the guard and checked in a browser against a local API on a throwaway in-memory database at 375, 768, 1024 and 1280 px. I reviewed the diff before committing the changes.
 ================================================

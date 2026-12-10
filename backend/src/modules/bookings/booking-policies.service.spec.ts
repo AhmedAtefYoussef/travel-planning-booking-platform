@@ -18,8 +18,8 @@ const hotel: HotelPolicySnapshot = {
   hotelId: new Types.ObjectId().toHexString(),
   hotelName: 'Nile View',
   cancellationTiers: [],
-  checkInTime: null,
-  checkOutTime: null,
+  checkInTime: '14:00',
+  checkOutTime: '12:00',
 };
 const version = policiesVersion({ hotel });
 
@@ -121,6 +121,45 @@ describe('BookingPoliciesService: PAY-02', () => {
     ).rejects.toMatchObject({
       code: 'CONFLICT',
     });
+  });
+
+  it.each([
+    ['check-in', { checkInTime: null }],
+    ['check-out', { checkOutTime: null }],
+    ['both', { checkInTime: null, checkOutTime: null }],
+  ])(
+    'refuses acceptance with 409 HOTEL_POLICIES_INCOMPLETE when the hotel has no %s time',
+    async (_name, missing) => {
+      const incomplete = { ...hotel, ...missing };
+      const { service, hotels } = setup([booking()], 1, incomplete);
+      await expect(
+        service.accept(
+          user,
+          BookingType.Hotel,
+          id,
+          { accepted: true, version: policiesVersion({ hotel: incomplete }) },
+          NOW,
+        ),
+      ).rejects.toMatchObject({
+        status: 409,
+        code: 'HOTEL_POLICIES_INCOMPLETE',
+      });
+      expect(hotels.updateOne).not.toHaveBeenCalled();
+    },
+  );
+
+  it('accepts when the hotel has both times (unchanged behaviour)', async () => {
+    const { service, hotels } = setup([booking()]);
+    await expect(
+      service.accept(
+        user,
+        BookingType.Hotel,
+        id,
+        { accepted: true, version },
+        NOW,
+      ),
+    ).resolves.toMatchObject({ accepted: true });
+    expect(hotels.updateOne).toHaveBeenCalledTimes(1);
   });
 
   it('answers 404 for a malformed id without reading the database', async () => {

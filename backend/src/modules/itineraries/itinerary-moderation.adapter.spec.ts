@@ -127,4 +127,33 @@ describe('ItineraryModerationAdapter: GEN-09, GEN-10 itineraries as moderatable 
     await expect(adapter.remove(ID.toHexString(), SESSION)).resolves.toBeNull();
     expect(activities.deleteMany).not.toHaveBeenCalled();
   });
+
+  it('GEN-10 view returns a hidden private itinerary with its title (owner as author)', async () => {
+    const at = new Date('2026-11-18T10:00:00Z');
+    const { adapter } = setup({
+      _id: ID,
+      ownerId: OWNER,
+      title: 'Cairo',
+      isHidden: true,
+      createdAt: at,
+      updatedAt: at,
+    });
+    await expect(adapter.view(ID.toHexString())).resolves.toEqual({
+      id: ID.toHexString(),
+      authorId: OWNER.toHexString(),
+      isHidden: true,
+      createdAt: at,
+      updatedAt: at,
+      title: 'Cairo',
+      text: 'Cairo',
+    });
+  });
+
+  it('GEN-10 view is null for an unknown id, and a malformed id is not even queried', async () => {
+    const { adapter, itineraries } = setup(null);
+    await expect(adapter.view(ID.toHexString())).resolves.toBeNull();
+    itineraries.findById.mockClear();
+    await expect(adapter.view('nope')).resolves.toBeNull();
+    expect(itineraries.findById).not.toHaveBeenCalled();
+  });
 });

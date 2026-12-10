@@ -542,6 +542,14 @@ describe('Fixed page size of 10 on every list (vv): GEN-05', () => {
       },
     },
     {
+      // FLT-03 / FE-07: the airline's own flights, for its moderator's dashboard.
+      url: `/api/airlines/${VV_AIRLINE}/flights?`,
+      docPath: '/api/airlines/{id}/flights',
+      headers: {
+        'x-dev-user': `AIRLINE_MODERATOR:6af0f1c2c77901aa9f228702:${VV_AIRLINE}`,
+      },
+    },
+    {
       // HTL-22: the reservations of a hotel, for its moderator.
       url: `/api/hotels/${VV_HOTEL}/reservations?`,
       docPath: '/api/hotels/{id}/reservations',
@@ -567,6 +575,8 @@ describe('Fixed page size of 10 on every list (vv): GEN-05', () => {
       url: '/api/hotels/search?cityId=cairo&checkIn=2028-03-01&checkOut=2028-03-03&guests=1&',
     },
     { url: '/api/admin/audit-logs?', headers: { 'x-dev-user': 'ADMIN' } },
+    // ACC-15, ACC-13: every airline and hotel, for admins.
+    { url: '/api/admin/providers?', headers: { 'x-dev-user': 'ADMIN' } },
     // ACC-17: every flight booking and hotel reservation, for admins.
     { url: '/api/admin/bookings?', headers: { 'x-dev-user': 'ADMIN' } },
     // GEN-10: the admin report queue (OPEN by default).
@@ -594,6 +604,12 @@ describe('Fixed page size of 10 on every list (vv): GEN-05', () => {
     {
       // BLG-03: the caller's own posts.
       url: '/api/posts/mine?',
+      headers: { 'x-dev-user': 'USER:6af0f1c2c77901aa9f228701' },
+    },
+    {
+      // GEN-10: the signed-in reader's view of a post's comments (own hidden ones included).
+      url: `/api/posts/mine/${VV_COMMENTED_POST}/comments?`,
+      docPath: '/api/posts/mine/{id}/comments',
       headers: { 'x-dev-user': 'USER:6af0f1c2c77901aa9f228701' },
     },
     // BLG-08: the posts behind a tag link.
@@ -624,6 +640,18 @@ describe('Fixed page size of 10 on every list (vv): GEN-05', () => {
       docPath: '/api/itineraries/{id}/flights',
       headers: { 'x-dev-user': `USER:${ITN_USER}` },
       envelope: (body) => body.outbound as Record<string, unknown>,
+    },
+    {
+      // ITN-14: the itinerary's budget entries.
+      url: `/api/itineraries/${ITN_ID}/budgets?`,
+      docPath: '/api/itineraries/{id}/budgets',
+      headers: { 'x-dev-user': `USER:${ITN_USER}` },
+    },
+    {
+      // ITN-16: the itinerary's intercity transport costs.
+      url: `/api/itineraries/${ITN_ID}/transport-costs?`,
+      docPath: '/api/itineraries/{id}/transport-costs',
+      headers: { 'x-dev-user': `USER:${ITN_USER}` },
     },
   ];
   /**
@@ -676,6 +704,12 @@ describe('Fixed page size of 10 on every list (vv): GEN-05', () => {
   });
 
   beforeAll(async () => {
+    // The airline of VV_FLIGHT, so its moderator's flight list (FLT-03) finds it.
+    await app.get<Model<unknown>>(getModelToken('Airline')).create({
+      _id: VV_AIRLINE,
+      name: 'VV Paging Air',
+      code: 'VVP',
+    });
     await app.get<Model<unknown>>(getModelToken('Flight')).create({
       _id: VV_FLIGHT,
       airlineId: VV_AIRLINE,
@@ -979,13 +1013,12 @@ describe('Backend enforcement and salted hashes (vv): GEN-13', () => {
         // ITN-21: guests search and view public itineraries (read-only).
         'GET /api/itineraries/public/search',
         'GET /api/itineraries/public/:id',
+        'GET /api/itineraries/public/:id/budget-summary',
         // PAY-01: Stripe calls it without a session; the Stripe-Signature check is its authentication.
         'POST /api/payments/webhook',
         'POST /api/diagnostics/validation',
         'GET /api/diagnostics/rows',
-        'POST /api/diagnostics/records',
         'GET /api/diagnostics/records/:id',
-        'POST /api/diagnostics/password-hash',
       ].sort(),
     );
   });
@@ -1278,6 +1311,7 @@ describe('Swagger contract as an evaluator sees it (vv): GEN-02', () => {
     expect(accepted.sort()).toEqual(
       [
         'PATCH /api/flights/{id} [invalid]',
+        'POST /api/flight-bookings [invalid]',
         'POST /api/flight-bookings/hold [invalid]',
         'POST /api/flight-bookings/quote [invalid]',
         'PATCH /api/hotels/{id}/rooms/{roomId}/availability [overlapping]',

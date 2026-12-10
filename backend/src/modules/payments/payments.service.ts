@@ -4,12 +4,19 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { assertOwner, isOwner } from '../../common/auth/access';
 import { AuthUser, Role } from '../../common/auth/auth.types';
+import { ProviderType } from '../../common/auth/auth.types';
 import {
+  AIRLINE_STATUS,
   assertPayable,
+  BOOKING_PROVIDERS,
   BookingType,
   FLIGHT_PAYABLE_BOOKING,
   HOTEL_PAYABLE_BOOKING,
+  HOTEL_STATUS,
+  type BookingProviders,
   type PayableBooking,
+  type PaymentIntents,
+  type ProviderStatus,
 } from '../../common/contracts';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
@@ -27,6 +34,7 @@ import {
   STRIPE_GATEWAY,
   StripeApiError,
   type IntentStatus,
+  type PaymentIntentInfo,
   type StripeGateway,
   type StripeWebhookEvent,
 } from './stripe-gateway';
@@ -42,6 +50,12 @@ export const JOB_BATCH = 100;
 const MAX_BACKOFF_MS = 60 * 60_000;
 
 const OPEN = [PaymentStatus.RequiresPayment, PaymentStatus.Failed];
+
+/** Stripe's answer to a request whose idempotency key another request is still using. */
+const KEY_IN_USE = 'idempotency_key_in_use';
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms));
 
 /** One answer for an unknown id and for someone else's payment, so a stranger learns nothing (ACC-11). */
 const PAYMENT_NOT_FOUND = 'Payment not found';
@@ -64,8 +78,10 @@ class EventReplay extends Error {}
  * themselves (recording, the Stripe outbox and refund.* events) belong to RefundsServiceImpl (PAY-03).
  */
 @Injectable()
-export class PaymentsService {
+export class PaymentsService implements PaymentIntents {
   private readonly logger = new Logger(PaymentsService.name);
+  /** Waits (ms) between looks for the payment a concurrent request is creating; bounded, ~1.5 s in all. */
+  private readonly keyInUseWaitsMs: readonly number[] = [100, 200, 400, 800];
 
   constructor(
     @InjectModel(Payment.name) private readonly payments: Model<Payment>,
@@ -76,6 +92,9 @@ export class PaymentsService {
     @Inject(HOTEL_PAYABLE_BOOKING) private readonly hotels: PayableBooking,
     private readonly config: ConfigService<EnvironmentVariables, true>,
     private readonly refunds: RefundsServiceImpl,
+    @Inject(BOOKING_PROVIDERS) private readonly providers: BookingProviders,
+    @Inject(AIRLINE_STATUS) private readonly airlines: ProviderStatus,
+    @Inject(HOTEL_STATUS) private readonly hotelStatus: ProviderStatus,
   ) {}
 
   /* ------------------------------------- user endpoints ------------------------------------- */
@@ -103,6 +122,7 @@ export class PaymentsService {
       user.id,
     );
     assertPayable(booking, { now, platformCurrency: this.platformCurrency() });
+    await this.assertProviderActive(bookingType, bookingId);
     const forBooking = {
       bookingType,
       bookingId: new Types.ObjectId(bookingId),
@@ -119,16 +139,46 @@ export class PaymentsService {
     const generation = await this.payments
       .countDocuments({ ...forBooking, status: { $nin: OPEN } })
       .exec();
-    const intent = await this.gateway(
-      `creating a PaymentIntent for ${bookingType} booking ${bookingId}`,
-      () =>
-        this.stripe.createPaymentIntent({
-          amountMinor: booking.amountMinor,
-          currency: booking.currency,
-          metadata: { bookingType, bookingId, userId: user.id },
-          idempotencyKey: `checkout:${bookingType}:${bookingId}:${generation}`,
-        }),
-    );
+    const createIntent = (): Promise<PaymentIntentInfo | null> =>
+      this.gateway(
+        `creating a PaymentIntent for ${bookingType} booking ${bookingId}`,
+        async () => {
+          try {
+            return await this.stripe.createPaymentIntent({
+              amountMinor: booking.amountMinor,
+              currency: booking.currency,
+              metadata: { bookingType, bookingId, userId: user.id },
+              idempotencyKey: `checkout:${bookingType}:${bookingId}:${generation}`,
+            });
+          } catch (e) {
+            // A concurrent request holds this key right now: not an outage, see below.
+            if (e instanceof StripeApiError && e.code === KEY_IN_USE) {
+              return null;
+            }
+            throw e;
+          }
+        },
+      );
+    let intent = await createIntent();
+    // Stripe answers `idempotency_key_in_use` while another request is still creating the SAME
+    // PaymentIntent. That request will store the payment, so wait briefly (bounded) and hand back its
+    // open payment; never a 503, which would claim Stripe is down.
+    for (const wait of this.keyInUseWaitsMs) {
+      if (intent) break;
+      await sleep(wait);
+      const open = await this.payments
+        .findOne({ ...forBooking, status: { $in: OPEN } })
+        .exec();
+      if (open) return this.view(open, booking.reference, true, now, true);
+      intent = await createIntent();
+    }
+    if (!intent) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCode.PAYMENT_IN_PROGRESS,
+        'A payment for this booking is being created by another request. Try again in a moment',
+      );
+    }
     try {
       const [created] = await this.payments.create([
         {
@@ -180,6 +230,10 @@ export class PaymentsService {
       user.id,
     );
     assertPayable(booking, { now, platformCurrency: this.platformCurrency() });
+    await this.assertProviderActive(
+      payment.bookingType,
+      payment.bookingId.toHexString(),
+    );
     if (payment.status === PaymentStatus.RequiresPayment) {
       return this.view(payment, booking.reference, true, now, true);
     }
@@ -237,7 +291,7 @@ export class PaymentsService {
           $unset: { lastError: 1 },
           $inc: { attempts: 1 },
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .exec();
     // Another retry (or a webhook) moved it first: show where it is now.
@@ -347,6 +401,12 @@ export class PaymentsService {
    */
   private async onSucceeded(event: StripeWebhookEvent): Promise<void> {
     const intentId = event.data.object.id!;
+    // PAY-01: the booking is confirmed when the payment succeeded inside the hold, however late this
+    // event is processed. The signature is verified, so Stripe's `created` (seconds) is trusted.
+    const paidAt =
+      typeof event.created === 'number'
+        ? new Date(event.created * 1000)
+        : undefined;
     let refundFor: Types.ObjectId | null = null;
     for (let attempt = 1; ; attempt++) {
       try {
@@ -371,24 +431,35 @@ export class PaymentsService {
           if (payment.status !== PaymentStatus.Succeeded) {
             if (payment.status === PaymentStatus.Canceled) {
               this.logger.warn(
-                `Payment ${payment.id as string} was CANCELED but Stripe captured it`,
+                `Payment ${payment.id} was CANCELED but Stripe captured it`,
               );
             }
             await this.payments
               .updateOne(
                 { _id: payment._id },
                 {
-                  $set: { status: PaymentStatus.Succeeded },
+                  $set: {
+                    status: PaymentStatus.Succeeded,
+                    paidAt: paidAt ?? new Date(),
+                  },
                   $unset: { lastError: 1 },
                 },
                 { session },
               )
               .exec();
           }
+          // ACC-15: a provider deactivated after the hold was made must not get a booking confirmed.
+          if (await this.hasInactiveProvider(payment)) {
+            this.logger.warn(
+              `Payment ${payment.id}: its provider was deactivated; refunding instead of confirming`,
+            );
+            await this.refunds.recordLateRefund(payment, session);
+            return payment._id;
+          }
           try {
             await this.payable(payment.bookingType).markConfirmed(
               payment.bookingId.toHexString(),
-              { paymentId: payment.id as string },
+              { paymentId: payment.id, paidAt },
               session,
             );
             return null;
@@ -435,7 +506,7 @@ export class PaymentsService {
             attemptStartedAt: { $lt: createdBefore },
           },
           { $set: { status: PaymentStatus.Failed, lastError: reason } },
-          { new: true, session },
+          { returnDocument: 'after', session },
         )
         .exec(),
     );
@@ -448,12 +519,12 @@ export class PaymentsService {
     // Informational only (the payments collection is the record); the booking stays Pending Payment.
     await this.payable(failed.bookingType)
       .markPaymentFailed(failed.bookingId.toHexString(), {
-        paymentId: failed.id as string,
+        paymentId: failed.id,
         reason,
       })
       .catch((e: unknown) =>
         this.logger.error(
-          `Payment ${failed.id as string} failed but its booking could not be told`,
+          `Payment ${failed.id} failed but its booking could not be told`,
           e instanceof Error ? e.stack : String(e),
         ),
       );
@@ -502,7 +573,7 @@ export class PaymentsService {
     let cancelled = 0;
     for (const payment of due) {
       try {
-        const status = await this.cancelOrInspect(payment);
+        const { status, paidAt } = await this.cancelOrInspect(payment);
         if (status === 'canceled' || status === 'missing') {
           const res = await this.payments
             .updateOne(
@@ -513,11 +584,11 @@ export class PaymentsService {
           cancelled += res.modifiedCount;
           if (status === 'missing') {
             this.logger.error(
-              `Payment ${payment.id as string}: Stripe has no PaymentIntent ${payment.stripePaymentIntentId}; closed`,
+              `Payment ${payment.id}: Stripe has no PaymentIntent ${payment.stripePaymentIntentId}; closed`,
             );
           }
         } else if (status === 'succeeded') {
-          await this.onSucceeded(reconcileEvent(payment));
+          await this.onSucceeded(reconcileEvent(payment, paidAt));
         } else {
           await this.backOff(payment, now, `Stripe reports ${status}`);
         }
@@ -526,12 +597,12 @@ export class PaymentsService {
         if (e instanceof StripeApiError && !isRetryable(e)) {
           // A retry cannot fix this (e.g. a revoked key): the intent stays payable until someone acts.
           this.logger.error(
-            `Payment ${payment.id as string}: Stripe refused to cancel PaymentIntent ${payment.stripePaymentIntentId} (${e.httpStatus} ${e.code ?? ''}): ${e.message}`,
+            `Payment ${payment.id}: Stripe refused to cancel PaymentIntent ${payment.stripePaymentIntentId} (${e.httpStatus} ${e.code ?? ''}): ${e.message}`,
           );
         } else if (!(e instanceof StripeApiError)) {
           // Our own failure (e.g. a capture that could not be applied): money may be taken, so be loud.
           this.logger.error(
-            `Payment ${payment.id as string} (PaymentIntent ${payment.stripePaymentIntentId}, ${payment.bookingType} booking ${payment.bookingId?.toHexString()}): settling the expired hold failed`,
+            `Payment ${payment.id} (PaymentIntent ${payment.stripePaymentIntentId}, ${payment.bookingType} booking ${payment.bookingId?.toHexString()}): settling the expired hold failed`,
             e instanceof Error ? e.stack : String(e),
           );
         }
@@ -547,18 +618,23 @@ export class PaymentsService {
 
   private async cancelOrInspect(
     payment: PaymentDocument,
-  ): Promise<IntentStatus | 'missing'> {
+  ): Promise<{ status: IntentStatus | 'missing'; paidAt?: Date }> {
     try {
-      return (
-        await this.stripe.cancelPaymentIntent(payment.stripePaymentIntentId)
-      ).status;
+      return {
+        status: (
+          await this.stripe.cancelPaymentIntent(payment.stripePaymentIntentId)
+        ).status,
+      };
     } catch (e) {
       if (!(e instanceof StripeApiError)) throw e;
-      if (e.code === 'resource_missing') return 'missing';
+      if (e.code === 'resource_missing') return { status: 'missing' };
       if (e.code !== 'payment_intent_unexpected_state') throw e;
-      return (
-        await this.stripe.retrievePaymentIntent(payment.stripePaymentIntentId)
-      ).status;
+      // Already settled (PAY-01: a payment inside the hold must be confirmed, not expired): the
+      // retrieve says whether it succeeded and when.
+      const intent = await this.stripe.retrievePaymentIntent(
+        payment.stripePaymentIntentId,
+      );
+      return { status: intent.status, paidAt: intent.succeededAt };
     }
   }
 
@@ -569,7 +645,7 @@ export class PaymentsService {
   ): Promise<void> {
     const delay = Math.min(60_000 * 2 ** payment.checkAttempts, MAX_BACKOFF_MS);
     this.logger.warn(
-      `Payment ${payment.id as string}: hold expired but its PaymentIntent is not settled (${why}); checked again in ${delay / 60_000} min`,
+      `Payment ${payment.id}: hold expired but its PaymentIntent is not settled (${why}); checked again in ${delay / 60_000} min`,
     );
     await this.payments
       .updateOne(
@@ -580,6 +656,90 @@ export class PaymentsService {
         },
       )
       .exec();
+  }
+
+  /**
+   * PAY-01: cancels the open PaymentIntent of a hold that was released early (FLT-06 airline
+   * cancellation, ACC-15 deactivation), so Stripe Elements can no longer charge it. Idempotent (no open
+   * payment: nothing to do) and failure-tolerant: a failure is logged, never thrown, and the expiry job
+   * (`cancelExpiredIntents`) stays the safety net. A capture Stripe already made is applied as the
+   * succeeded webhook would, which refunds it because the booking is no longer Pending Payment.
+   */
+  async cancelOpenIntentForBooking(
+    bookingType: BookingType,
+    bookingId: string,
+  ): Promise<void> {
+    try {
+      if (!Types.ObjectId.isValid(bookingId)) return;
+      const open = await this.payments
+        .find({
+          bookingType,
+          bookingId: new Types.ObjectId(bookingId),
+          status: { $in: OPEN },
+        })
+        .exec();
+      for (const payment of open) {
+        const { status, paidAt } = await this.cancelOrInspect(payment);
+        if (status === 'canceled' || status === 'missing') {
+          await this.payments
+            .updateOne(
+              { _id: payment._id, status: { $in: OPEN } },
+              { $set: { status: PaymentStatus.Canceled } },
+            )
+            .exec();
+        } else if (status === 'succeeded') {
+          await this.onSucceeded(reconcileEvent(payment, paidAt)).catch(
+            (e: unknown) => {
+              if (!(e instanceof EventReplay)) throw e;
+            },
+          );
+        } else {
+          this.logger.warn(
+            `Payment ${payment.id}: PaymentIntent ${payment.stripePaymentIntentId} is ${status} after its hold was released; the expiry job will check it`,
+          );
+        }
+      }
+    } catch (e) {
+      this.logger.error(
+        `Could not cancel the PaymentIntent of released ${bookingType} hold ${bookingId}; the expiry job will retry`,
+        e instanceof Error ? e.stack : String(e),
+      );
+    }
+  }
+
+  /** ACC-15: 409 when a provider behind the booking was deactivated after the hold was made. */
+  private async assertProviderActive(
+    bookingType: BookingType,
+    bookingId: string,
+  ): Promise<void> {
+    if (await this.providerInactive(bookingType, bookingId)) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCode.PROVIDER_INACTIVE,
+        'The provider of this booking has been deactivated, so it can no longer be paid',
+      );
+    }
+  }
+
+  private hasInactiveProvider(payment: PaymentDocument): Promise<boolean> {
+    return this.providerInactive(
+      payment.bookingType,
+      payment.bookingId.toHexString(),
+    );
+  }
+
+  private async providerInactive(
+    bookingType: BookingType,
+    bookingId: string,
+  ): Promise<boolean> {
+    const refs = await this.providers.providersOf(bookingType, bookingId);
+    if (!refs || refs.providerIds.length === 0) return false;
+    const store =
+      refs.providerType === ProviderType.Airline
+        ? this.airlines
+        : this.hotelStatus;
+    const states = await store.findMany(refs.providerIds);
+    return states.some((state) => !state.isActive);
   }
 
   /* ------------------------------------- helpers ------------------------------------- */
@@ -633,9 +793,8 @@ export class PaymentsService {
       return toDto(payment, reference);
     }
     if (forPaying) {
-      const intent = await this.gateway(
-        `reading payment ${payment.id as string}`,
-        () => this.stripe.retrievePaymentIntent(payment.stripePaymentIntentId),
+      const intent = await this.gateway(`reading payment ${payment.id}`, () =>
+        this.stripe.retrievePaymentIntent(payment.stripePaymentIntentId),
       );
       return toDto(payment, reference, intent.clientSecret);
     }
@@ -646,14 +805,14 @@ export class PaymentsService {
       return toDto(payment, reference, intent.clientSecret);
     } catch (e) {
       this.logger.error(
-        `Payment ${payment.id as string}: client secret unavailable (${e instanceof Error ? e.message : String(e)})`,
+        `Payment ${payment.id}: client secret unavailable (${e instanceof Error ? e.message : String(e)})`,
       );
       return toDto(payment, reference);
     }
   }
 
   /**
-   * A Stripe outage (network, rate limit, 5xx, a concurrent request on the same key) is a 503 the user
+   * A Stripe outage (network, rate limit, 5xx) is a 503 the user
    * can retry. Any other rejection means our request or configuration is wrong (e.g. amount_too_small,
    * a revoked key): retrying can't help, so it stays a loud, logged 500.
    */
@@ -684,18 +843,19 @@ export class PaymentsService {
 /** Stripe failures a later attempt can get past. */
 function isRetryable(e: StripeApiError): boolean {
   return (
-    e.code === 'network_error' ||
-    e.code === 'idempotency_key_in_use' ||
-    e.httpStatus === 429 ||
-    e.httpStatus >= 500
+    e.code === 'network_error' || e.httpStatus === 429 || e.httpStatus >= 500
   );
 }
 
 /** A synthetic succeeded event for a capture the cancel job found before its webhook (stable id). */
-function reconcileEvent(payment: PaymentDocument): StripeWebhookEvent {
+function reconcileEvent(
+  payment: PaymentDocument,
+  paidAt?: Date,
+): StripeWebhookEvent {
   return {
     id: `evt_reconcile_${payment.stripePaymentIntentId}`,
     type: 'payment_intent.succeeded',
+    ...(paidAt ? { created: Math.floor(paidAt.getTime() / 1000) } : {}),
     data: {
       object: { id: payment.stripePaymentIntentId, object: 'payment_intent' },
     },
@@ -716,7 +876,7 @@ function assertSameAmount(
     o.currency.toUpperCase() !== payment.currency;
   if (amountOff || currencyOff) {
     throw new Error(
-      `PaymentIntent ${payment.stripePaymentIntentId} captured ${amount} ${o.currency} but payment ${payment.id as string} expects ${payment.amountMinor} ${payment.currency}`,
+      `PaymentIntent ${payment.stripePaymentIntentId} captured ${amount} ${o.currency} but payment ${payment.id} expects ${payment.amountMinor} ${payment.currency}`,
     );
   }
 }
@@ -759,7 +919,7 @@ function toDto(
   clientSecret?: string,
 ): PaymentDto {
   return {
-    id: p.id as string,
+    id: p.id,
     bookingType: p.bookingType,
     bookingId: p.bookingId.toHexString(),
     status: p.status,

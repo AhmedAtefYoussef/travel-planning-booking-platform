@@ -372,6 +372,35 @@ describe('Public itineraries (e2e): ITN-21, ITN-20', () => {
       expect(after.days[0].activities).toHaveLength(1);
     });
 
+    it('a clone of a clone keeps crediting the original author', async () => {
+      const src = await make(author, 'Chain', ['cairo']);
+      const middle = (
+        await http()
+          .post(`/api/itineraries/${src.id}/clone`)
+          .set('Cookie', reader.cookie)
+          .expect(201)
+      ).body as Detail;
+      madeHere.add(middle.id);
+      await http()
+        .patch(`/api/itineraries/${middle.id}`)
+        .set('Cookie', reader.cookie)
+        .send({ visibility: 'PUBLIC' })
+        .expect(200);
+      const third = await loginAs(app, Role.User);
+      const last = (
+        await http()
+          .post(`/api/itineraries/${middle.id}/clone`)
+          .set('Cookie', third.cookie)
+          .expect(201)
+      ).body as Detail;
+      madeHere.add(last.id);
+      expect(last.ownerId).toBe(third.userId);
+      expect(last.clonedFrom).toMatchObject({
+        itineraryId: src.id,
+        authorId: author.userId,
+      });
+    });
+
     it('a private or hidden itinerary cannot be cloned (404); guests and admins cannot clone', async () => {
       const priv = await make(author, 'No clone', ['cairo'], {
         visibility: 'PRIVATE',

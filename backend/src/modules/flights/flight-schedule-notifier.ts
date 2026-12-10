@@ -36,6 +36,26 @@ export class FlightScheduleNotifier {
     private readonly notifications?: NotificationsService,
   ) {}
 
+  /**
+   * FLT-05: bring the bookings' copies of the flight times in line with the flight. Unlike notifying,
+   * a failure here is not swallowed: stale copies would complete bookings early and price refunds on
+   * the wrong date, so the moderator gets an error and repeating the edit finishes the sync.
+   * Returns how many bookings changed, or null when bookings are not wired yet.
+   */
+  async syncBookings(
+    flightId: string,
+    departureUtc: Date,
+    arrivalUtc: Date,
+  ): Promise<number | null> {
+    if (!this.bookings) {
+      this.logger.warn(
+        `Flight ${flightId} times changed, but bookings are not available yet; nothing to update (FLT-05)`,
+      );
+      return null;
+    }
+    return this.bookings.syncFlightTimes(flightId, departureUtc, arrivalUtc);
+  }
+
   /** Returns how many notifications were sent, or null when the other modules are not wired yet. */
   async timesChanged(change: ScheduleChange): Promise<number | null> {
     if (!this.bookings || !this.notifications) {

@@ -260,7 +260,7 @@ describe('RefundsServiceImpl (PAY-03, PAY-04)', () => {
       expect(refunds.findOneAndUpdate).toHaveBeenCalledWith(
         { _id: refund._id, status: RefundStatus.Pending },
         { $set: { status: RefundStatus.Refunded } },
-        expect.objectContaining({ new: true }),
+        expect.objectContaining({ returnDocument: 'after' }),
       );
       expect(notifications.notify).toHaveBeenCalledTimes(1);
       expect(notifications.notify).toHaveBeenCalledWith(
@@ -431,6 +431,150 @@ describe('RefundsServiceImpl (PAY-03, PAY-04)', () => {
       await expect(service.dispatchPendingRefunds()).resolves.toBe(0);
       expect(stripe.createRefund).not.toHaveBeenCalled();
       expect(log.error).toHaveBeenCalled();
+    });
+  });
+
+  describe('applyRefundEvent (settling from Stripe events)', () => {
+    const session = {} as never;
+    const event = (
+      type: string,
+      status: string,
+      failureReason: string | null = null,
+      id = 'evt_1',
+    ) => ({
+      id,
+      type,
+      data: {
+        object: {
+          id: 're_x',
+          object: 'refund',
+          status,
+          failure_reason: failureReason,
+        },
+      },
+    });
+    const withRefund = (status: RefundStatus) => {
+      const ctx = setup();
+      const refund = refundDoc({ status, stripeRefundId: 're_x' });
+      ctx.refunds.findOne.mockReturnValue(exec(refund));
+      ctx.refunds.findOneAndUpdate.mockReturnValue(
+        exec({ ...refund, status: RefundStatus.Failed }),
+      );
+      return { ...ctx, refund };
+    };
+
+    it('PAY-03 refund.failed turns a REFUNDED refund FAILED in one conditional update and notifies once', async () => {
+      const { service, refunds, notifications, refund } = withRefund(
+        RefundStatus.Refunded,
+      );
+      await service.applyRefundEvent(
+        event('refund.failed', 'failed', 'expired_or_canceled_card'),
+        session,
+      );
+      expect(refunds.findOneAndUpdate).toHaveBeenCalledWith(
+        {
+          _id: refund._id,
+          $or: [
+            { status: RefundStatus.Pending },
+            { status: RefundStatus.Refunded, stripeRefundId: 're_x' },
+          ],
+        },
+        {
+          $set: {
+            status: RefundStatus.Failed,
+            failureReason: 'stripe:expired_or_canceled_card',
+          },
+        },
+        { returnDocument: 'after', session },
+      );
+      expect(notifications.notify).toHaveBeenCalledTimes(1);
+      expect(notifications.notify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: NotificationType.RefundUpdated,
+          title: 'Refund failed',
+          userId,
+        }),
+        session,
+      );
+    });
+
+    it('PAY-03 refund.updated with status failed does the same; status canceled does not overturn REFUNDED', async () => {
+      const failed = withRefund(RefundStatus.Refunded);
+      await failed.service.applyRefundEvent(
+        event('refund.updated', 'failed', 'declined'),
+        session,
+      );
+      expect(failed.refunds.findOneAndUpdate).toHaveBeenCalledTimes(1);
+      const canceled = withRefund(RefundStatus.Refunded);
+      await canceled.service.applyRefundEvent(
+        event('refund.updated', 'canceled'),
+        session,
+      );
+      expect(canceled.refunds.findOneAndUpdate).not.toHaveBeenCalled();
+      expect(canceled.notifications.notify).not.toHaveBeenCalled();
+    });
+
+    it('PAY-03 FAILED never returns to REFUNDED or PENDING (out-of-order succeeded after failed)', async () => {
+      const { service, refunds, notifications, log } = withRefund(
+        RefundStatus.Failed,
+      );
+      await service.applyRefundEvent(
+        event('refund.updated', 'succeeded'),
+        session,
+      );
+      await service.applyRefundEvent(
+        event('refund.created', 'pending', null, 'evt_2'),
+        session,
+      );
+      expect(refunds.findOneAndUpdate).not.toHaveBeenCalled();
+      expect(notifications.notify).not.toHaveBeenCalled();
+      expect(log.warn).toHaveBeenCalled();
+    });
+
+    it('PAY-03 a second failed event for a FAILED refund updates nothing and notifies nobody', async () => {
+      const { service, refunds, notifications } = withRefund(
+        RefundStatus.Failed,
+      );
+      refunds.findOneAndUpdate.mockReturnValue(exec(null));
+      await service.applyRefundEvent(
+        event('refund.failed', 'failed', 'declined', 'evt_3'),
+        session,
+      );
+      // Only a PENDING refund matches the filter, so the update finds nothing.
+      expect(refunds.findOneAndUpdate).toHaveBeenCalledWith(
+        { _id: expect.anything() as unknown, status: RefundStatus.Pending },
+        expect.anything(),
+        expect.anything(),
+      );
+      expect(notifications.notify).not.toHaveBeenCalled();
+    });
+
+    it('PAY-03 the REFUNDED to FAILED filter is tied to the Stripe refund id of the event', async () => {
+      const { service, refunds, notifications } = withRefund(
+        RefundStatus.Refunded,
+      );
+      // The same race a webhook can lose: the update matches nothing, so nobody is told.
+      refunds.findOneAndUpdate.mockReturnValue(exec(null));
+      await service.applyRefundEvent(
+        event('refund.failed', 'failed', 'declined'),
+        session,
+      );
+      expect(notifications.notify).not.toHaveBeenCalled();
+    });
+
+    it('PAY-03 a succeeded event only ever matches a PENDING refund', async () => {
+      const done = withRefund(RefundStatus.Refunded);
+      done.refunds.findOneAndUpdate.mockReturnValue(exec(null));
+      await done.service.applyRefundEvent(
+        event('refund.updated', 'succeeded'),
+        session,
+      );
+      expect(done.refunds.findOneAndUpdate).toHaveBeenCalledWith(
+        { _id: done.refund._id, status: RefundStatus.Pending },
+        expect.anything(),
+        expect.anything(),
+      );
+      expect(done.notifications.notify).not.toHaveBeenCalled();
     });
   });
 

@@ -61,8 +61,12 @@ describe('BudgetsService budget entries and summary (ITN-14, ITN-18)', () => {
     ),
     deleteOne: jest.fn(() => q({ deletedCount: 1 })),
     find: jest.fn(() => q<unknown[]>([])),
+    countDocuments: jest.fn(() => q(0)),
   };
-  const transports = { find: jest.fn(() => q<unknown[]>([])) };
+  const transports = {
+    find: jest.fn(() => q<unknown[]>([])),
+    countDocuments: jest.fn(() => q(0)),
+  };
   const activities = { find: jest.fn(() => q<unknown[]>([])) };
   const itineraries = {
     findById: jest.fn(() => q<typeof itinerary | null>(itinerary)),
@@ -82,6 +86,7 @@ describe('BudgetsService budget entries and summary (ITN-14, ITN-18)', () => {
     findProfile: jest.fn(() =>
       Promise.resolve<{ preferredCurrency?: string } | null>({}),
     ),
+    deactivatedIds: jest.fn(() => Promise.resolve<string[]>([])),
   };
   let service: BudgetsService;
 
@@ -232,6 +237,127 @@ describe('BudgetsService budget entries and summary (ITN-14, ITN-18)', () => {
     expect(currency.convert).toHaveBeenCalledWith(10, 'EUR', 'EGP');
   });
 
+  it('groups the converted day totals by consecutive city (ITN-09) without extra conversions', async () => {
+    const day3 = new Types.ObjectId();
+    itineraries.findById.mockReturnValueOnce(
+      q({
+        ...itinerary,
+        days: [...itinerary.days, { _id: day3, order: 3, cityId: 'paris' }],
+      }),
+    );
+    entries.find.mockReturnValueOnce(
+      q([
+        entry,
+        { ...entry, _id: new Types.ObjectId(), dayId: day2, amountMinor: 10 },
+        {
+          ...entry,
+          _id: new Types.ObjectId(),
+          dayId: day3,
+          category: BudgetCategory.Accommodation,
+          amountMinor: 7,
+          currency: 'EUR',
+        },
+      ]),
+    );
+    const res = await service.summary(owner, itinerary._id.toHexString());
+    expect(res.byCityGroup).toHaveLength(2);
+    expect(res.byCityGroup[0]).toMatchObject({
+      cityId: 'cairo',
+      fromDay: 1,
+      toDay: 1,
+      dayCount: 1,
+      fromDate: '2026-12-01',
+      toDate: '2026-12-01',
+      totalMinor: 500,
+    });
+    expect(res.byCityGroup[1]).toMatchObject({
+      cityId: 'paris',
+      fromDay: 2,
+      toDay: 3,
+      dayCount: 2,
+      fromDate: '2026-12-02',
+      toDate: '2026-12-03',
+      totalMinor: 10 + 350,
+    });
+    expect(res.byCityGroup[1].byCategory).toMatchObject({
+      FOOD: 10,
+      ACCOMMODATION: 350,
+    });
+    expect(res.byCityGroup.reduce((sum, g) => sum + g.totalMinor, 0)).toBe(
+      res.totalMinor,
+    );
+    expect(currency.convert).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists entries and transport costs one page of 10 at a time, with the summary’s read access (ITN-14, ITN-16)', async () => {
+    const page = (rows: unknown[]) => ({
+      sort: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      lean: () => ({ exec: () => Promise.resolve(rows) }),
+    });
+    const id = itinerary._id.toHexString();
+    const cost = {
+      _id: new Types.ObjectId(),
+      itineraryId: itinerary._id,
+      dayId: day1,
+      mode: TransportMode.Train,
+      fromCityId: 'cairo',
+      toCityId: 'paris',
+      amountMinor: 200,
+      currency: 'EGP',
+    };
+
+    const entryQuery = page([entry]);
+    entries.find.mockReturnValueOnce(entryQuery as never);
+    entries.countDocuments.mockReturnValueOnce(q(11));
+    const entriesPage = await service.listEntries(owner, id, 2);
+    expect(entriesPage).toMatchObject({ page: 2, limit: 10, total: 11 });
+    expect(entriesPage.totalPages).toBe(2);
+    expect(entriesPage.items[0]).toEqual({
+      id: entry._id.toHexString(),
+      itineraryId: id,
+      dayId: day1.toHexString(),
+      category: 'FOOD',
+      amountMinor: 500,
+      currency: 'EGP',
+      note: '',
+    });
+    expect(entryQuery.skip).toHaveBeenCalledWith(10);
+    expect(entryQuery.limit).toHaveBeenCalledWith(10);
+
+    transports.find.mockReturnValueOnce(page([cost]) as never);
+    transports.countDocuments.mockReturnValueOnce(q(1));
+    const costs = await service.listTransports(owner, id, 1);
+    expect(costs.items[0]).toMatchObject({
+      id: cost._id.toHexString(),
+      mode: 'TRAIN',
+      fromCityId: 'cairo',
+      toCityId: 'paris',
+      amountMinor: 200,
+    });
+
+    // A stranger gets 404 on a private itinerary; on a public one the list is readable.
+    expect(await statusOf(service.listEntries(stranger, id, 1))).toBe(
+      HttpStatus.NOT_FOUND,
+    );
+    expect(await statusOf(service.listTransports(stranger, id, 1))).toBe(
+      HttpStatus.NOT_FOUND,
+    );
+    itineraries.findById.mockReturnValueOnce(
+      q({ ...itinerary, visibility: ItineraryVisibility.Public }),
+    );
+    entries.find.mockReturnValueOnce(page([]) as never);
+    await expect(service.listEntries(stranger, id, 1)).resolves.toMatchObject({
+      items: [],
+      total: 0,
+    });
+    itineraries.findById.mockReturnValueOnce(q(null));
+    expect(await statusOf(service.listTransports(owner, id, 1))).toBe(
+      HttpStatus.NOT_FOUND,
+    );
+  });
+
   it('shows a public itinerary’s summary to anyone, but a private or hidden one only to its owner', async () => {
     expect(
       await statusOf(service.summary(stranger, itinerary._id.toHexString())),
@@ -256,6 +382,45 @@ describe('BudgetsService budget entries and summary (ITN-14, ITN-18)', () => {
     expect(
       await statusOf(service.summary(owner, itinerary._id.toHexString())),
     ).toBe(HttpStatus.NOT_FOUND);
+  });
+
+  it('ITN-21 lets a guest (no user) read a public itinerary’s summary, in the platform currency, and nothing else', async () => {
+    const id = itinerary._id.toHexString();
+    // Private: 404.
+    expect(await statusOf(service.summary(null, id))).toBe(
+      HttpStatus.NOT_FOUND,
+    );
+    // Public and visible: allowed, platform currency, no profile lookup.
+    users.findProfile.mockClear();
+    itineraries.findById.mockReturnValueOnce(
+      q({ ...itinerary, visibility: ItineraryVisibility.Public }),
+    );
+    await expect(service.summary(null, id)).resolves.toMatchObject({
+      currency: 'EGP',
+      totalMinor: 0,
+    });
+    expect(users.findProfile).not.toHaveBeenCalled();
+    // Hidden by an admin: 404.
+    itineraries.findById.mockReturnValueOnce(
+      q({
+        ...itinerary,
+        visibility: ItineraryVisibility.Public,
+        isHidden: true,
+      }),
+    );
+    expect(await statusOf(service.summary(null, id))).toBe(
+      HttpStatus.NOT_FOUND,
+    );
+    // Owner deactivated: 404.
+    itineraries.findById.mockReturnValueOnce(
+      q({ ...itinerary, visibility: ItineraryVisibility.Public }),
+    );
+    users.deactivatedIds.mockResolvedValueOnce([
+      itinerary.ownerId.toHexString(),
+    ]);
+    expect(await statusOf(service.summary(null, id))).toBe(
+      HttpStatus.NOT_FOUND,
+    );
   });
 
   it('ITN-18 converts to ?currency=, else the preferred currency, else the platform currency, and lists the rates used', async () => {

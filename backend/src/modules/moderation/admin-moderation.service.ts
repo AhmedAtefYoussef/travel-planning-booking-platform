@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import type { ClientSession, Connection, FilterQuery, Model } from 'mongoose';
+import type { ClientSession, Connection, QueryFilter, Model } from 'mongoose';
 import { Types } from 'mongoose';
 import type { AuthUser } from '../../common/auth/auth.types';
 import {
@@ -17,8 +17,10 @@ import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { paginate, type Page } from '../../common/pagination/pagination';
 import {
+  CONTENT_SNAPSHOT_MAX,
   ReportAction,
   type AdminReportDto,
+  type ContentViewDto,
   type ContentModerationResultDto,
   type ListReportsQueryDto,
   type ResolvedReportDto,
@@ -69,7 +71,7 @@ export class AdminModerationService {
 
   /** GEN-10 queue: OPEN by default, newest first, 10 per page (GEN-05). */
   async list(query: ListReportsQueryDto): Promise<Page<AdminReportDto>> {
-    const filter: FilterQuery<Report> = {
+    const filter: QueryFilter<Report> = {
       status: query.status ?? ReportStatus.Open,
     };
     if (query.targetType) filter.targetType = query.targetType;
@@ -92,7 +94,7 @@ export class AdminModerationService {
         .findOneAndUpdate(
           { _id: reportId, status: ReportStatus.Open },
           { $set: resolution },
-          { session, new: true },
+          { session, returnDocument: 'after' },
         )
         .lean<ReportRow>()
         .exec();
@@ -143,6 +145,25 @@ export class AdminModerationService {
     });
     await this.afterCommit(removed);
     return result;
+  }
+
+  /** GEN-10: an admin reads any content, hidden or not, through its adapter; unknown id or type is 404. */
+  async view(
+    type: ModeratableContentType,
+    id: string,
+  ): Promise<ContentViewDto> {
+    const view = await this.content.get(type)?.view(id);
+    if (!view) throw notFound('The content was not found');
+    return {
+      type,
+      id: view.id,
+      hidden: view.isHidden,
+      authorId: view.authorId,
+      createdAt: view.createdAt,
+      updatedAt: view.updatedAt,
+      ...(view.title !== undefined ? { title: view.title } : {}),
+      text: view.text.slice(0, CONTENT_SNAPSHOT_MAX),
+    };
   }
 
   /** Direct hide (GEN-10): hidden content already hidden is 409, an explicit no-op. */

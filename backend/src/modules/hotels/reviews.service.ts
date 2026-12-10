@@ -118,7 +118,7 @@ export class ReviewsService {
               ...(dto.text !== undefined ? { text: dto.text } : {}),
             },
           },
-          { new: true, runValidators: true, session },
+          { returnDocument: 'after', runValidators: true, session },
         )
         .lean<ReviewRow>()
         .exec();
@@ -141,6 +141,20 @@ export class ReviewsService {
         await this.recalculateRating(review.hotelId.toHexString(), session);
       }
     });
+  }
+
+  /**
+   * HTL-23: the review of one reservation (at most one exists), hidden or not (GEN-10: its author
+   * still sees it), or null. The caller has already checked that the reservation is theirs.
+   */
+  async findForReservation(reservationId: string): Promise<ReviewDto | null> {
+    const review = Types.ObjectId.isValid(reservationId)
+      ? await this.reviews
+          .findOne({ reservationId: new Types.ObjectId(reservationId) })
+          .lean<ReviewRow>()
+          .exec()
+      : null;
+    return review ? this.toDto(review) : null;
   }
 
   /**

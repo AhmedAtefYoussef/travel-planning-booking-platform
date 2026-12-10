@@ -41,7 +41,7 @@ export class LikesService {
           .findOneAndUpdate(
             { ...visible, _id: postId },
             { $inc: { likeCount: 1, interactionScore: 1 } },
-            { session, new: true, runValidators: true },
+            { session, returnDocument: 'after', runValidators: true },
           )
           .exec();
         if (!post) throw postNotFound();
@@ -51,7 +51,7 @@ export class LikesService {
         );
         return post.likeCount;
       });
-      return { postId, liked: true, likeCount };
+      return { postId, liked: true, likedByMe: true, likeCount };
     } catch (err) {
       if (isDuplicateKey(err)) {
         throw new AppException(
@@ -87,12 +87,12 @@ export class LikesService {
         .findOneAndUpdate(
           { _id: postId, likeCount: { $gte: 1 } },
           { $inc: { likeCount: -1, interactionScore: -1 } },
-          { session, new: true, runValidators: true },
+          { session, returnDocument: 'after', runValidators: true },
         )
         .exec();
       return post?.likeCount ?? 0;
     });
-    return { postId, liked: false, likeCount };
+    return { postId, liked: false, likedByMe: false, likeCount };
   }
 }
 

@@ -27,9 +27,16 @@ import {
   type UploadedFileLike,
 } from '../../common/contracts/services.contract';
 import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe';
-import { ApiErrorResponses } from '../../common/swagger/api-responses.decorator';
+import type { Page } from '../../common/pagination/pagination';
+import {
+  ApiErrorResponses,
+  ApiPaginatedResponse,
+} from '../../common/swagger/api-responses.decorator';
 import { ImageFilesInterceptor } from '../uploads';
 import { AirlinesService } from './airlines.service';
+import { AirlineFlightsQueryDto } from './dto/airline-flights.dto';
+import { FlightDto } from './dto/flight.dto';
+import { FlightsService } from './flights.service';
 import {
   AirlineDto,
   BaggagePolicyDto,
@@ -42,12 +49,14 @@ import {
 
 /**
  * Airline profiles (FLT-01). Admins create airlines; the moderator assigned to an airline edits it.
- * Stub auth until ACC-11: x-dev-user `ADMIN` or `AIRLINE_MODERATOR:<userId>:<airlineId>`.
  */
 @ApiTags('Airlines')
 @Controller('airlines')
 export class AirlinesController {
-  constructor(private readonly airlines: AirlinesService) {}
+  constructor(
+    private readonly airlines: AirlinesService,
+    private readonly flights: FlightsService,
+  ) {}
 
   @Post()
   @Roles(Role.Admin)
@@ -64,7 +73,7 @@ export class AirlinesController {
         value: {
           name: 'EgyptAir',
           code: 'MS',
-          logoUrl: 'https://cdn.example.com/logos/egyptair.png',
+          logoUrl: '/uploads/airlines/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png',
         },
       },
       invalid: {
@@ -114,7 +123,9 @@ export class AirlinesController {
       },
       logo: {
         summary: 'Change the logo',
-        value: { logoUrl: 'https://cdn.example.com/logos/egyptair-2026.png' },
+        value: {
+          logoUrl: '/uploads/airlines/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e.png',
+        },
       },
       removeLogo: {
         summary: 'Remove the logo',
@@ -143,7 +154,7 @@ export class AirlinesController {
   @ApiOperation({
     summary: 'GEN-08 / FLT-01 Upload or replace the airline logo',
     description:
-      'Send exactly one JPG or PNG file, at most 5 MB, in the multipart field "logo"; an airline has one logo. The type is read from the file content (a text file renamed .png is refused). A second file in the same request, a larger file or another type is 400 with fieldErrors on "logo" and nothing changes. The file is stored on the server under a new random name and logoUrl becomes /uploads/airlines/<id>.jpg|png (served without the /api prefix); the previous uploaded logo file is deleted. Allowed: an admin, or the moderator assigned to this airline (the moderator of another airline gets 403).',
+      'Send exactly one JPG or PNG file, at most 5 MB, in the multipart field "logo"; an airline has one logo. The type is read from the file content (a text file renamed .png is refused). A second file in the same request, a larger file or another type is 400 with fieldErrors on "logo" and nothing changes. The file is stored on the server under a new random name and logoUrl becomes /uploads/airlines/<id>.jpg|png (served without the /api prefix); the previous uploaded logo file is deleted. Allowed: an admin, or the moderator assigned to this airline (the moderator of another airline gets 403). A change by an admin is recorded in the audit log as SET_AIRLINE_LOGO (GEN-07), with the image id only; changes by the airline moderator are not.',
   })
   @ApiParam({ name: 'id', description: 'Airline id' })
   @ApiBody({
@@ -258,6 +269,24 @@ export class AirlinesController {
     @Body() dto: CancellationPolicyDto,
   ): Promise<AirlineDto> {
     return this.airlines.setCancellationPolicy(user, id, dto);
+  }
+
+  @Get(':id/flights')
+  @Roles(Role.AirlineModerator)
+  @ApiOperation({
+    summary: "FLT-03 Airline moderator lists their airline's flights",
+    description:
+      "For the moderator dashboard (FE-07). Only the moderator assigned to this airline (403 otherwise, ACC-11); 404 if that airline no longer exists. 10 per page (GEN-05), soonest departure first, each time also in the airport's local time (GEN-06). Without status every flight is listed, including Cancelled and Departed ones, so their bookings and passenger list (FLT-29) stay reachable.",
+  })
+  @ApiParam({ name: 'id', description: 'Airline id' })
+  @ApiPaginatedResponse(FlightDto)
+  @ApiErrorResponses(400, 404)
+  listFlights(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Query() query: AirlineFlightsQueryDto,
+  ): Promise<Page<FlightDto>> {
+    return this.flights.listForAirline(user, id, query);
   }
 
   @Get(':id/cancellation-policy/refund-preview')

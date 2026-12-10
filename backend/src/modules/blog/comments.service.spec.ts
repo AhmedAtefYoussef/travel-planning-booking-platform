@@ -35,6 +35,7 @@ describe('CommentsService (BLG-05, BLG-07, ACC-12)', () => {
   });
 
   const posts = {
+    findById: jest.fn(),
     findOne: jest.fn(),
     findOneAndUpdate: jest.fn(),
     updateOne: jest.fn(),
@@ -45,7 +46,7 @@ describe('CommentsService (BLG-05, BLG-07, ACC-12)', () => {
     create: jest.fn(),
     findById: jest.fn(),
     findOneAndUpdate: jest.fn(),
-    deleteOne: jest.fn(),
+    findOneAndDelete: jest.fn(),
   };
   const connection = {
     transaction: jest.fn((fn: (session: string) => Promise<unknown>) =>
@@ -90,6 +91,68 @@ describe('CommentsService (BLG-05, BLG-07, ACC-12)', () => {
       }),
     ]);
     expect(page.total).toBe(1);
+  });
+
+  it('GEN-10 the public list never contains hidden comments and carries no hidden flag', async () => {
+    comments.find.mockReturnValue(q([stored('visible')]));
+    comments.countDocuments.mockReturnValue(q(1));
+    const page = await service.list(postId.toHexString(), 1);
+    expect(comments.find.mock.calls[0][0]).toEqual({
+      postId,
+      isHidden: { $ne: true },
+    });
+    expect(page.items[0]).not.toHaveProperty('hidden');
+  });
+
+  it('GEN-10 a signed-in reader also gets their own hidden comments, flagged, and nobody else’s', async () => {
+    posts.findById.mockReturnValue(q({ authorId }));
+    const mine = {
+      ...stored('mine', new Types.ObjectId(reader.id)),
+      isHidden: true,
+    };
+    comments.find.mockReturnValue(q([mine, stored('other')]));
+    comments.countDocuments.mockReturnValue(q(2));
+    const page = await service.listForReader(reader, postId.toHexString(), 1);
+    expect(comments.find.mock.calls[0][0]).toEqual({
+      postId,
+      $or: [
+        { isHidden: { $ne: true } },
+        { authorId: new Types.ObjectId(reader.id), isHidden: true },
+      ],
+    });
+    expect(page.items[0]).toMatchObject({ body: 'mine', hidden: true });
+    expect(page.items[1]).not.toHaveProperty('hidden');
+  });
+
+  it('GEN-10 the author of a hidden or draft post can list its comments; its public check is skipped', async () => {
+    const author = { id: authorId.toHexString(), role: Role.User };
+    posts.findById.mockReturnValue(q({ authorId }));
+    posts.findOne.mockReturnValue(q(null));
+    comments.find.mockReturnValue(q([]));
+    comments.countDocuments.mockReturnValue(q(0));
+    await expect(
+      service.listForReader(author, postId.toHexString(), 1),
+    ).resolves.toMatchObject({ items: [], total: 0 });
+    expect(posts.findOne).not.toHaveBeenCalled();
+  });
+
+  it('GEN-10 anyone else gets 404 for another user’s hidden or draft post, an unknown post, or a deactivated author', async () => {
+    posts.findById.mockReturnValue(q({ authorId }));
+    posts.findOne.mockReturnValue(q(null));
+    await expect(
+      service.listForReader(reader, postId.toHexString(), 1),
+    ).rejects.toMatchObject({ status: 404 });
+    posts.findById.mockReturnValue(q(null));
+    await expect(
+      service.listForReader(reader, postId.toHexString(), 1),
+    ).rejects.toMatchObject({ status: 404 });
+    posts.findById.mockReturnValue(q({ authorId }));
+    posts.findOne.mockReturnValue(q({ _id: postId, authorId }));
+    users.findProfile.mockResolvedValue({ status: AccountStatus.Deactivated });
+    await expect(
+      service.listForReader(reader, postId.toHexString(), 1),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(comments.find).not.toHaveBeenCalled();
   });
 
   it('BLG-05 a missing, draft or hidden post is 404 for listing and adding', async () => {
@@ -163,7 +226,7 @@ describe('CommentsService (BLG-05, BLG-07, ACC-12)', () => {
     expect(comments.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: mine._id, authorId: mine.authorId },
       { $set: { body: 'new' } },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
 
     const theirs = stored('theirs');
@@ -187,7 +250,7 @@ describe('CommentsService (BLG-05, BLG-07, ACC-12)', () => {
   it("BLG-07 the author deletes their comment and the post's count goes down in the same transaction", async () => {
     const mine = stored('bye', new Types.ObjectId(reader.id));
     comments.findById.mockReturnValue(q(mine));
-    comments.deleteOne.mockReturnValue(q({ deletedCount: 1 }));
+    comments.findOneAndDelete.mockReturnValue(q({ _id: mine._id }));
     posts.updateOne.mockReturnValue(q({ modifiedCount: 1 }));
     await service.remove(reader, mine._id.toHexString());
     expect(posts.updateOne).toHaveBeenCalledWith(
@@ -196,11 +259,18 @@ describe('CommentsService (BLG-05, BLG-07, ACC-12)', () => {
       { session: 'session', runValidators: true },
     );
 
-    comments.deleteOne.mockReturnValue(q({ deletedCount: 0 }));
+    comments.findOneAndDelete.mockReturnValue(q(null));
     posts.updateOne.mockClear();
     await expect(
       service.remove(reader, mine._id.toHexString()),
     ).rejects.toMatchObject({ status: 404 });
+    expect(posts.updateOne).not.toHaveBeenCalled();
+
+    // GEN-10: a comment an admin hid already left the count; deleting it does not lower it again.
+    comments.findOneAndDelete.mockReturnValue(
+      q({ _id: mine._id, isHidden: true }),
+    );
+    await service.remove(reader, mine._id.toHexString());
     expect(posts.updateOne).not.toHaveBeenCalled();
   });
 });

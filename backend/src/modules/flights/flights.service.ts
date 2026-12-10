@@ -1,12 +1,14 @@
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { DateTime } from 'luxon';
-import { Model, Types } from 'mongoose';
+import { Model, Types, type QueryFilter } from 'mongoose';
 import { assertProviderScope } from '../../common/auth/access';
 import { AuthUser, ProviderType } from '../../common/auth/auth.types';
 import {
+  FLIGHT_BOOKINGS_LOOKUP,
   REFERENCE_SERVICE,
   type Airport,
+  type FlightBookingsLookup,
   type ReferenceService,
 } from '../../common/contracts';
 import { AppException } from '../../common/errors/app.exception';
@@ -14,8 +16,15 @@ import type { FieldError } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { ValidationFailedException } from '../../common/errors/app.exception';
 import { InvalidInputError } from '../../common/errors/invalid-input.error';
+import {
+  PAGE_SIZE,
+  skipFor,
+  toPage,
+  type Page,
+} from '../../common/pagination/pagination';
 import { localToUtc, utcToLocalIso } from '../../common/utils/dates';
 import { AirlinesService } from './airlines.service';
+import type { AirlineFlightsQueryDto } from './dto/airline-flights.dto';
 import type { CreateCabinDto, UpdateCabinDto } from './dto/cabin.dto';
 import type {
   CreateFlightDto,
@@ -47,6 +56,9 @@ export class FlightsService {
     @Inject(REFERENCE_SERVICE) private readonly reference: ReferenceService,
     private readonly airlines: AirlinesService,
     private readonly scheduleNotifier: FlightScheduleNotifier,
+    @Optional()
+    @Inject(FLIGHT_BOOKINGS_LOOKUP)
+    private readonly bookings?: FlightBookingsLookup,
   ) {}
 
   async create(
@@ -101,26 +113,31 @@ export class FlightsService {
       throw new ValidationFailedException(errors);
     }
 
-    const flight = await this.flights.create({
-      airlineId,
-      flightNumber: dto.flightNumber,
-      from: from.iataCode,
-      to: to.iataCode,
-      departureUtc,
-      arrivalUtc,
-      // The local calendar date at the departure airport backs the FLT-03 uniqueness rule.
-      departureLocalDate: DateTime.fromJSDate(departureUtc, {
-        zone: from.timeZone,
-      }).toISODate() as string,
-      status: FlightStatus.Scheduled,
-      cabins: [],
-    });
+    const departureLocalDate = DateTime.fromJSDate(departureUtc, {
+      zone: from.timeZone,
+    }).toISODate() as string;
+    const flight = await this.flights
+      .create({
+        airlineId,
+        flightNumber: dto.flightNumber,
+        from: from.iataCode,
+        to: to.iataCode,
+        departureUtc,
+        arrivalUtc,
+        // The local calendar date at the departure airport backs the FLT-03 uniqueness rule.
+        departureLocalDate,
+        status: FlightStatus.Scheduled,
+        cabins: [],
+      })
+      .catch((err: unknown) => {
+        throw flightNumberTaken(err, dto.flightNumber, departureLocalDate);
+      });
     return toFlightDto(flight, zonesOf(from, to));
   }
 
   /**
-   * FLT-05: edit a Scheduled flight's departure/arrival times, and its airports while no seat is
-   * booked or held. Times not sent keep their local wall-clock time (at the new airport if it
+   * FLT-05: edit a Scheduled flight's departure/arrival times, and its airports while the flight has
+   * never had a booking. Times not sent keep their local wall-clock time (at the new airport if it
    * changed). Same checks as creating (FLT-03): seeded, different airports; real local times; future
    * departure; arrival after departure. The save is one conditional update: it only applies if the
    * flight is still Scheduled, still has the departure we validated against and, when airports
@@ -154,6 +171,11 @@ export class FlightsService {
     if (airportsChanged) {
       const taken = seatsTaken(flight);
       if (taken > 0) throw airportsLocked(taken);
+      // The workbook says "once the flight has any booking": a booking that was later cancelled still
+      // counts, so ask the bookings module (through its contract) rather than only reading seat counts.
+      // An expired unpaid hold never became a booking, so the lookup ignores it.
+      if (await this.bookings?.hasEverBeenBooked(flight._id.toHexString()))
+        throw airportsHadBookings();
     }
 
     const errors: FieldError[] = [];
@@ -208,8 +230,19 @@ export class FlightsService {
     const timesChanged =
       departureUtc.getTime() !== flight.departureUtc.getTime() ||
       arrivalUtc.getTime() !== flight.arrivalUtc.getTime();
-    if (!timesChanged && !airportsChanged) return this.view(flight);
+    if (!timesChanged && !airportsChanged) {
+      // Repeating an edit whose booking sync failed finishes that sync (no-op when already in sync).
+      await this.scheduleNotifier.syncBookings(
+        flight._id.toHexString(),
+        flight.departureUtc,
+        flight.arrivalUtc,
+      );
+      return this.view(flight);
+    }
 
+    const newLocalDate = DateTime.fromJSDate(departureUtc, {
+      zone: from.timeZone,
+    }).toISODate() as string;
     const updated = await this.flights
       .findOneAndUpdate(
         {
@@ -228,14 +261,15 @@ export class FlightsService {
             to: to.iataCode,
             departureUtc,
             arrivalUtc,
-            departureLocalDate: DateTime.fromJSDate(departureUtc, {
-              zone: from.timeZone,
-            }).toISODate() as string,
+            departureLocalDate: newLocalDate,
           },
         },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
-      .exec();
+      .exec()
+      .catch((err: unknown) => {
+        throw flightNumberTaken(err, flight.flightNumber, newLocalDate);
+      });
     if (!updated) {
       const current = await this.flights.findById(flight._id).exec();
       if (!current || current.status !== FlightStatus.Scheduled)
@@ -243,6 +277,11 @@ export class FlightsService {
       if (current.departureUtc <= new Date()) throw alreadyDeparted();
       if (airportsChanged && seatsTaken(current) > 0)
         throw airportsLocked(seatsTaken(current));
+      if (
+        airportsChanged &&
+        (await this.bookings?.hasEverBeenBooked(current._id.toHexString()))
+      )
+        throw airportsHadBookings();
       throw new AppException(
         HttpStatus.CONFLICT,
         ErrorCode.CONFLICT,
@@ -252,6 +291,11 @@ export class FlightsService {
 
     const dtoOut = toFlightDto(updated, zonesOf(from, to));
     if (timesChanged) {
+      await this.scheduleNotifier.syncBookings(
+        dtoOut.id,
+        updated.departureUtc,
+        updated.arrivalUtc,
+      );
       await this.scheduleNotifier.timesChanged({
         flightId: dtoOut.id,
         flightNumber: dtoOut.flightNumber,
@@ -299,7 +343,7 @@ export class FlightsService {
             },
           },
         },
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
       .exec();
     if (!updated) {
@@ -386,7 +430,7 @@ export class FlightsService {
           cabins: { $elemMatch: elem },
         },
         update,
-        { new: true, runValidators: true },
+        { returnDocument: 'after', runValidators: true },
       )
       .exec();
     if (!updated) {
@@ -433,7 +477,7 @@ export class FlightsService {
     return {
       ...base,
       airline: {
-        id: airline.id as string,
+        id: airline.id,
         name: airline.name,
         code: airline.code,
         logoUrl: airline.logoUrl ?? null,
@@ -456,6 +500,53 @@ export class FlightsService {
         flight.departureUtc > now &&
         airline.isActive,
     };
+  }
+
+  /**
+   * FLT-03 / FE-07: the flights of one airline for its moderator's dashboard, 10 per page (GEN-05),
+   * soonest departure first, with local times (GEN-06). Only the moderator assigned to this airline
+   * may list them (403 otherwise, ACC-11); a missing airline is 404, a deactivated one still lists.
+   */
+  async listForAirline(
+    user: AuthUser,
+    airlineId: string,
+    query: AirlineFlightsQueryDto,
+  ): Promise<Page<FlightDto>> {
+    assertProviderScope(user, ProviderType.Airline, airlineId);
+    // 404 if the moderator's airline was removed (deactivated airlines still list their flights).
+    const airline = await this.airlines.load(airlineId);
+    // Built from the stored airline and the enum's own values, so no request value reaches the query
+    // (CodeQL js/sql-injection), even though both were validated already.
+    const filter: QueryFilter<Flight> = { airlineId: airline._id };
+    const status = Object.values(FlightStatus).find((s) => s === query.status);
+    if (status) filter.status = status;
+    const [docs, total] = await Promise.all([
+      this.flights
+        .find(filter)
+        .sort({ departureUtc: 1, _id: 1 })
+        .skip(skipFor(query.page))
+        .limit(PAGE_SIZE)
+        .exec(),
+      this.flights.countDocuments(filter).exec(),
+    ]);
+    const zones = await this.zonesFor(docs);
+    return toPage(
+      docs.map((d) => toFlightDto(d, zones)),
+      total,
+      query.page,
+    );
+  }
+
+  /** Time zones for every airport on a page of flights, each looked up once. */
+  private async zonesFor(flights: FlightDocument[]): Promise<AirportZones> {
+    const codes = [...new Set(flights.flatMap((f) => [f.from, f.to]))];
+    const airports = await Promise.all(
+      codes.map((c) => this.reference.getAirport(c)),
+    );
+    const missing = codes.filter((_, i) => !airports[i]);
+    if (missing.length)
+      throw new Error(`Reference airport missing: ${missing.join(', ')}`);
+    return zonesOf(...(airports as Airport[]));
   }
 
   /**
@@ -548,11 +639,39 @@ const NO_SEAT_TAKEN = {
   },
 };
 
+/**
+ * FLT-03: turns a duplicate-key error on the airline + flight number + local date index into one
+ * 409 DUPLICATE_KEY on `flightNumber` (the index's own fields are internal). Anything else is rethrown.
+ */
+function flightNumberTaken(
+  err: unknown,
+  flightNumber: string,
+  localDate: string,
+): unknown {
+  const e = err as { code?: unknown; keyPattern?: Record<string, unknown> };
+  if (e?.code !== 11000 || !e.keyPattern?.flightNumber) return err;
+  const message = `Flight ${flightNumber} is already scheduled by this airline on ${localDate}`;
+  return new AppException(
+    HttpStatus.CONFLICT,
+    ErrorCode.DUPLICATE_KEY,
+    message,
+    [{ field: 'flightNumber', message }],
+  );
+}
+
 function airportsLocked(taken: number): AppException {
   return new AppException(
     HttpStatus.CONFLICT,
     ErrorCode.CONFLICT,
     `Airports cannot be changed once the flight has bookings (${taken} seat(s) booked or held) (FLT-05)`,
+  );
+}
+
+function airportsHadBookings(): AppException {
+  return new AppException(
+    HttpStatus.CONFLICT,
+    ErrorCode.CONFLICT,
+    'Airports cannot be changed once the flight has had a booking, even a cancelled one (FLT-05)',
   );
 }
 

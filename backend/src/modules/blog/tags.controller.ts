@@ -1,6 +1,11 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { Public } from '../../common/auth/auth.decorators';
+import {
+  OptionalAuth,
+  OptionalUser,
+  Public,
+} from '../../common/auth/auth.decorators';
+import type { AuthUser } from '../../common/auth/auth.types';
 import {
   type Page,
   PaginationQueryDto,
@@ -30,10 +35,11 @@ export class TagsController {
   constructor(private readonly posts: PostsService) {}
 
   @Get(':tag/posts')
+  @OptionalAuth()
   @ApiOperation({
     summary: 'BLG-08 List the published posts with a tag',
     description:
-      "Published, non-hidden posts carrying the tag (matched ignoring case), newest first, 10 per page. A deactivated author's posts are not listed (ACC-12).",
+      "Published, non-hidden posts carrying the tag (matched ignoring case), newest first, 10 per page, each with likedByMe (BLG-06: whether the signed-in caller likes it; false for guests). A deactivated author's posts are not listed (ACC-12).",
   })
   @ApiParam({
     name: 'tag',
@@ -52,7 +58,8 @@ export class TagsController {
   list(
     @Param('tag') tag: string,
     @Query() query: PaginationQueryDto,
+    @OptionalUser() viewer: AuthUser | undefined,
   ): Promise<Page<PostSummaryDto>> {
-    return this.posts.listByTag(tag, query.page);
+    return this.posts.listByTag(tag, query.page, viewer);
   }
 }

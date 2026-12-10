@@ -34,6 +34,7 @@ import {
 import {
   AdminReportDto,
   ContentModerationResultDto,
+  ContentViewDto,
   ListReportsQueryDto,
   ResolvedReportDto,
   ResolveReportDto,
@@ -127,6 +128,24 @@ export class AdminModerationController {
     @Body() dto: ResolveReportDto,
   ): Promise<ResolvedReportDto> {
     return this.moderation.resolve(admin, id, dto);
+  }
+
+  @Get('content/:type/:id')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary:
+      'GEN-10 Admin reads a post, comment, review or itinerary, hidden or not',
+    description: `${ADMINS_ONLY.split('.')[0]}. Hidden content stays visible to admins: the answer carries \`hidden\`, the author id, the dates and a snapshot of the title and text (cut to 500 characters), nothing else. An unknown id is 404.`,
+  })
+  @ApiParam(TYPE_PARAM)
+  @ApiParam({ name: 'id', description: 'Content id', examples: ID_EXAMPLES })
+  @ApiOkResponse({ type: ContentViewDto })
+  @ApiErrorResponses(400, 404)
+  view(
+    @Param('type', ParseContentTypePipe) type: ModeratableContentType,
+    @Param('id', ParseObjectIdPipe) id: string,
+  ): Promise<ContentViewDto> {
+    return this.moderation.view(type, id);
   }
 
   @Patch('content/:type/:id/hide')

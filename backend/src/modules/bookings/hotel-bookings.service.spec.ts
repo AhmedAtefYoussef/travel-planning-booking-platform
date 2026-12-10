@@ -52,7 +52,13 @@ function setup(
     staleHolders: jest.fn().mockResolvedValue([]),
     bookNights: jest.fn().mockResolvedValue(opts.booked ?? 2),
     releaseNights: jest.fn().mockResolvedValue(2),
-    getHotelPolicy: jest.fn(),
+    getHotelPolicy: jest.fn().mockResolvedValue({
+      hotelId: s?.hotelId ?? '',
+      hotelName: s?.hotelName ?? '',
+      cancellationTiers: [],
+      checkInTime: '14:00',
+      checkOutTime: '12:00',
+    }),
   };
   const moved = [...(opts.moved ?? [1])];
   const model = {
@@ -253,6 +259,33 @@ describe('HotelBookingsService.hold (HTL-16, HTL-18)', () => {
     expect(err).toMatchObject({ status: 409, code: 'PROVIDER_INACTIVE' });
   });
 
+  it.each([
+    ['check-in', { checkInTime: null }],
+    ['check-out', { checkOutTime: null }],
+    ['both', { checkInTime: null, checkOutTime: null }],
+  ])(
+    'refuses a hotel without a %s time with 409 HOTEL_POLICIES_INCOMPLETE and holds nothing (PAY-02)',
+    async (_name, missing) => {
+      const s = stay();
+      const { service, inventory, model } = setup(s);
+      inventory.getHotelPolicy.mockResolvedValue({
+        hotelId: s.hotelId,
+        hotelName: s.hotelName,
+        cancellationTiers: [],
+        checkInTime: '14:00',
+        checkOutTime: '12:00',
+        ...missing,
+      });
+      const err = await failure(service.hold(user, request(s), NOW));
+      expect(err).toMatchObject({
+        status: 409,
+        code: 'HOTEL_POLICIES_INCOMPLETE',
+      });
+      expect(inventory.holdNights).not.toHaveBeenCalled();
+      expect(model.create).not.toHaveBeenCalled();
+    },
+  );
+
   it('takes "today" in the hotel zone: Cairo is already on the next day at 23:30 UTC', async () => {
     const s = stay();
     const late = new Date('2027-12-09T23:30:00Z'); // 01:30 on 10 Dec in Cairo
@@ -371,6 +404,31 @@ describe('HotelBookingsService payable contract (PAY-01, HTL-17)', () => {
       late.service.markConfirmed(id, { paymentId }, undefined, NOW),
     ).rejects.toMatchObject({ code: 'HOLD_EXPIRED' });
     expect(late.notifications.notify).not.toHaveBeenCalled();
+  });
+
+  it('PAY-01: confirms a hold that ended after the payment time, and refuses a payment at or after the hold end', async () => {
+    const holdExpiresAt = new Date(NOW.getTime() - 60_000);
+    const inside = setup(stay(), { moved: [1] });
+    await inside.service.markConfirmed(
+      id,
+      { paymentId, paidAt: new Date(holdExpiresAt.getTime() - 1000) },
+      undefined,
+      NOW,
+    );
+    expect(inside.inventory.bookNights).toHaveBeenCalled();
+
+    const late = setup(stay(), {
+      moved: [0],
+      found: { status: BookingStatus.PendingPayment, holdExpiresAt },
+    });
+    await expect(
+      late.service.markConfirmed(
+        id,
+        { paymentId, paidAt: holdExpiresAt },
+        undefined,
+        NOW,
+      ),
+    ).rejects.toMatchObject({ code: 'HOLD_EXPIRED' });
   });
 
   it('refuses to confirm unless every held night (rooms x nights) is booked, and logs it', async () => {
@@ -724,6 +782,26 @@ describe('HotelBookingsService cancellation and refund quote: HTL-21', () => {
     expect(inventory.releaseNights).not.toHaveBeenCalled();
     expect(refunds.refundFor).not.toHaveBeenCalled();
     expect(notifications.notify).not.toHaveBeenCalled();
+  });
+
+  it('HTL-09 findOne shows the check-in and check-out times of the accepted policy snapshot', async () => {
+    const { service, model } = setup();
+    const doc = paid();
+    model.findById = reads(doc);
+    await expect(service.findOne(user, doc.id)).resolves.toMatchObject({
+      checkInTime: '14:00',
+      checkOutTime: '12:00',
+    });
+  });
+
+  it('HTL-09 findOne gives null times for a reservation without a policy snapshot', async () => {
+    const { service, model } = setup();
+    const doc = paid({ policySnapshot: null });
+    model.findById = reads(doc);
+    await expect(service.findOne(user, doc.id)).resolves.toMatchObject({
+      checkInTime: null,
+      checkOutTime: null,
+    });
   });
 
   it('HTL-21 a Confirmed reservation without a policy snapshot is a defect (500), never a silent 0% refund', async () => {

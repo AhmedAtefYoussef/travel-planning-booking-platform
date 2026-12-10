@@ -48,7 +48,6 @@ import { HotelsService } from './hotels.service';
 
 /**
  * Hotel profiles (HTL-01). Admins create hotels; the moderator assigned to a hotel edits it.
- * Stub auth until ACC-11: x-dev-user `ADMIN` or `HOTEL_MODERATOR:<userId>:<hotelId>`.
  */
 @ApiTags('Hotels')
 @Controller('hotels')
@@ -77,7 +76,7 @@ export class HotelsController {
           address: '12 Corniche El Nil',
           cityId: 'cairo',
           description: 'Riverside hotel with a rooftop pool.',
-          photos: ['https://cdn.example.com/hotels/nile-view-1.jpg'],
+          photos: ['/uploads/hotels/f903c5a7-0d37-40d7-bfa2-ad5e5aeebce6.jpg'],
           starClass: 4,
           amenities: ['WiFi', 'Pool', 'Breakfast'],
         },
@@ -148,7 +147,7 @@ export class HotelsController {
   @ApiOperation({
     summary: 'GEN-08 / HTL-01 Upload hotel images',
     description:
-      'Send 1-5 JPG or PNG files in the multipart field "images", each at most 5 MB. A hotel has at most 5 photos in all, so the batch is refused when it would take the hotel past 5. The type is read from the file content: a text file renamed .png is refused, as is a file whose Content-Type does not match its content. Any problem refuses the whole batch with 400 and fieldErrors on "images"; nothing is stored. The files are stored on the server under new random names and their public URLs (/uploads/hotels/<imageId>.jpg|png, served without the /api prefix) are added to photos. Allowed: an admin, or the moderator assigned to this hotel (the moderator of another hotel gets 403) while it is active (ACC-15).',
+      'Send 1-5 JPG or PNG files in the multipart field "images", each at most 5 MB. A hotel has at most 5 photos in all, so the batch is refused when it would take the hotel past 5. The type is read from the file content: a text file renamed .png is refused, as is a file whose Content-Type does not match its content. Any problem refuses the whole batch with 400 and fieldErrors on "images"; nothing is stored. The files are stored on the server under new random names and their public URLs (/uploads/hotels/<imageId>.jpg|png, served without the /api prefix) are added to photos. Allowed: an admin, or the moderator assigned to this hotel (the moderator of another hotel gets 403) while it is active (ACC-15). An upload by an admin is recorded in the audit log as ADD_HOTEL_IMAGES (GEN-07), with image ids only; uploads by the hotel moderator are not.',
   })
   @ApiParam({ name: 'id', description: 'Hotel id' })
   @ApiBody({
@@ -185,7 +184,7 @@ export class HotelsController {
   @ApiOperation({
     summary: 'GEN-08 / HTL-01 Delete an uploaded hotel image',
     description:
-      'Removes the uploaded photo from the hotel and deletes its file from the server. imageId is the UUID in the photo URL (/uploads/hotels/<imageId>.png); a malformed id is 400, an id this hotel does not have is 404. Same access as the upload.',
+      'Removes the uploaded photo from the hotel and deletes its file from the server. imageId is the UUID in the photo URL (/uploads/hotels/<imageId>.png); a malformed id is 400, an id this hotel does not have is 404. Same access as the upload. A deletion by an admin is recorded in the audit log as REMOVE_HOTEL_IMAGE (GEN-07); deletions by the hotel moderator are not.',
   })
   @ApiParam({ name: 'id', description: 'Hotel id' })
   @ApiParam({

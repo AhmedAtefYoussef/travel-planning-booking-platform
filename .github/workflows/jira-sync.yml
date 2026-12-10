@@ -11,8 +11,11 @@ name: Jira sync
 # Keys come from the PR title, branch name and the "Jira:" line of the PR template.
 # Needs repository secrets JIRA_BASE_URL (https://<site>.atlassian.net), JIRA_USER_EMAIL and JIRA_API_TOKEN;
 # without them the job explains what is missing and succeeds, so it never blocks a merge.
+# Trigger: `pull_request`, not `pull_request_target`, which GitHub blocks on public repositories by
+# default since 2026-12-03 (every run was a startup failure). Branches of this repository get the
+# repository secrets on `pull_request`; forks get none and are skipped by the job condition below.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, ready_for_review, closed]
     branches: [develop]
 
