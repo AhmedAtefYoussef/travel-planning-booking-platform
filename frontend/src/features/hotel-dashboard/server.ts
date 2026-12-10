@@ -8,6 +8,8 @@ export {
 } from './api/dashboard.server';
 export {
   getHotelReservations,
+  getHotelReviews,
+  type HotelReviews,
   getRoomCalendar,
   type HotelReservation,
   type RoomCalendar,

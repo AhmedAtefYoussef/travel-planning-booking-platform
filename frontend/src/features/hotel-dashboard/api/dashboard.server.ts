@@ -176,3 +176,24 @@ async function getHotelPage(hotelId: string) {
   });
   return data ?? null;
 }
+
+export type HotelReviews = Page<Schemas['ReviewDto']> &
+  Schemas['HotelRatingDto'];
+
+/**
+ * HTL-26 the hotel's visible reviews with their replies, newest first, 10 per page (HTL-24, public
+ * endpoint). Per request: guests review and the moderator replies all the time. Hidden reviews
+ * (GEN-10) are not listed, so they cannot be answered.
+ */
+export async function getHotelReviews(
+  hotelId: string,
+  page: number,
+): Promise<HotelReviews> {
+  const api = await serverApi();
+  const { data, response } = await api.GET('/api/hotels/{id}/reviews', {
+    params: { path: { id: hotelId }, query: { page } },
+  });
+  if (data) return data as HotelReviews;
+  if (response.status === 404) notFound();
+  throw new Error(`Reviews request failed with ${response.status}`);
+}

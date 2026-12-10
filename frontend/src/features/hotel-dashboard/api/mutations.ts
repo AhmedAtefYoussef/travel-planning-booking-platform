@@ -107,3 +107,29 @@ export const unblockRoomNights = (id: string, roomId: string, body: Ranges) =>
       body,
     }),
   );
+
+/** HTL-26: the first reply to a review of this hotel (409 when it already has one). */
+export const replyToReview = (reviewId: string, body: Schemas['ReplyDto']) =>
+  unwrap(
+    api.POST('/api/reviews/{id}/reply', {
+      params: { path: { id: reviewId } },
+      body,
+    }),
+  );
+
+/** HTL-26: replaces the text of the existing reply. */
+export const editReviewReply = (reviewId: string, body: Schemas['ReplyDto']) =>
+  unwrap(
+    api.PATCH('/api/reviews/{id}/reply', {
+      params: { path: { id: reviewId } },
+      body,
+    }),
+  );
+
+/** HTL-26: removes the reply; the review can be answered again. */
+export const deleteReviewReply = (reviewId: string) =>
+  unwrap(
+    api.DELETE('/api/reviews/{id}/reply', {
+      params: { path: { id: reviewId } },
+    }),
+  );

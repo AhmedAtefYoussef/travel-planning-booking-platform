@@ -23,7 +23,7 @@ import { Review } from './schemas/review.schema';
 import { runInTransaction } from '../../common/utils/transaction';
 
 /** paginate() and lean() return plain documents, which always carry _id. */
-type ReviewRow = Review & { _id: Types.ObjectId };
+export type ReviewRow = Review & { _id: Types.ObjectId };
 
 /** What a Completed reservation contributes to its review (checked by the bookings module). */
 export interface ReviewedStay {
@@ -90,7 +90,7 @@ export class ReviewsService {
       }
       throw e;
     }
-    return this.toDto(created!);
+    return this.present(created!);
   }
 
   /** HTL-23: the author changes the rating and/or the text; the hotel average follows. */
@@ -127,7 +127,7 @@ export class ReviewsService {
       }
     });
     if (!updated) throw notFound();
-    return this.toDto(updated);
+    return this.present(updated);
   }
 
   /** HTL-23: the author deletes the review; the hotel average follows. */
@@ -154,7 +154,7 @@ export class ReviewsService {
           .lean<ReviewRow>()
           .exec()
       : null;
-    return review ? this.toDto(review) : null;
+    return review ? this.present(review) : null;
   }
 
   /**
@@ -252,7 +252,8 @@ export class ReviewsService {
     await runInTransaction(this.connection, work);
   }
 
-  private async toDto(review: ReviewRow): Promise<ReviewDto> {
+  /** One review as the API shows it (HTL-26 uses it for the reply responses). */
+  async present(review: ReviewRow): Promise<ReviewDto> {
     return toDto(review, await this.authorsOf([review.userId]));
   }
 
@@ -286,6 +287,13 @@ function toDto(r: ReviewRow, authors: ReadonlyMap<string, string>): ReviewDto {
     rating: r.rating,
     text: r.text ?? '',
     author: { id: authorId, name: authors.get(authorId) ?? DELETED_USER },
+    reply: r.reply
+      ? {
+          text: r.reply.text,
+          repliedAt: r.reply.repliedAt,
+          moderatorId: r.reply.moderatorId.toHexString(),
+        }
+      : null,
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
   };

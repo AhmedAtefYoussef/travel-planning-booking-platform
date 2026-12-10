@@ -220,6 +220,7 @@ export enum NotificationType {
   AccountReactivated = 'ACCOUNT_REACTIVATED',
   ProviderDeactivated = 'PROVIDER_DEACTIVATED',
   ProviderReactivated = 'PROVIDER_REACTIVATED',
+  ReviewReplied = 'REVIEW_REPLIED',
 }
 
 export interface NotificationInput {

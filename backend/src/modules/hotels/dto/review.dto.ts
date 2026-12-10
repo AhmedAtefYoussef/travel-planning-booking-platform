@@ -1,6 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { IsWholeNumber, Omittable } from '../../../common/validation';
 import { MAX_REVIEW_TEXT } from '../schemas/review.schema';
 
@@ -61,6 +68,31 @@ export class ReviewAuthorDto {
   name!: string;
 }
 
+/** HTL-26: the hotel moderator's reply to a review. */
+export class ReviewReplyDto {
+  @ApiProperty({ example: 'Thank you, we hope to welcome you again.' })
+  text!: string;
+  @ApiProperty() repliedAt!: Date;
+  @ApiProperty({ description: 'The moderator account that wrote the reply' })
+  moderatorId!: string;
+}
+
+/** HTL-26: the moderator writes or edits the reply (1-1000 characters). */
+export class ReplyDto {
+  @ApiProperty({
+    example: 'Thank you for staying with us, we hope to welcome you again.',
+    minLength: 1,
+    maxLength: MAX_REVIEW_TEXT,
+  })
+  @Transform(trim)
+  @IsString({ message: 'text must be a string' })
+  @IsNotEmpty({ message: 'text must not be empty' })
+  @MaxLength(MAX_REVIEW_TEXT, {
+    message: `text must be at most ${MAX_REVIEW_TEXT} characters`,
+  })
+  text!: string;
+}
+
 /** A review as its author and the public see it. */
 export class ReviewDto {
   @ApiProperty() id!: string;
@@ -69,6 +101,12 @@ export class ReviewDto {
   @ApiProperty({ example: 5, minimum: 1, maximum: 5 }) rating!: number;
   @ApiProperty({ example: 'Great view of the Nile.' }) text!: string;
   @ApiProperty({ type: ReviewAuthorDto }) author!: ReviewAuthorDto;
+  @ApiProperty({
+    type: ReviewReplyDto,
+    nullable: true,
+    description: "The hotel moderator's reply (HTL-26); null when none",
+  })
+  reply!: ReviewReplyDto | null;
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;
 }

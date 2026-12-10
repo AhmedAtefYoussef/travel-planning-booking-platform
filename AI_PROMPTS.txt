@@ -4173,3 +4173,14 @@ Commit the AGENTS.md change.
 How the output was used:
 next dev (Next.js 16.5, from #285) appended a "Next.js upgrade reminders" block to frontend/AGENTS.md during the release check. The file says that block is re-created by next dev, so Claude committed it unchanged to keep the working tree clean for everyone who runs the frontend.
 ================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-26 (TRVL-122)
+Prompt:
+Implement the bonus requirement HTL-26: a hotel moderator can reply to a review (POST /api/reviews/:id/reply), with edit and delete, an in-app notification for the review author, the reply in the public review list and a reply control on the hotel moderator dashboard.
+How the output was used:
+Claude stored one reply embedded on the review (1-1000 characters, repliedAt, moderator id) and added POST, PATCH and DELETE /api/reviews/:id/reply for the moderator assigned to the review's hotel (403 for others, 404 for an unknown or hidden review, 409 REVIEW_ALREADY_REPLIED when a reply exists). The first reply notifies the author in the same transaction (new REVIEW_REPLIED type), and GET /api/hotels/:id/reviews now carries the reply. On the frontend the reply shows under each review on the hotel page, and a new Reviews tab on the hotel dashboard has Reply, Edit and Delete (with a confirmation) controls. Claude wrote the unit, e2e and vitest tests, regenerated the OpenAPI contract and API types, and ran the backend and frontend gates. I reviewed the diff before committing the changes.
+================================================

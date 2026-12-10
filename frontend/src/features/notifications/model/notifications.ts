@@ -60,6 +60,7 @@ export const TYPE_LABELS: Record<NotificationType, string> = {
   ACCOUNT_REACTIVATED: 'Account',
   PROVIDER_DEACTIVATED: 'Provider',
   PROVIDER_REACTIVATED: 'Provider',
+  REVIEW_REPLIED: 'Review reply',
 };
 
 /** The related page, only when it is a same-site path (the API promises one, the UI checks anyway). */

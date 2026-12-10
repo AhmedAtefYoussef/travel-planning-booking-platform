@@ -11,6 +11,7 @@ const review: HotelReview = {
   rating: 4,
   text: 'Great view of the Nile.',
   author: { id: 'u1', name: 'Mona Adel' },
+  reply: null,
   createdAt: '2027-06-01T10:00:00.000Z',
   updatedAt: '2027-06-03T10:00:00.000Z',
 };

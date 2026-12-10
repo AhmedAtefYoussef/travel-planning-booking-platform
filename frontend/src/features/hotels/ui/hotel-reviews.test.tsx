@@ -17,6 +17,11 @@ const review = (n: number, rating: number) => ({
   rating,
   text: `Review ${n}`,
   author: { id: `u${n}`, name: n === 2 ? 'Deleted user' : `Guest ${n}` },
+  reply: null as null | {
+    text: string;
+    repliedAt: string;
+    moderatorId: string;
+  },
   createdAt: '2028-03-20T10:00:00.000Z',
   updatedAt: '2028-03-20T10:00:00.000Z',
 });
@@ -44,6 +49,31 @@ describe('HotelReviews (HTL-24, GEN-05)', () => {
       screen.getByRole('img', { name: 'Rated 4 out of 5' }),
     ).toBeInTheDocument();
     expect(screen.getAllByText('March 2028')).toHaveLength(2);
+  });
+
+  it('HTL-26 shows the hotel reply under its review, and nothing under the others', () => {
+    render(
+      <HotelReviews
+        reviews={reviews({
+          items: [
+            {
+              ...review(1, 5),
+              reply: {
+                text: 'Thank you for staying with us!',
+                repliedAt: '2028-03-21T10:00:00.000Z',
+                moderatorId: 'm1',
+              },
+            },
+            review(2, 4),
+          ],
+        })}
+        hrefFor={hrefFor}
+      />,
+    );
+    expect(screen.getAllByText(/reply from the hotel/i)).toHaveLength(1);
+    expect(
+      screen.getByText('Thank you for staying with us!'),
+    ).toBeInTheDocument();
   });
 
   it('pages through reviews 10 at a time', () => {

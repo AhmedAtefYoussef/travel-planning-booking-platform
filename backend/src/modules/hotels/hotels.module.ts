@@ -17,6 +17,8 @@ import {
   ReviewsController,
 } from './reviews.controller';
 import { ReviewModerationAdapter } from './review-moderation.adapter';
+import { ReviewRepliesController } from './review-replies.controller';
+import { ReviewRepliesService } from './review-replies.service';
 import { ReviewsService } from './reviews.service';
 import { Hotel, HotelSchema } from './schemas/hotel.schema';
 import { Review, ReviewSchema } from './schemas/review.schema';
@@ -47,6 +49,7 @@ import { RoomsService } from './rooms.service';
     RoomsController,
     HotelReviewsController,
     ReviewsController,
+    ReviewRepliesController,
   ],
   providers: [
     HotelsService,
@@ -60,6 +63,7 @@ import { RoomsService } from './rooms.service';
     HotelStatusService,
     { provide: HOTEL_STATUS, useExisting: HotelStatusService },
     ReviewsService,
+    ReviewRepliesService,
     ReviewModerationAdapter,
   ],
   exports: [

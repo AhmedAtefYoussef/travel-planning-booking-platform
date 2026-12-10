@@ -7,6 +7,26 @@ export const REVIEWS_COLLECTION = 'reviews';
 
 export const MAX_REVIEW_TEXT = 1000;
 
+/** HTL-26: the hotel moderator's single reply, embedded on the review it answers. */
+@Schema({ _id: false })
+export class ReviewReply {
+  @Prop({
+    required: true,
+    trim: true,
+    minlength: 1,
+    maxlength: MAX_REVIEW_TEXT,
+  })
+  text: string;
+
+  @Prop({ type: Date, required: true })
+  repliedAt: Date;
+
+  /** The moderator account that wrote (or last edited) the reply. */
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User', required: true })
+  moderatorId: Types.ObjectId;
+}
+export const ReviewReplySchema = SchemaFactory.createForClass(ReviewReply);
+
 @Schema({ ...SCHEMA_OPTIONS, collection: REVIEWS_COLLECTION })
 export class Review {
   @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'Hotel', required: true })
@@ -32,6 +52,10 @@ export class Review {
   /** Hidden by a moderator; excluded from listings and the hotel rating (ContentFlags, GEN-10). */
   @Prop({ type: Boolean, default: false, index: true })
   isHidden: boolean;
+
+  /** HTL-26: absent until the hotel's moderator replies; at most one per review. */
+  @Prop({ type: ReviewReplySchema, default: undefined })
+  reply?: ReviewReply;
 
   createdAt: Date;
   updatedAt: Date;

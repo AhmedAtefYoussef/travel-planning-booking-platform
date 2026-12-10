@@ -93,6 +93,17 @@ export function HotelReviews({ reviews, hrefFor }: HotelReviewsProps) {
                   {review.text}
                 </p>
               ) : null}
+              {review.reply ? (
+                <div className="grid gap-1 rounded-lg bg-muted/50 p-3">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    Reply from the hotel ·{' '}
+                    {reviewDate.format(new Date(review.reply.repliedAt))}
+                  </p>
+                  <p className="text-sm leading-relaxed whitespace-pre-line">
+                    {review.reply.text}
+                  </p>
+                </div>
+              ) : null}
               <div className="flex justify-end">
                 <ReportAction
                   targetType="REVIEW"
