@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { AdminListSkeleton, DirectModerationForm } from '@/features/admin';
 import { AdminReportsSection } from '@/features/admin/server';
 import { ROUTES } from '@/shared/config/routes';
+import { Breadcrumbs } from '@/shared/ui/breadcrumbs';
 import { Button } from '@/shared/ui/button';
 import { PageHeader } from '@/shared/ui/page-header';
 
@@ -23,6 +24,9 @@ export default async function AdminReportsPage({
   const query = await searchParams;
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
+      <Breadcrumbs
+        items={[{ label: 'Admin', href: ROUTES.admin }, { label: 'Reports' }]}
+      />
       <PageHeader
         title="Reports"
         description="Content reported by users. Dismiss a report, or hide or delete the content."

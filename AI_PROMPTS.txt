@@ -4173,3 +4173,14 @@ Commit the AGENTS.md change.
 How the output was used:
 next dev (Next.js 16.5, from #285) appended a "Next.js upgrade reminders" block to frontend/AGENTS.md during the release check. The file says that block is re-created by next dev, so Claude committed it unchanged to keep the working tree clean for everyone who runs the frontend.
 ================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: GEN-14
+Prompt:
+Close the GEN-14 navigation gaps: back links on the author, flight and new-room pages, breadcrumbs on the admin reports page, and the unsaved-changes guard on the full-page dashboard, itinerary and account forms.
+How the output was used:
+Claude added the existing BackLink and Breadcrumbs to the missing pages and wired useUnsavedChanges and DiscardChangesLink into the airline and hotel dashboard forms, the itinerary form (new cancelHref prop) and the account forms, with vitest tests for each, then updated the GEN-14 traceability row.
+================================================
