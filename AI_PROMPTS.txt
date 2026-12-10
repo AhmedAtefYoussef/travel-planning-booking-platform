@@ -4173,3 +4173,12 @@ Commit the AGENTS.md change.
 How the output was used:
 next dev (Next.js 16.5, from #285) appended a "Next.js upgrade reminders" block to frontend/AGENTS.md during the release check. The file says that block is re-created by next dev, so Claude committed it unchanged to keep the working tree clean for everyone who runs the frontend.
 ================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Haiku 5.5)
+Related Requirement: GEN-15
+Prompt:
+Extend the usability checklist in docs/frontend/usability.md, which only covers flight search, results and details, to every area: hotels, checkout, my bookings, itineraries, blog, account, the airline and hotel moderator dashboards and the admin pages. Use the same criteria and format, decide each one as Met or Not met from the code under frontend/src/app and frontend/src/features, and write "Not verified" when the code does not confirm it. Then update the GEN-15 row in docs/requirements/traceability.md and mark it Done only if every criterion is Met.
+How the output was used:
+Claude read the page components and feature components for each area and added one section per area to the checklist, with a Met, Not met or Not verified decision and the file that shows it for each of the 19 rules. Eight rules came out Not met (hotel policy times and the hotel search flow, an itinerary activity time, API error mapping and times on the two moderator dashboards, and admin section navigation), so the GEN-15 row stays Partial. Responsive rules were not run at phone widths and are marked Not verified.
+================================================
