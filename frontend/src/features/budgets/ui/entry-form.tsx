@@ -7,6 +7,7 @@ import { useSave } from '@/shared/forms/use-save';
 import { Button } from '@/shared/ui/button';
 import { FormField } from '@/shared/ui/form-field';
 import { Input } from '@/shared/ui/input';
+import { NativeSelect } from '@/shared/ui/native-select';
 import { Spinner } from '@/shared/ui/spinner';
 import type { Currency } from '../api/budgets.server';
 import { createEntry, updateEntry } from '../api/entries-api';
@@ -37,10 +38,6 @@ type EntryFormProps = {
 };
 
 const FIELDS = ['dayId', 'category', 'amount', 'currency', 'note'] as const;
-
-/** The look of the kit's inputs, for the native selects in the budget forms. */
-export const selectClass =
-  'h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive';
 
 /**
  * Adds or edits one budget entry (ITN-14, GEN-02): day, category, amount in the chosen currency's
@@ -131,29 +128,25 @@ export function EntryForm({
       ) : (
         <FormField label="Day" required error={errors.dayId?.message}>
           {(control) => (
-            <select {...control} {...register('dayId')} className={selectClass}>
+            <NativeSelect {...control} {...register('dayId')}>
               {days.map((day) => (
                 <option key={day.id} value={day.id}>
                   {day.label}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           )}
         </FormField>
       )}
       <FormField label="Category" required error={errors.category?.message}>
         {(control) => (
-          <select
-            {...control}
-            {...register('category')}
-            className={selectClass}
-          >
+          <NativeSelect {...control} {...register('category')}>
             {ENTRY_CATEGORIES.map((category) => (
               <option key={category} value={category}>
                 {CATEGORY_LABELS[category]}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         )}
       </FormField>
       <FormField label="Amount" required error={errors.amount?.message}>
@@ -168,17 +161,13 @@ export function EntryForm({
       </FormField>
       <FormField label="Currency" required error={errors.currency?.message}>
         {(control) => (
-          <select
-            {...control}
-            {...register('currency')}
-            className={selectClass}
-          >
+          <NativeSelect {...control} {...register('currency')}>
             {options.map((currency) => (
               <option key={currency.code} value={currency.code}>
                 {currency.code} · {currency.name}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         )}
       </FormField>
       <FormField

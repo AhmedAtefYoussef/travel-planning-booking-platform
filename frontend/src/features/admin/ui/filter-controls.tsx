@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Button } from '@/shared/ui/button';
 import { FormField } from '@/shared/ui/form-field';
 import { Input } from '@/shared/ui/input';
+import { NativeSelect } from '@/shared/ui/native-select';
 
 /**
  * Filters as a plain GET form: submitting writes the URL search params, so it works without
@@ -62,19 +63,14 @@ export function FilterSelect({
   return (
     <FormField label={label} error={error}>
       {(control) => (
-        <select
-          {...control}
-          name={name}
-          defaultValue={value ?? ''}
-          className="h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
-        >
+        <NativeSelect {...control} name={name} defaultValue={value ?? ''}>
           <option value="">{allLabel}</option>
           {options.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       )}
     </FormField>
   );
