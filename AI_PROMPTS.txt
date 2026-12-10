@@ -4195,3 +4195,14 @@ Close the GEN-04 gaps on the moderator dashboards, the blog listing and the admi
 How the output was used:
 Claude wrapped each airline and hotel dashboard list in its own Suspense section with a skeleton, added the missing airline error boundary, made the blog listing show an inline error with Try again (BlogPostsSection), confirmed the admin reports list already does, added vitest tests, and updated the GEN-04 traceability row.
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-12
+Prompt:
+Audit the repository against the requirements workbook and test the live application end to end, including edge cases.
+How the output was used:
+While booking a flight with an infant whose date of birth makes them an adult, the checkout said "Your search was for a infant". Claude moved the article choice into a tested model helper (withArticle) so the notice reads "an infant", "an adult" or "a child".
+================================================
