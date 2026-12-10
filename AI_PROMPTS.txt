@@ -4162,3 +4162,14 @@ Resolve the remaining Dependabot PRs.
 How the output was used:
 Claude applied the five open frontend bumps (#289, #253, #252, #251) in one branch: @testing-library/user-event 14.6.14 and @vitejs/plugin-react 6.3.1 (which #285 had listed but not carried into develop), lucide-react 1.88.0, @hookform/resolvers 7.0.12 and radix-ui 1.8.3. It regenerated the lockfile with npm install and ran lint, format, typecheck, all unit tests, the production build and npm audit (0 vulnerabilities).
 ================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-17
+Prompt:
+Commit the AGENTS.md change.
+How the output was used:
+next dev (Next.js 16.5, from #285) appended a "Next.js upgrade reminders" block to frontend/AGENTS.md during the release check. The file says that block is re-created by next dev, so Claude committed it unchanged to keep the working tree clean for everyone who runs the frontend.
+================================================
