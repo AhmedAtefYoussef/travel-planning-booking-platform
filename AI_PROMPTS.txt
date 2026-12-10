@@ -4173,3 +4173,14 @@ Commit the AGENTS.md change.
 How the output was used:
 next dev (Next.js 16.5, from #285) appended a "Next.js upgrade reminders" block to frontend/AGENTS.md during the release check. The file says that block is re-created by next dev, so Claude committed it unchanged to keep the working tree clean for everyone who runs the frontend.
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: GEN-15
+Prompt:
+Add the brief section 9 SEO files: a sitemap and a robots.txt that keeps private pages out, using a SITE_URL env var.
+How the output was used:
+Claude added app/sitemap.ts (static public pages plus published posts, their authors and public itineraries read from the public API without cookies, cached and regenerated hourly with use cache and cacheLife) and app/robots.ts (disallows the admin, moderator, account, bookings, checkout, mine and session paths and points at the sitemap). SITE_URL already existed in the env schema and .env.example, so it now also notes the sitemap use. It removed the unused section-placeholder component and added tests for both files and the URL loader.
+================================================
