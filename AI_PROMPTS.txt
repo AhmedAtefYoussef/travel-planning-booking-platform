@@ -4177,6 +4177,17 @@ next dev (Next.js 16.5, from #285) appended a "Next.js upgrade reminders" block 
 ================================================
 Date: 2026-12-10
 Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: GEN-14
+Prompt:
+Close the GEN-14 navigation gaps: back links on the author, flight and new-room pages, breadcrumbs on the admin reports page, and the unsaved-changes guard on the full-page dashboard, itinerary and account forms.
+How the output was used:
+Claude added the existing BackLink and Breadcrumbs to the missing pages and wired useUnsavedChanges and DiscardChangesLink into the airline and hotel dashboard forms, the itinerary form (new cancelHref prop) and the account forms, with vitest tests for each, then updated the GEN-14 traceability row.
+================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Youssef
 Tool: Claude Code (Claude Opus 5.5)
 Related Requirement: HTL-26 (TRVL-122)
 Prompt:
