@@ -4151,3 +4151,14 @@ All FE-08 and FE-09 hotel pages are merged. Check the hotel moderator dashboard 
 How the output was used:
 Claude signed in as the demo hotel moderator and opened the profile, policies, calendar, reservations, rooms, one room and add-room pages at each width: all returned 200 with no sideways scroll and no error alerts. It then updated the GEN-16 row to Done with the PR list. I reviewed the row wording before committing.
 ================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-13
+Prompt:
+Resolve the remaining Dependabot PRs.
+How the output was used:
+Claude applied the five open frontend bumps (#289, #253, #252, #251) in one branch: @testing-library/user-event 14.6.14 and @vitejs/plugin-react 6.3.1 (which #285 had listed but not carried into develop), lucide-react 1.88.0, @hookform/resolvers 7.0.12 and radix-ui 1.8.3. It regenerated the lockfile with npm install and ran lint, format, typecheck, all unit tests, the production build and npm audit (0 vulnerabilities).
+================================================
