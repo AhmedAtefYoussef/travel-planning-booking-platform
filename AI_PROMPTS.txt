@@ -4173,3 +4173,14 @@ Commit the AGENTS.md change.
 How the output was used:
 next dev (Next.js 16.5, from #285) appended a "Next.js upgrade reminders" block to frontend/AGENTS.md during the release check. The file says that block is re-created by next dev, so Claude committed it unchanged to keep the working tree clean for everyone who runs the frontend.
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-12
+Prompt:
+Audit the repository against the requirements workbook and test the live application end to end, including edge cases.
+How the output was used:
+While booking a flight with an infant whose date of birth makes them an adult, the checkout said "Your search was for a infant". Claude moved the article choice into a tested model helper (withArticle) so the notice reads "an infant", "an adult" or "a child".
+================================================
