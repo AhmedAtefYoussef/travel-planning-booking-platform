@@ -2,6 +2,7 @@ import { Map, UserRound } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { ROUTES } from '@/shared/config/routes';
+import { BackLink } from '@/shared/ui/back-link';
 import { Card } from '@/shared/ui/card';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { PageHeader } from '@/shared/ui/page-header';
@@ -22,6 +23,7 @@ export function AuthorProfile({ author }: { author: AuthorPage }) {
   const itinerariesPage = itineraries.page;
   return (
     <div className="grid gap-8">
+      <BackLink href={ROUTES.blog}>Back to the blog</BackLink>
       <PageHeader
         title={author.name}
         description={`Member since ${formatPostDate(author.joinedAt)}`}
