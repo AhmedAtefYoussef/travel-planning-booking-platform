@@ -155,3 +155,11 @@
     }
   }
 }
+
+/* ITN-28 (bonus): print an itinerary (or save it as a PDF) without the site chrome or buttons. */
+@media print {
+  [data-print-itinerary] button,
+  [data-print-itinerary] [data-print-hide] {
+    display: none !important;
+  }
+}
