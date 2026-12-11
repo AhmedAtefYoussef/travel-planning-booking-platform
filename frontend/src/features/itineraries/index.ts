@@ -29,6 +29,8 @@ export { ItineraryList } from './ui/itinerary-list';
 export { MoneyList } from './ui/money-list';
 export { NewItinerary } from './ui/new-itinerary';
 export { PublicItineraryList } from './ui/public-itinerary-list';
+export { PrintButton } from './ui/print-button';
+export { DownloadPdfLink } from './ui/download-pdf-link';
 export { PublicSearchForm } from './ui/public-search-form';
 export { VisibilityBadge } from './ui/visibility-badge';
 export {

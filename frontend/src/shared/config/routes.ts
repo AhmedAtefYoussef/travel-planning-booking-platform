@@ -35,6 +35,7 @@ export const ROUTES = {
 
   // FE-05
   adminBookings: '/admin/bookings',
+  adminAnalytics: '/admin/analytics',
   adminAuditLogs: '/admin/audit-logs',
   adminAccounts: '/admin/accounts',
   adminProviders: '/admin/providers',

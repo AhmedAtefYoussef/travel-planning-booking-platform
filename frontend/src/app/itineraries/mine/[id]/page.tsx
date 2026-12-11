@@ -5,7 +5,9 @@ import { ArrowLeft, CalendarDays, MapPin, Wallet } from 'lucide-react';
 import { budgetPath } from '@/features/budgets';
 import {
   DayPlanner,
+  DownloadPdfLink,
   ItineraryActions,
+  PrintButton,
   myItineraryPath,
   namesFor,
   pluralDays,
@@ -56,8 +58,11 @@ export default async function MyItineraryPage({
   const cities = result.ok ? await loadCitiesFor(result.data.countries) : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
-      <Button asChild variant="ghost" size="sm" className="w-fit">
+    <main
+      data-print-itinerary
+      className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8"
+    >
+      <Button asChild variant="ghost" size="sm" className="w-fit print:hidden">
         <Link href={ROUTES.myItineraries as Route}>
           <ArrowLeft aria-hidden="true" />
           My itineraries
@@ -85,7 +90,9 @@ export default async function MyItineraryPage({
             actions={
               <div className="flex flex-col items-start gap-3 sm:items-end">
                 <VisibilityBadge visibility={result.data.visibility} />
-                <Button asChild variant="outline">
+                <DownloadPdfLink itineraryId={id} />
+                <PrintButton />
+                <Button asChild variant="outline" className="print:hidden">
                   <Link href={budgetPath(id) as Route}>
                     <Wallet aria-hidden="true" />
                     Budget

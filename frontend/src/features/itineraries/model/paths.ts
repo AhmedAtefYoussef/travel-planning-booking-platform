@@ -14,3 +14,8 @@ export function publicItineraryPath(id: string): string {
 export function withPage(path: string, page: number): string {
   return page > 1 ? `${path}?page=${page}` : path;
 }
+
+/** Same-origin URL of the itinerary PDF (ITN-28); the browser sends the session cookie. */
+export function itineraryPdfUrl(id: string): string {
+  return `/api/itineraries/${encodeURIComponent(id)}/pdf`;
+}
