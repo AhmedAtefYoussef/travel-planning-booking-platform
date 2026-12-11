@@ -14900,6 +14900,367 @@
         "x-public": true
       }
     },
+    "/api/favourites/ids": {
+      "get": {
+        "description": "Ids only (newest first), of one `type` or of both, so cards and detail pages can show a filled heart without loading summaries. Includes ids of targets that are not visible now; the list endpoint leaves those out.",
+        "operationId": "FavouritesController_ids",
+        "parameters": [
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "HOTEL",
+                "ITINERARY"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavouriteIdsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "BON-02 List my favourite ids",
+        "tags": [
+          "Favourites"
+        ]
+      }
+    },
+    "/api/favourites": {
+      "get": {
+        "description": "The caller’s saved hotels and public itineraries, newest saved first, 10 per page (GEN-05), each with a compact summary (`hotel` or `itinerary`, the other is null). Filter with `type`. A target that became private, hidden, deactivated or deleted is silently left out. An empty page is the empty state.",
+        "operationId": "FavouritesController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (page size is fixed at 10, GEN-05)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "HOTEL",
+                "ITINERARY"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of FavouriteItemDto (page size 10, GEN-05)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/PaginatedResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/FavouriteItemDto"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "BON-02 List my favourites",
+        "tags": [
+          "Favourites"
+        ]
+      }
+    },
+    "/api/favourites/{type}/{targetId}": {
+      "put": {
+        "description": "Idempotent: saving a target twice leaves one entry. 404 for an unknown or inactive hotel, and for an itinerary that is not public, is hidden by an admin or whose owner deactivated their account.",
+        "operationId": "FavouritesController_add",
+        "parameters": [
+          {
+            "name": "targetId",
+            "required": true,
+            "in": "path",
+            "description": "Hotel id or public itinerary id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "required": true,
+            "in": "path",
+            "description": "HOTEL or ITINERARY",
+            "schema": {
+              "enum": [
+                "HOTEL",
+                "ITINERARY"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavouriteStateDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "BON-02 Add to my favourites",
+        "tags": [
+          "Favourites"
+        ]
+      },
+      "delete": {
+        "description": "Idempotent: removing a target that is not saved (or no longer exists) still returns favourited: false. 404 is only for an unknown route.",
+        "operationId": "FavouritesController_remove",
+        "parameters": [
+          {
+            "name": "targetId",
+            "required": true,
+            "in": "path",
+            "description": "Hotel id or public itinerary id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "required": true,
+            "in": "path",
+            "description": "HOTEL or ITINERARY",
+            "schema": {
+              "enum": [
+                "HOTEL",
+                "ITINERARY"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavouriteStateDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "BON-02 Remove from my favourites",
+        "tags": [
+          "Favourites"
+        ]
+      }
+    },
     "/api/reports": {
       "post": {
         "description": "Registered users only (admins and moderators get 403). The report starts OPEN and waits for an admin (GEN-10). A second report of the same item by the same user is 409 REPORT_ALREADY_FILED, also when both arrive at once; another user may report the same item. You may report your own content. An unknown id, content you cannot see (a hidden item or someone else’s PRIVATE itinerary) and a content type whose module is not available yet (posts, comments and reviews until their modules register with moderation) all answer the same 404. The reason is trimmed and must be 1-500 characters.",
@@ -22765,6 +23126,199 @@
           "byCityGroup",
           "rateDate",
           "rates"
+        ]
+      },
+      "FavouriteIdsDto": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "description": "Target ids the caller saved (of the asked type, or both)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "FavouriteHotelDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6af0f1c2c77901aa9f228700"
+          },
+          "name": {
+            "type": "string",
+            "example": "Nile View Hotel"
+          },
+          "cityId": {
+            "type": "string",
+            "example": "cairo"
+          },
+          "countryCode": {
+            "type": "string",
+            "example": "EG"
+          },
+          "starClass": {
+            "type": "number",
+            "example": 4
+          },
+          "ratingAvg": {
+            "type": "number",
+            "example": 4.5
+          },
+          "ratingCount": {
+            "type": "number",
+            "example": 12
+          },
+          "photo": {
+            "type": "string",
+            "nullable": true,
+            "description": "First photo"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "cityId",
+          "countryCode",
+          "ratingAvg",
+          "ratingCount",
+          "photo"
+        ]
+      },
+      "FavouriteAuthorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6af0f1c2c77901aa9f228701"
+          },
+          "name": {
+            "type": "string",
+            "example": "Sara Ali"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "FavouriteItineraryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6af0f1c2c77901aa9f228702"
+          },
+          "title": {
+            "type": "string",
+            "example": "A week in Egypt"
+          },
+          "countries": {
+            "example": [
+              "EG"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "startDate": {
+            "type": "string",
+            "example": "2027-06-01"
+          },
+          "days": {
+            "type": "number",
+            "example": 7,
+            "description": "Number of days"
+          },
+          "author": {
+            "$ref": "#/components/schemas/FavouriteAuthorDto"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "countries",
+          "startDate",
+          "days",
+          "author"
+        ]
+      },
+      "FavouriteItemDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "HOTEL",
+              "ITINERARY"
+            ]
+          },
+          "targetId": {
+            "type": "string",
+            "example": "6af0f1c2c77901aa9f228700"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "When the caller saved it"
+          },
+          "hotel": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FavouriteHotelDto"
+              }
+            ]
+          },
+          "itinerary": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FavouriteItineraryDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "targetId",
+          "createdAt",
+          "hotel",
+          "itinerary"
+        ]
+      },
+      "FavouriteStateDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "HOTEL",
+              "ITINERARY"
+            ]
+          },
+          "targetId": {
+            "type": "string",
+            "example": "6af0f1c2c77901aa9f228700"
+          },
+          "favourited": {
+            "type": "boolean",
+            "example": true,
+            "description": "true after PUT, false after DELETE"
+          }
+        },
+        "required": [
+          "type",
+          "targetId",
+          "favourited"
         ]
       },
       "CreateReportDto": {
