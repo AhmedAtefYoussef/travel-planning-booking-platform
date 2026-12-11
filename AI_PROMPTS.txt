@@ -4374,6 +4374,30 @@ Claude checked that the pages GEN-04 was waiting on are now on develop and each 
 
 ================================================
 Date: 2026-12-11
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-28 (TRVL-124)
+Prompt:
+Implement the itinerary PDF bonus in the time left before the Milestone 2 deadline.
+How the output was used:
+Claude added a "Print / Save as PDF" button to the private itinerary page that opens the browser print dialog, where the itinerary can be printed or saved as a PDF, and print styles that hide the site header, footer and every button so only the itinerary content prints. A Vitest test covers the button. The GET /api/itineraries/:id/pdf endpoint is not built, so ITN-28 is marked partial. I reviewed the diff and ran the frontend format check, lint, typecheck, tests and the CI check scripts.
+================================================
+
+================================================
+Date: 2026-12-11
+Student: Joudy Hagar
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-15 (TRVL-114)
+Prompt:
+Finish my highest-priority assigned task before the deadline: add the airline dashboard to the GEN-15 usability checklist.
+How the output was used:
+Claude added section 6 to docs/frontend/usability.md with the rules the FE-07 dashboard follows, each pointing at the file
+that implements it and at the end-to-end tests that cover the flows, and moved the GEN-15 row to Done. I checked each row
+against the dashboard code.
+================================================
+
+================================================
+Date: 2026-12-11
 Student: Joudy Hagar
 Tool: Claude Code (Claude Opus 5.5)
 Related Requirement: BLG-13 (TRVL-125, bonus)
