@@ -102,7 +102,8 @@ export class FavouritesService {
     query: { page: number; type?: FavouriteType },
   ): Promise<Page<FavouriteDto>> {
     const filter: QueryFilter<Favourite> = { userId: ownerId(user) };
-    if (query.type) filter.type = query.type;
+    // $eq keeps the type a literal even if a non-string ever got past the DTO (NoSQL injection).
+    if (query.type) filter.type = { $eq: query.type };
     const page = await paginate<Favourite, LeanFavourite>(
       this.favourites,
       filter,
@@ -123,7 +124,8 @@ export class FavouritesService {
       .find(
         {
           userId: ownerId(user),
-          type,
+          // $eq keeps the type a literal even if a non-string ever got past the DTO.
+          type: { $eq: type },
           targetId: { $in: unique.map((id) => new Types.ObjectId(id)) },
         },
         { targetId: 1 },

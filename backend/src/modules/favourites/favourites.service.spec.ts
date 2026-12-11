@@ -241,7 +241,7 @@ describe('FavouritesService (BON-02)', () => {
     expect(page.items).toEqual([]);
     expect(favourites.find.mock.calls[0][0]).toEqual({
       userId: new Types.ObjectId(user.id),
-      type: 'HOTEL',
+      type: { $eq: 'HOTEL' },
     });
     expect(hotels.find).not.toHaveBeenCalled();
     expect(itineraries.find).not.toHaveBeenCalled();
