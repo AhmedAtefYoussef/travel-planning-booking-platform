@@ -149,9 +149,11 @@ export class CreatePostDto {
 /** BLG-13 (bonus): attach one of the author's itineraries to the post, or detach it with null. */
 export class AttachItineraryDto {
   @ApiProperty({
+    type: String,
     nullable: true,
     example: '665f1c2b9b1e8a0012345678',
-    description: "One of the author's own itineraries, or null to detach",
+    description:
+      "One of the author's own public itineraries, or null to detach",
   })
   @ValidateIf((_, value) => value !== null)
   @IsMongoId()
@@ -300,6 +302,15 @@ export class PostSummaryDto {
 }
 
 /** A post with its body and images; comments are listed separately (added by BLG-05). */
+/** BLG-13: the public itinerary attached to a post. */
+export class PostItineraryDto {
+  @ApiProperty({ example: '665f1c2b9b1e8a0012345678' })
+  id!: string;
+
+  @ApiProperty({ example: 'Four days in Cairo' })
+  title!: string;
+}
+
 export class PostDto extends PostSummaryDto {
   @ApiProperty({
     example:
@@ -315,4 +326,12 @@ export class PostDto extends PostSummaryDto {
 
   @ApiProperty({ example: '2026-11-15T10:15:30.000Z' })
   updatedAt!: Date;
+
+  @ApiProperty({
+    type: PostItineraryDto,
+    nullable: true,
+    description:
+      "BLG-13: the author's itinerary attached to the post, shown only while it is public; null when none is attached or it is no longer public",
+  })
+  itinerary!: PostItineraryDto | null;
 }

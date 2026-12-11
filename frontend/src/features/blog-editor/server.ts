@@ -5,3 +5,4 @@ export {
   type LoadResult,
   type MyPostResult,
 } from './api/my-posts.server';
+export { loadMyPublicItineraries } from './api/my-itineraries.server';
