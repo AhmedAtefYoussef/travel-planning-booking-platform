@@ -75,7 +75,7 @@ required variable, naming it. The file holds placeholders only.
 | `JWT_SECRET` | yes | 32 or more random characters |
 | `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL` | yes | Token lifetimes, e.g. `15m`, `7d` |
 | `SESSION_IDLE_MINUTES` | yes | Idle minutes before a session ends, e.g. `30` |
-| `COOKIE_SECURE` | yes | `true` behind HTTPS, `false` for local http |
+| `COOKIE_SECURE` | yes | `true` (the example default: Chrome, Edge and Firefox keep Secure cookies on `http://localhost`); `false` only for Safari or a plain-http LAN address. Production refuses `false` |
 | `AUTH_STUB` | no (false) | `true` accepts the `x-dev-user` header (local development only); set `false` for the demo and any shared environment |
 | `SWAGGER_ENABLED` | no (on outside production) | serve Swagger UI at `/api/docs`; unset means on in development and test, off in production; set `true` to opt a deployment in (ADR-0006) |
 | `RATE_LIMIT_ENABLED` | no (on outside test) | per-IP request limits: 10 logins or registrations, 20 payments, 120 other requests a minute (ADR-0007); `false` turns them off |

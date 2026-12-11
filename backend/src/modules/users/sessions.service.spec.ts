@@ -20,6 +20,7 @@ function setup() {
     updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     updateMany: jest.fn().mockResolvedValue({}),
     findOne: jest.fn(),
+    exists: jest.fn().mockResolvedValue({ _id: SESSION }),
     findOneAndUpdate: jest.fn().mockResolvedValue({
       _id: SESSION,
       userId: USER,
@@ -74,6 +75,27 @@ describe('SessionsService.touch (ACC-06 idle expiry)', () => {
       { _id: SESSION, userId: USER, ...usable },
       { $set: { lastActivityAt: NOW } },
     );
+  });
+
+  it('a passive touch checks the session is usable but does not record activity (a background poll cannot keep it alive)', async () => {
+    const { service, model } = setup();
+    await expect(
+      service.touch(SESSION.toHexString(), USER.toHexString(), NOW, {
+        passive: true,
+      }),
+    ).resolves.toBe(true);
+    expect(model.updateOne).not.toHaveBeenCalled();
+    expect(model.exists).toHaveBeenCalledWith({
+      _id: SESSION,
+      userId: USER,
+      ...usable,
+    });
+    model.exists.mockResolvedValue(null);
+    await expect(
+      service.touch(SESSION.toHexString(), USER.toHexString(), NOW, {
+        passive: true,
+      }),
+    ).resolves.toBe(false);
   });
 
   it('reports false when no session matches (logged out, idle or expired)', async () => {

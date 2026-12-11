@@ -71,6 +71,19 @@ describe('RoomCalendar (HTL-08)', () => {
     ).toHaveTextContent('inactive');
   });
 
+  it('shows the reservation reference on a booked night, not only in the tooltip (HTL-08)', () => {
+    render(
+      <RoomCalendar
+        base="/moderator/hotel/calendar"
+        window={window}
+        rooms={rooms}
+      />,
+    );
+    // The reference is printed in the cell itself; blocked and available nights print none.
+    expect(screen.getByText('HTL-7Q2K9')).toBeVisible();
+    expect(screen.getAllByText(/^HTL-/)).toHaveLength(1);
+  });
+
   it('moves a whole window back and forward', () => {
     render(
       <RoomCalendar

@@ -35,9 +35,9 @@ export function NotificationBell({
     state.status === 'authenticated' && !state.user.mustChangePassword;
   const [count, setCount] = useState(0);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (passive = false) => {
     try {
-      setCount(await fetchUnreadCount());
+      setCount(await fetchUnreadCount(passive ? { passive } : undefined));
     } catch {
       // Keep the last known count; the next poll tries again.
     }
@@ -58,7 +58,8 @@ export function NotificationBell({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
     const timer = window.setInterval(() => {
-      if (visible() && !idle()) void refresh();
+      // Passive: the server must not treat the timer as the user being active (ACC-06).
+      if (visible() && !idle()) void refresh(true);
     }, intervalMs);
     const onVisibility = () => {
       if (!visible()) return;

@@ -531,8 +531,15 @@ export interface SessionValidator {
    * authenticated request within SESSION_IDLE_MINUTES, and if so records this request as its latest
    * activity (ACC-06); then loads the account (ACC-11). `valid: false` when the session can no longer
    * be used (logged out, idle, expired) or the account no longer exists.
+   *
+   * With `passive: true` the session is checked the same way but this request is NOT recorded as
+   * activity, so a background poll (such as the notification bell) cannot keep an idle session alive.
    */
-  touch(sessionId: string, userId: string): Promise<SessionCheck>;
+  touch(
+    sessionId: string,
+    userId: string,
+    options?: { passive?: boolean },
+  ): Promise<SessionCheck>;
 
   /**
    * Status of an existing account, or null when no account has this id. Used for x-dev-user stub

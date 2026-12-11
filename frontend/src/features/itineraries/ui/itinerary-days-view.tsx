@@ -14,6 +14,7 @@ import {
   type ItineraryDay,
 } from '../model/days';
 import { MoneyList } from './money-list';
+import type { ConvertedSubtotal } from '../model/group-totals';
 
 /**
  * Read-only day-by-day view (ITN-03 detail, ITN-21 public detail): consecutive days in one city are
@@ -56,19 +57,27 @@ export function CityGroupSection({
   actions,
   children,
   pending,
+  converted,
 }: {
   group: CityGroup;
   actions?: ReactNode;
   children: ReactNode;
   /** True while a change is being saved: the subtotal is recalculated by the API. */
   pending?: boolean;
+  /** ITN-18: the subtotal in the preferred currency; without it the per-currency amounts show. */
+  converted?: ConvertedSubtotal;
 }) {
   return (
     <section
       aria-label={`${cityLabel(group)}, ${dayRangeLabel(group)}`}
       className="grid gap-3 rounded-xl border bg-muted/30 p-3 sm:p-4"
     >
-      <CityGroupHeader group={group} actions={actions} pending={pending} />
+      <CityGroupHeader
+        group={group}
+        actions={actions}
+        pending={pending}
+        converted={converted}
+      />
       <ol className="grid gap-3">{children}</ol>
     </section>
   );
@@ -79,10 +88,12 @@ export function CityGroupHeader({
   group,
   actions,
   pending,
+  converted,
 }: {
   group: CityGroup;
   actions?: ReactNode;
   pending?: boolean;
+  converted?: ConvertedSubtotal;
 }) {
   return (
     <header className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -100,10 +111,24 @@ export function CityGroupHeader({
         </p>
         <p className="text-sm">
           <span className="text-muted-foreground">Subtotal: </span>
-          <MoneyList
-            amounts={group.subtotals}
-            empty={pending ? 'Recalculating…' : undefined}
-          />
+          {converted && group.subtotals.length > 0 ? (
+            <>
+              <span>
+                {formatMoney(converted.amountMinor, converted.currency)}
+              </span>
+              {converted.rateDate ? (
+                <span className="text-muted-foreground">
+                  {' '}
+                  · rates of {converted.rateDate}
+                </span>
+              ) : null}
+            </>
+          ) : (
+            <MoneyList
+              amounts={group.subtotals}
+              empty={pending ? 'Recalculating…' : undefined}
+            />
+          )}
         </p>
       </div>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
