@@ -8,12 +8,10 @@ describe('PrintButton (ITN-28)', () => {
     vi.restoreAllMocks();
   });
 
-  it('opens the browser print dialog, where the itinerary can be saved as a PDF', async () => {
+  it('opens the browser print dialog', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {});
     render(<PrintButton />);
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Print / Save as PDF' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Print' }));
     expect(print).toHaveBeenCalledOnce();
   });
 });

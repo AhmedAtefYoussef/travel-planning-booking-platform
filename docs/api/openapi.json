@@ -9944,6 +9944,98 @@
         ]
       }
     },
+    "/api/itineraries/{id}/pdf": {
+      "get": {
+        "description": "The itinerary as an A4 PDF: title, dates and countries, then every day in order with its date, city and notes, and its activities with time, cost and description, then the budget subtotal of each city group (ITN-09). Text in a script the PDF font cannot show (e.g. Arabic) is replaced by a short note. Sent as an attachment named itinerary-<id>.pdf, never cached. Only the owner can do this; another user gets the same 404 as for an unknown id, so private itineraries stay undetectable (ACC-11). Admins and moderators get 403.",
+        "operationId": "ItinerariesController_exportPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Itinerary id",
+            "examples": {
+              "valid": {
+                "summary": "One of your itineraries",
+                "value": "6af0eaaec77901aa9f228658"
+              },
+              "invalid": {
+                "summary": "Invalid: not an id (400)",
+                "value": "not-an-id"
+              }
+            },
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The itinerary PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "ITN-28 Export one of my itineraries as a PDF",
+        "tags": [
+          "Itineraries"
+        ]
+      }
+    },
     "/api/itineraries/{id}/clone": {
       "post": {
         "description": "Copies a PUBLIC itinerary (not hidden by an admin) into a new PRIVATE itinerary of the caller: every day (same order, city and notes), activity (with its images) and budget entry. `clonedFrom` credits the author of the itinerary it was copied from. The copy is independent: editing or deleting either one never changes the other. A private, hidden or unknown itinerary is 404.",
