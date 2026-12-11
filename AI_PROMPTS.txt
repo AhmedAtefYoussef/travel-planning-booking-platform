@@ -4293,4 +4293,9 @@ Prompt:
 The 30-second notification poll keeps an idle visible tab signed in, because every authenticated request renews the 30-minute idle window. Fix it with the smallest change and tests first.
 How the output was used:
 The guard now passes a passive flag when a GET carries the header x-session-passive: 1; SessionsService.touch then checks the session is usable but does not write lastActivityAt. Only the bell's timer poll sends the header, so user-driven requests (and any POST/PATCH, which ignore the header) still renew the window. Unit tests for the service, validator and guard, and three e2e cases (passive poll does not renew, plain request does, marker ignored on a write) were written first and failed before the change.
+Related Requirement: GEN-16
+Prompt:
+Investigate the intermittent CI failure in the hotel search e2e test and fix it.
+How the output was used:
+The failure was reproduced locally under CPU load with a Playwright trace. The DOM snapshot showed the second "Check-in cannot be in the past" alert inside React's hidden streaming container (div hidden id="S:0"), next to the client-rendered form, so users never see it, but the test's page-wide getByText counted it. The test now looks only inside the visible "Search hotels" form. No application code changed. Checked with 150 repeated runs under CPU load, all passing.
 ================================================
