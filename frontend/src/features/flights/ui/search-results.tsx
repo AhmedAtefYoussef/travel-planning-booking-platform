@@ -78,7 +78,7 @@ export function SearchResults({
   const empty = (label: string) => (
     <EmptyState
       icon={SearchX}
-      title={`No ${label} flights match`}
+      title={`No ${label} flights found`}
       description={
         refined
           ? 'Try a wider price range, any cabin, or another date.'
