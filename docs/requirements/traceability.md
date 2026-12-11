@@ -44,7 +44,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | ACC-17 | Mandatory | GET /api/admin/bookings | Karim | TRVL-27 | #110 | Done |
 | ACC-18 | Mandatory | admin seed script (npm run seed) | Abdelrahman | TRVL-108 | #41 | Done |
 | ACC-02 | Bonus | GET /api/auth/verify-email | Team | TRVL-117 | - | Not started |
-| ACC-07 | Bonus | POST /api/auth/forgot-password; POST /api/auth/reset-password | Team | TRVL-118 | - | Not started |
+| ACC-07 | Bonus | POST /api/auth/forgot-password (emailed single-use link, 30 min, hashed token, same answer for every email); POST /api/auth/reset-password (signs out every device); /forgot-password and /reset-password pages | Sarah | TRVL-118 | #PR | Done |
 | BON-01 | Bonus | GET /api/admin/analytics | Sarah | TRVL-126 | #327 | Done |
 
 ## Flights

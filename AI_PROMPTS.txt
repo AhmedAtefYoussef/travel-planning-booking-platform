@@ -4450,3 +4450,14 @@ Implement GEN-01-B: send the GEN-01 notifications and moderator invitations by e
 How the output was used:
 Claude added a mail module (MAILER contract, nodemailer SMTP transport configured by SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS, MAIL_FROM and APP_URL; without SMTP_HOST it only logs). Every notification written while SMTP is on gets a pending email entry in the same transaction (an outbox), so an email is only sent for a change that committed; a background job claims each one with a lease, sends it with a link into the app, retries twice with backoff and then marks it FAILED, and skips accounts that no longer exist. Existing notifications are not changed. A new moderator gets an invitation email without the temporary password; a failed invitation never fails the creation. .env.example and the README explain how to use an Ethereal test inbox. Unit tests and e2e tests (fake mailer, in-memory database) cover sending, rollback, retries, overlapping runs and invitations. I reviewed the diff and ran the backend lint, typecheck, unit and e2e tests and architecture check, and the CI check scripts.
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ACC-07 (TRVL-118)
+Prompt:
+Start working on ACC-07: a user who forgot their password requests a reset link by email and sets a new password from it.
+How the output was used:
+Claude added POST /api/auth/forgot-password and POST /api/auth/reset-password. A request always answers 202 with the same message and sends the email in the background, so neither the answer nor its timing shows whether an account exists; only ACTIVE accounts get an email (through the GEN-01-B mailer). The link holds a random 32-byte token; only its SHA-256 is stored, in a new password_resets collection (one row per user, so a newer request cancels the older link, with a TTL index). The token works once and for 30 minutes; the reset hashes the new password, marks the token used and updates the user in one transaction, clears any lockout and then signs out every device. Existing users and sessions are only changed by a successful reset. The frontend got /forgot-password and /reset-password pages and a "Forgot your password?" link on the login page. E2e tests (in-memory database, fake mailer) and Vitest tests cover the flow, unknown and suspended emails, reuse, expiry, a newer link, lockout, sessions and validation. I reviewed the diff and ran the backend and frontend lint, typecheck, unit, e2e and build, the architecture check and the CI check scripts.
+================================================
