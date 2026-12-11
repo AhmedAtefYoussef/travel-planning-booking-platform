@@ -1,6 +1,6 @@
 import type { Route } from 'next';
 import Link from 'next/link';
-import { ArrowRight, Download } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { formatInZone, formatMoney } from '@/shared/lib/format';
 import { payPath } from '@/features/checkout';
@@ -12,10 +12,11 @@ import {
   loadRefund,
   loadSegmentZones,
 } from '../api/bookings.server';
-import { canDownloadETicket, eTicketUrl } from '../model/hrefs';
+import { canDownloadETicket } from '../model/hrefs';
 import { maskDocument, passengerTypeLabel, plural } from '../model/labels';
 import type { FlightBookingDetails } from '../model/types';
 import { BackToBookings, DetailError, DetailSection } from './detail-parts';
+import { ETicketButton } from './e-ticket-button';
 import { RefundBlock } from './refund-block';
 
 /**
@@ -57,12 +58,7 @@ export async function FlightBookingDetail({
               </Button>
             ) : null}
             {canDownloadETicket(booking.status) ? (
-              <Button asChild variant="outline" size="sm">
-                <a href={eTicketUrl(booking.id)} download>
-                  <Download aria-hidden="true" />
-                  Download e-ticket
-                </a>
-              </Button>
+              <ETicketButton bookingId={booking.id} />
             ) : null}
           </>
         }
