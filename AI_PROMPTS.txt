@@ -4216,4 +4216,12 @@ Prompt:
 Finish GEN-17: replace the raw select and button elements that still carry their own Tailwind classes with the shared kit.
 How the output was used:
 Claude swapped the raw selects in the budget forms, hotel checkout form, admin filters and admin dialogs for the shared NativeSelect (removing the local selectClass, SELECT_CLASS and AdminSelect), and the raw buttons in the provider picker and tag input for the shared Button. It left the sr-only radio and file inputs, which are styled by their labels. It added tests that scan these files for raw elements and check the selects and the tag remove button keep their labels. I ran lint, typecheck, tests and the build.
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: PAY-01 (TRVL-67)
+Prompt:
+Live testing showed the frontend's Stripe publishable key and the backend's secret key came from different Stripe test accounts: POST /api/payments worked but the payment form would not load and nothing said why. Make the keys come from one source, detect a mismatch, and add a check command.
+How the output was used:
+Claude added STRIPE_PUBLISHABLE_KEY to the backend config, returned it as publishableKey with each payment, and made the checkout use it (the NEXT_PUBLIC_ key is now an optional fallback, with Stripe loaded once per key). At startup the API asks Stripe which account the secret key belongs to, checks the publishable key against it with a pure, tested function and, on a mismatch, logs an error with the first 9 characters of both account ids and answers 503 PAYMENT_MISCONFIGURED instead of creating PaymentIntents. npm run stripe:check reports the key mode, account, match, webhook secret and Stripe CLI account without printing any key. The checkout shows a developer message in development builds only. Claude wrote unit, e2e and frontend tests and I reviewed the diff before committing.
 ================================================

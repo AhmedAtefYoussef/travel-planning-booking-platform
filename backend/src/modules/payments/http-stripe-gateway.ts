@@ -11,6 +11,7 @@ import {
 
 const API = 'https://api.stripe.com/v1';
 const TIMEOUT_MS = 15_000;
+const ACCOUNT_TIMEOUT_MS = 5_000;
 
 interface StripeIntentBody {
   id: string;
@@ -69,6 +70,25 @@ export class HttpStripeGateway implements StripeGateway {
     );
   }
 
+  /** Short timeout: this runs at boot and must never hold the app up (PAY-01). */
+  async retrieveAccountId(): Promise<string> {
+    const body = await this.call<{ id?: string }>(
+      'GET',
+      '/account',
+      undefined,
+      undefined,
+      ACCOUNT_TIMEOUT_MS,
+    );
+    if (typeof body?.id !== 'string') {
+      throw new StripeApiError(
+        'Stripe answered without an account',
+        502,
+        'network_error',
+      );
+    }
+    return body.id;
+  }
+
   /**
    * No idempotency key: Stripe replays a key's first answer (errors included) for 24 hours, which would
    * keep a still-payable intent "uncancellable". A repeated cancel is safe without one: Stripe answers
@@ -123,6 +143,7 @@ export class HttpStripeGateway implements StripeGateway {
     path: string,
     form?: Record<string, string>,
     idempotencyKey?: string,
+    timeoutMs: number = TIMEOUT_MS,
   ): Promise<T> {
     const headers: Record<string, string> = {
       Authorization: `Bearer ${this.config.get('STRIPE_SECRET_KEY', { infer: true })}`,
@@ -140,7 +161,7 @@ export class HttpStripeGateway implements StripeGateway {
           method === 'POST'
             ? new URLSearchParams(form ?? {}).toString()
             : undefined,
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (e) {
       throw new StripeApiError(

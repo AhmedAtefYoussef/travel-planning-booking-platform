@@ -36,7 +36,7 @@ must succeed without any env file, so every variable has a safe default (`src/sh
 | Variable                             | Where       | Purpose                                                                                      |
 | ------------------------------------ | ----------- | -------------------------------------------------------------------------------------------- |
 | `BACKEND_URL`                        | server only | API origin for the `/api` rewrite and server-side requests (default `http://localhost:3000`) |
-| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | browser     | Stripe **test-mode** publishable key (`pk_test_…`) for checkout                              |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | browser     | Optional fallback (PAY-01): checkout uses the `publishableKey` the API returns with each payment; set a test-mode `pk_test_…` of the API's Stripe account only for an API that sends none |
 | `NEXT_PUBLIC_PLATFORM_CURRENCY`      | browser     | The backend's `PLATFORM_CURRENCY`, for prices shown before a booking exists (default `USD`)  |
 
 `NEXT_PUBLIC_*` values are inlined at build time. Never put a secret in one.

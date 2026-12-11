@@ -130,6 +130,20 @@ export class EnvironmentVariables {
   })
   STRIPE_SECRET_KEY!: string;
 
+  /**
+   * The publishable key handed to the browser with each payment (PAY-01), so the frontend and backend
+   * keys cannot drift apart. Test-mode only, and checked against STRIPE_SECRET_KEY's account at startup.
+   */
+  @Transform(({ value }: { value: unknown }) =>
+    value === '' ? undefined : value,
+  )
+  @IsOptional()
+  @Matches(/^pk_test_/, {
+    message:
+      'STRIPE_PUBLISHABLE_KEY must be a Stripe test-mode key (pk_test_...)',
+  })
+  STRIPE_PUBLISHABLE_KEY?: string;
+
   @Matches(/^whsec_/, {
     message: 'STRIPE_WEBHOOK_SECRET must start with whsec_',
   })

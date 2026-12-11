@@ -64,5 +64,11 @@ export class PaymentDto {
       'For Stripe Elements (owner only, while the payment can still be paid). Card details go from the browser to Stripe, never to this API.',
   })
   clientSecret?: string;
+  @ApiPropertyOptional({
+    example: 'pk_test_51...',
+    description:
+      'The Stripe publishable key (safe for browsers) to load Stripe Elements with, returned with the client secret. It is the single source of truth: it must come from the same Stripe account as the secret key (STRIPE_PUBLISHABLE_KEY), or Elements cannot open the PaymentIntent. Absent when STRIPE_PUBLISHABLE_KEY is not configured (the frontend then falls back to NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY).',
+  })
+  publishableKey?: string;
   @ApiProperty() createdAt!: Date;
 }

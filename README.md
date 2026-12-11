@@ -115,7 +115,31 @@ specification is [docs/api/openapi.json](docs/api/openapi.json) (refresh with `n
 
 ### Stripe test mode
 
-`STRIPE_SECRET_KEY` must be a test key (`sk_test_...`); the backend refuses any other. With the Stripe CLI (1.55 or
+`STRIPE_SECRET_KEY` must be a test key (`sk_test_...`); the backend refuses any other.
+
+**One source for the keys.** Put both keys in `backend/.env`, copied from the *same* Stripe account's test mode
+(<https://dashboard.stripe.com/test/apikeys>): `STRIPE_SECRET_KEY=sk_test_...` and
+`STRIPE_PUBLISHABLE_KEY=pk_test_...`. The API returns `publishableKey` with every payment
+(`POST /api/payments`, `POST /api/payments/{id}/retry`, `GET /api/payments/{id}`) and the checkout loads Stripe
+Elements with it, so the browser can never use a key from another account. The frontend's
+`NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` is only an optional fallback; leave it blank. A publishable key from a
+different account than the secret key makes the payment form fail to load.
+
+At startup (not in tests) the API asks Stripe which account the secret key belongs to and checks that the
+publishable key belongs to the same one. On a mismatch it logs an ERROR naming both account prefixes (never a
+key) and answers `POST /api/payments` and retry with `503 PAYMENT_MISCONFIGURED` until you fix the keys and
+restart; an unreachable Stripe only logs a warning. To check your setup at any time:
+
+```bash
+cd backend && npm run stripe:check
+```
+
+It reports the secret key's mode and account, whether the publishable key matches it, whether
+`STRIPE_WEBHOOK_SECRET` is set and, if the `stripe` CLI is on your PATH, whether it is logged in to the same
+account (`stripe listen` must use the account that owns the secret key). It never prints a key, only yes/no
+answers and the first 9 characters of account ids; it exits non-zero when something is wrong.
+
+With the Stripe CLI (1.55 or
 newer) logged in to the same test account, forward the events the API handles (one line):
 
 ```bash

@@ -13,6 +13,7 @@ import { Payment, PaymentSchema } from './schemas/payment.schema';
 import { Refund, RefundSchema } from './schemas/refund.schema';
 import { StripeEvent, StripeEventSchema } from './schemas/stripe-event.schema';
 import { STRIPE_GATEWAY } from './stripe-gateway';
+import { StripeKeyCheckService } from './stripe-key-check.service';
 
 /**
  * Payments, refunds and Stripe webhook bookkeeping (PAY-01..PAY-04, ADR-0003). Bookings are reached only
@@ -45,6 +46,7 @@ import { STRIPE_GATEWAY } from './stripe-gateway';
     RefundsServiceImpl,
     { provide: REFUNDS_SERVICE, useExisting: RefundsServiceImpl },
     PaymentsJobsService,
+    StripeKeyCheckService,
     HttpStripeGateway,
     { provide: STRIPE_GATEWAY, useExisting: HttpStripeGateway },
   ],

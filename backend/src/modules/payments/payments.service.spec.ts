@@ -36,8 +36,9 @@ function snapshot(over: Partial<PayableSnapshot> = {}): PayableSnapshot {
   };
 }
 
-function setup(due: unknown[] = []) {
+function setup(due: unknown[] = [], publishableKey?: string) {
   const stripe = {
+    retrieveAccountId: jest.fn(),
     createPaymentIntent: jest.fn(),
     retrievePaymentIntent: jest.fn(),
     cancelPaymentIntent: jest.fn(),
@@ -72,8 +73,15 @@ function setup(due: unknown[] = []) {
   const hotelStatus = { findMany: jest.fn().mockResolvedValue([]) };
   const config = {
     get: jest.fn((key: string) =>
-      key === 'STRIPE_WEBHOOK_SECRET' ? SECRET : 'USD',
+      key === 'STRIPE_WEBHOOK_SECRET'
+        ? SECRET
+        : key === 'STRIPE_PUBLISHABLE_KEY'
+          ? publishableKey
+          : 'USD',
     ),
+  };
+  const keyCheck = {
+    assertConfigured: jest.fn(),
   };
   const service = new PaymentsService(
     payments as never,
@@ -87,6 +95,7 @@ function setup(due: unknown[] = []) {
     providers,
     airlines as never,
     hotelStatus as never,
+    keyCheck as never,
   );
   const log = {
     error: jest
@@ -106,6 +115,7 @@ function setup(due: unknown[] = []) {
     airlines,
     hotelStatus,
     flights,
+    keyCheck,
   };
 }
 
@@ -686,5 +696,46 @@ describe('PaymentsService: paid inside the hold (PAY-01)', () => {
     );
     // Never marked CANCELED.
     expect(ctx.payments.updateOne).not.toHaveBeenCalled();
+  });
+});
+
+describe('PaymentsService: PAY-01 publishable key from the same account', () => {
+  const body = { bookingType: BookingType.Flight, bookingId };
+  const intent = {
+    id: 'pi_new',
+    clientSecret: 'pi_new_secret_x',
+    status: 'requires_payment_method',
+    amountMinor: 10_000,
+    currency: 'USD',
+  };
+
+  it('returns the configured publishableKey next to the client secret', async () => {
+    const { service, stripe, payments } = setup([], 'pk_test_51AbCdEfGh');
+    stripe.createPaymentIntent.mockResolvedValue(intent);
+    payments.create.mockResolvedValue([paymentDoc()]);
+    await expect(service.create(user, body)).resolves.toMatchObject({
+      clientSecret: 'pi_new_secret_x',
+      publishableKey: 'pk_test_51AbCdEfGh',
+    });
+  });
+
+  it('leaves publishableKey out when none is configured (the frontend falls back to its env key)', async () => {
+    const { service, stripe, payments } = setup();
+    stripe.createPaymentIntent.mockResolvedValue(intent);
+    payments.create.mockResolvedValue([paymentDoc()]);
+    const dto = await service.create(user, body);
+    expect(dto.clientSecret).toBe('pi_new_secret_x');
+    expect(dto).not.toHaveProperty('publishableKey');
+  });
+
+  it('refuses to create a PaymentIntent while the keys are known to mismatch (503 PAYMENT_MISCONFIGURED)', async () => {
+    const { service, stripe, keyCheck } = setup([], 'pk_test_51AbCdEfGh');
+    keyCheck.assertConfigured.mockImplementation(() => {
+      throw new AppException(503, 'PAYMENT_MISCONFIGURED', 'keys differ');
+    });
+    await expect(service.create(user, body)).rejects.toMatchObject({
+      code: 'PAYMENT_MISCONFIGURED',
+    });
+    expect(stripe.createPaymentIntent).not.toHaveBeenCalled();
   });
 });

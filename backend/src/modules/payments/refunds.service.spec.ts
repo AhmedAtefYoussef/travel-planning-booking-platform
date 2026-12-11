@@ -75,6 +75,7 @@ function request(over: Partial<RefundRequest['quote']> = {}): RefundRequest {
 
 function setup(nodeEnv = 'test') {
   const stripe = {
+    retrieveAccountId: jest.fn(),
     createPaymentIntent: jest.fn(),
     retrievePaymentIntent: jest.fn(),
     cancelPaymentIntent: jest.fn(),

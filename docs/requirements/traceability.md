@@ -104,7 +104,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 
 | ID | Type | Endpoint(s) | Owner | Jira | PR | Status |
 |---|---|---|---|---|---|---|
-| PAY-01 | Mandatory | POST /api/payments; POST /api/payments/:id/retry; GET /api/payments/:id; POST /api/payments/webhook; PaymentIntent cancelled when FLT-06 releases a hold; confirmed by the Stripe success time inside the hold | Ahmed | TRVL-67 | #4, #62, #171, #240, #243, #264 | Done |
+| PAY-01 | Mandatory | POST /api/payments; POST /api/payments/:id/retry; GET /api/payments/:id; POST /api/payments/webhook; PaymentIntent cancelled when FLT-06 releases a hold; confirmed by the Stripe success time inside the hold; responses carry publishableKey; startup key-pairing check (503 PAYMENT_MISCONFIGURED); npm run stripe:check | Ahmed | TRVL-67 | #4, #62, #171, #240, #243, #264, #302 | Done |
 | PAY-02 | Mandatory | GET /api/bookings/:type/:id/policies; POST /api/bookings/:type/:id/accept-policies; 409 HOTEL_POLICIES_INCOMPLETE until hotel times are set | Ahmed | TRVL-68 | #61, #62, #86, #171, #243 | Done |
 | PAY-03 | Mandatory | GET /api/refunds/:id; refund block on GET /api/flight-bookings/:id and GET /api/hotel-bookings/:id; refund.* webhook events; REFUNDS_SERVICE.refundFor | Ahmed | TRVL-69 | #4, #67, #264 | Done |
 | PAY-04 | Mandatory | platform-wide (PLATFORM_CURRENCY, money utils) | Ahmed | TRVL-109 | #2, #61, #62, #67, #264 | Done |

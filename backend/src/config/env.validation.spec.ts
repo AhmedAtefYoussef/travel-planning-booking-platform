@@ -47,6 +47,7 @@ describe('validateEnv (fail fast, TRVL-130)', () => {
     // A real ISO 4217 code that the reference dataset does not seed (PAY-04).
     ['PLATFORM_CURRENCY', 'CHF'],
     ['STRIPE_SECRET_KEY', 'sk_live_123'],
+    ['STRIPE_PUBLISHABLE_KEY', 'pk_live_123'],
     ['STRIPE_WEBHOOK_SECRET', 'abc'],
     ['FX_API_BASE_URL', 'not a url'],
     ['ADMIN_SEED_EMAIL', 'admin'],
@@ -103,5 +104,27 @@ describe('PLATFORM_CURRENCY (PAY-04)', () => {
     expect(
       validateEnv({ ...base, PLATFORM_CURRENCY: code }).PLATFORM_CURRENCY,
     ).toBe(code);
+  });
+});
+
+describe('validateEnv: PAY-01 STRIPE_PUBLISHABLE_KEY', () => {
+  const base = { ...TEST_ENV, MONGODB_URI: 'mongodb://localhost:27017/x' };
+
+  it('is optional, and a blank value counts as unset', () => {
+    expect(validateEnv(base).STRIPE_PUBLISHABLE_KEY).toBeUndefined();
+    expect(
+      validateEnv({ ...base, STRIPE_PUBLISHABLE_KEY: '' })
+        .STRIPE_PUBLISHABLE_KEY,
+    ).toBeUndefined();
+  });
+
+  it('accepts a test-mode publishable key and refuses anything else', () => {
+    expect(
+      validateEnv({ ...base, STRIPE_PUBLISHABLE_KEY: 'pk_test_51abc' })
+        .STRIPE_PUBLISHABLE_KEY,
+    ).toBe('pk_test_51abc');
+    expect(() =>
+      validateEnv({ ...base, STRIPE_PUBLISHABLE_KEY: 'sk_test_51abc' }),
+    ).toThrow(/STRIPE_PUBLISHABLE_KEY/);
   });
 });

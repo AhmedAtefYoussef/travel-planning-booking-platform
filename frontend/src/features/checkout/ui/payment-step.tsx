@@ -14,7 +14,7 @@ import {
 } from '@stripe/stripe-js';
 import { LockKeyhole } from 'lucide-react';
 import { useTheme } from 'next-themes';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { isApiError } from '@/shared/api/errors';
 import { publicEnv } from '@/shared/config/env';
 import { formatMoney } from '@/shared/lib/format';
@@ -24,15 +24,17 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { Spinner } from '@/shared/ui/spinner';
 import { retryPayment, startPayment, type Payment } from '../api/checkout-api';
 import type { CheckoutKind } from '../model/kinds';
+import {
+  createStripeLoader,
+  isMisconfiguredError,
+  paymentFormError,
+  resolvePublishableKey,
+  type PaymentFormError,
+} from '../model/stripe-key';
 
-let stripePromise: Promise<Stripe | null> | null = null;
-/** Stripe.js loads once, only on the checkout page, with the test-mode publishable key. */
-function getStripe(): Promise<Stripe | null> | null {
-  const key = publicEnv.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
-  if (!key) return null;
-  stripePromise ??= loadStripe(key);
-  return stripePromise;
-}
+/** Stripe.js loads only on the checkout page, once per publishable key (PAY-01). */
+const stripeFor = createStripeLoader(loadStripe);
+const isDevelopment = process.env.NODE_ENV !== 'production';
 
 /** Stripe Elements styled with the design-system palette (GEN-17), light or dark. */
 function appearance(dark: boolean): Appearance {
@@ -68,14 +70,25 @@ export interface PaymentStepProps {
  */
 export function PaymentStep(props: PaymentStepProps) {
   const { kind, bookingId, onPaid, onExpired } = props;
-  const stripe = getStripe();
   const [payment, setPayment] = useState<Payment | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<PaymentFormError | null>(null);
 
   const [reloadKey, setReloadKey] = useState(0);
 
+  // The key comes with the payment (the same Stripe account as the API's secret key); the env key is
+  // only a fallback.
+  const publishableKey = payment
+    ? resolvePublishableKey(
+        payment.publishableKey,
+        publicEnv.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
+      )
+    : null;
+  const stripe = useMemo(
+    () => (publishableKey ? stripeFor(publishableKey) : null),
+    [publishableKey],
+  );
+
   useEffect(() => {
-    if (!stripe) return;
     let active = true;
     startPayment(kind, bookingId).then(
       (opened) => {
@@ -86,36 +99,40 @@ export function PaymentStep(props: PaymentStepProps) {
       (e: unknown) => {
         if (!active) return;
         if (isApiError(e) && e.code === 'HOLD_EXPIRED') onExpired();
+        else if (isMisconfiguredError(e))
+          setLoadError(paymentFormError(isDevelopment));
         else
-          setLoadError(
-            isApiError(e) ? e.message : 'Could not start the payment.',
-          );
+          setLoadError({
+            title: 'Something went wrong',
+            message: isApiError(e) ? e.message : 'Could not start the payment.',
+          });
       },
     );
     return () => {
       active = false;
     };
-  }, [stripe, kind, bookingId, onPaid, onExpired, reloadKey]);
+  }, [kind, bookingId, onPaid, onExpired, reloadKey]);
 
-  if (!stripe) {
-    return (
-      <ErrorState
-        title="Card payments are not set up"
-        message="This site has no Stripe publishable key configured (NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)."
-      />
-    );
-  }
   if (loadError)
     return (
       <ErrorState
-        message={loadError}
+        title={loadError.title}
+        message={loadError.message}
         onRetry={() => {
           setLoadError(null);
           setReloadKey((k) => k + 1);
         }}
       />
     );
-  if (!payment?.clientSecret) {
+  if (payment && !stripe) {
+    return (
+      <ErrorState
+        title="Card payments are not set up"
+        message="No Stripe publishable key is available: set STRIPE_PUBLISHABLE_KEY on the API."
+      />
+    );
+  }
+  if (!payment?.clientSecret || !stripe) {
     return (
       <div
         className="space-y-3"
@@ -190,10 +207,11 @@ function CardForm({
   if (loadFailed) {
     // Stripe could not load the form for this payment (network, blocked script, or a publishable key
     // from a different Stripe account than the backend's secret key).
+    const copy = paymentFormError(isDevelopment);
     return (
       <ErrorState
-        title="The payment form could not load"
-        message="Check your connection and try again. Your booking is still held."
+        title={copy.title}
+        message={copy.message}
         onRetry={() => setLoadFailed(false)}
       />
     );

@@ -46,6 +46,8 @@ export interface StripeGateway {
     idempotencyKey: string;
   }): Promise<PaymentIntentInfo>;
   retrievePaymentIntent(id: string): Promise<PaymentIntentInfo>;
+  /** The Stripe account id (`acct_...`) the secret key belongs to (GET /v1/account, PAY-01 key pairing). */
+  retrieveAccountId(): Promise<string>;
   cancelPaymentIntent(id: string): Promise<PaymentIntentInfo>;
   /** Full refund when `amountMinor` is omitted. */
   createRefund(input: {

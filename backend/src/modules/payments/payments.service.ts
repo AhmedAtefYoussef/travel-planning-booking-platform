@@ -38,6 +38,7 @@ import {
   type StripeGateway,
   type StripeWebhookEvent,
 } from './stripe-gateway';
+import { StripeKeyCheckService } from './stripe-key-check.service';
 import { verifyStripeSignature } from './stripe-signature';
 import { runInTransaction } from '../../common/utils/transaction';
 
@@ -95,7 +96,24 @@ export class PaymentsService implements PaymentIntents {
     @Inject(BOOKING_PROVIDERS) private readonly providers: BookingProviders,
     @Inject(AIRLINE_STATUS) private readonly airlines: ProviderStatus,
     @Inject(HOTEL_STATUS) private readonly hotelStatus: ProviderStatus,
+    private readonly keyCheck: StripeKeyCheckService,
   ) {}
+
+  /** The publishable key the browser must use with the client secret (PAY-01), when configured. */
+  private publishableKey(): string | undefined {
+    return (
+      this.config.get('STRIPE_PUBLISHABLE_KEY', { infer: true }) || undefined
+    );
+  }
+
+  /** The DTO of a payable payment: client secret and the publishable key of the same Stripe account. */
+  private payableDto(
+    payment: PaymentDocument,
+    reference: string | null,
+    clientSecret: string,
+  ): PaymentDto {
+    return toDto(payment, reference, clientSecret, this.publishableKey());
+  }
 
   /* ------------------------------------- user endpoints ------------------------------------- */
 
@@ -123,6 +141,7 @@ export class PaymentsService implements PaymentIntents {
     );
     assertPayable(booking, { now, platformCurrency: this.platformCurrency() });
     await this.assertProviderActive(bookingType, bookingId);
+    this.keyCheck.assertConfigured();
     const forBooking = {
       bookingType,
       bookingId: new Types.ObjectId(bookingId),
@@ -192,7 +211,7 @@ export class PaymentsService implements PaymentIntents {
           attemptStartedAt: now,
         },
       ]);
-      return toDto(created, booking.reference, intent.clientSecret);
+      return this.payableDto(created, booking.reference, intent.clientSecret);
     } catch (e) {
       if ((e as { code?: number }).code === DUPLICATE_KEY) {
         // A concurrent request stored the same PaymentIntent first: return that payment if still open.
@@ -200,7 +219,11 @@ export class PaymentsService implements PaymentIntents {
           .findOne({ stripePaymentIntentId: intent.id })
           .exec();
         if (winner && OPEN.includes(winner.status)) {
-          return toDto(winner, booking.reference, intent.clientSecret);
+          return this.payableDto(
+            winner,
+            booking.reference,
+            intent.clientSecret,
+          );
         }
         throw new AppException(
           HttpStatus.CONFLICT,
@@ -234,6 +257,7 @@ export class PaymentsService implements PaymentIntents {
       payment.bookingType,
       payment.bookingId.toHexString(),
     );
+    this.keyCheck.assertConfigured();
     if (payment.status === PaymentStatus.RequiresPayment) {
       return this.view(payment, booking.reference, true, now, true);
     }
@@ -296,7 +320,7 @@ export class PaymentsService implements PaymentIntents {
       .exec();
     // Another retry (or a webhook) moved it first: show where it is now.
     const current = updated ?? (await this.load(user, id, false));
-    return toDto(current, booking.reference, intent.clientSecret);
+    return this.payableDto(current, booking.reference, intent.clientSecret);
   }
 
   /** The owner sees their payment (with the client secret while it can still be paid); an admin sees any. */
@@ -796,13 +820,13 @@ export class PaymentsService implements PaymentIntents {
       const intent = await this.gateway(`reading payment ${payment.id}`, () =>
         this.stripe.retrievePaymentIntent(payment.stripePaymentIntentId),
       );
-      return toDto(payment, reference, intent.clientSecret);
+      return this.payableDto(payment, reference, intent.clientSecret);
     }
     try {
       const intent = await this.stripe.retrievePaymentIntent(
         payment.stripePaymentIntentId,
       );
-      return toDto(payment, reference, intent.clientSecret);
+      return this.payableDto(payment, reference, intent.clientSecret);
     } catch (e) {
       this.logger.error(
         `Payment ${payment.id}: client secret unavailable (${e instanceof Error ? e.message : String(e)})`,
@@ -917,6 +941,7 @@ function toDto(
   p: PaymentDocument,
   reference: string | null,
   clientSecret?: string,
+  publishableKey?: string,
 ): PaymentDto {
   return {
     id: p.id,
@@ -931,6 +956,8 @@ function toDto(
     paymentIntentId: p.stripePaymentIntentId,
     reference,
     ...(clientSecret !== undefined && { clientSecret }),
+    ...(clientSecret !== undefined &&
+      publishableKey !== undefined && { publishableKey }),
     createdAt: p.createdAt,
   };
 }

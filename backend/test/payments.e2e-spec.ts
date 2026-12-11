@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { getModelToken } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import request from 'supertest';
@@ -21,6 +22,7 @@ import {
   StripeEvent,
 } from '../src/modules/payments';
 import { STRIPE_GATEWAY } from '../src/modules/payments/stripe-gateway';
+import { StripeKeyCheckService } from '../src/modules/payments/stripe-key-check.service';
 import { signStripePayload } from '../src/modules/payments/stripe-signature';
 import {
   loadReferenceDataset,
@@ -256,6 +258,63 @@ describe('Payments (e2e): PAY-01, PAY-02, FLT-23, HTL-17', () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  describe('Stripe key pairing (PAY-01)', () => {
+    const PK_SAME = 'pk_test_51FakeAcct000001XXXXXXXXXXXXXXXX';
+    const PK_OTHER = 'pk_test_51OtherAcctYYYYYYYYYYYYYYYYYYYYYY';
+    // ConfigService caches what it reads, so set the value through it (an undefined value falls back to env).
+    const setKey = (key: string | undefined) => {
+      app.get(ConfigService).set('STRIPE_PUBLISHABLE_KEY', key);
+    };
+    afterEach(async () => {
+      setKey(undefined);
+      await app.get(StripeKeyCheckService).check();
+    });
+
+    it('returns publishableKey with the client secret on create and retry, and none when unset', async () => {
+      const bare = await holdFlight(owner);
+      await acceptPolicies(owner, 'flight', bare);
+      const noKey = await pay(owner, 'FLIGHT', bare).expect(201);
+      expect(noKey.body).not.toHaveProperty('publishableKey');
+
+      setKey(PK_SAME);
+      const bookingId = await holdFlight(owner);
+      await acceptPolicies(owner, 'flight', bookingId);
+      const created = await pay(owner, 'FLIGHT', bookingId).expect(201);
+      expect(created.body.publishableKey).toBe(PK_SAME);
+      const again = await http()
+        .get(`/api/payments/${created.body.id}`)
+        .set('Cookie', owner.cookie)
+        .expect(200);
+      expect(again.body.publishableKey).toBe(PK_SAME);
+    });
+
+    it('refuses to create or retry a payment with 503 PAYMENT_MISCONFIGURED when the keys belong to different accounts', async () => {
+      setKey(PK_OTHER);
+      const keys = app.get(StripeKeyCheckService);
+      await expect(keys.check()).resolves.toBe('mismatch');
+      const bookingId = await holdFlight(owner);
+      await acceptPolicies(owner, 'flight', bookingId);
+      const before = stripe.intents.size;
+      const res = await pay(owner, 'FLIGHT', bookingId).expect(503);
+      expect(res.body.code).toBe('PAYMENT_MISCONFIGURED');
+      expect(res.body.message).toContain('npm run stripe:check');
+      expect(res.body.message).not.toContain('pk_test');
+      expect(stripe.intents.size).toBe(before);
+
+      // The app is still up and everything else works.
+      await http()
+        .get('/api/health')
+        .expect((r) => {
+          expect(r.status).toBeLessThan(500);
+        });
+
+      // Fixing the key and re-checking restores payments.
+      setKey(PK_SAME);
+      await expect(keys.check()).resolves.toBe('paired');
+      await pay(owner, 'FLIGHT', bookingId).expect(201);
+    });
   });
 
   describe('POST /api/payments', () => {

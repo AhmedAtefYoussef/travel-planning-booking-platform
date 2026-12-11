@@ -49,7 +49,7 @@ export class PaymentsController {
   @Header('Cache-Control', 'no-store')
   @ApiOperation({
     summary: 'PAY-01 Pay for a Pending Payment booking within its hold',
-    description: `Creates a Stripe test-mode PaymentIntent for the booking's server-side total in the platform currency and returns its client secret; card details never reach this API. Requires an unexpired hold and accepted policies (PAY-02: 409 POLICIES_NOT_ACCEPTED). Asking again while a payment is open returns that same payment (also 201). 409 PAYMENT_IN_PROGRESS when a concurrent request for the same booking is still creating its payment and it did not appear within about a second (try again; concurrent callers normally all get the same payment); 503 when Stripe is unavailable (try again); 500 when Stripe refuses the request for good (logged for the team). The booking is NOT confirmed here: only the verified Stripe webhook confirms it. ${HOW_TO_PAY}`,
+    description: `Creates a Stripe test-mode PaymentIntent for the booking's server-side total in the platform currency and returns its client secret and \`publishableKey\` (the Stripe publishable key to load Elements with: the single source of truth, from the same account as the secret key); card details never reach this API. Requires an unexpired hold and accepted policies (PAY-02: 409 POLICIES_NOT_ACCEPTED). Asking again while a payment is open returns that same payment (also 201). 409 PAYMENT_IN_PROGRESS when a concurrent request for the same booking is still creating its payment and it did not appear within about a second (try again; concurrent callers normally all get the same payment); 503 when Stripe is unavailable (try again); 503 PAYMENT_MISCONFIGURED when the configured publishable and secret keys belong to different Stripe accounts (fix the server configuration; see \`npm run stripe:check\`); 500 when Stripe refuses the request for good (logged for the team). The booking is NOT confirmed here: only the verified Stripe webhook confirms it. ${HOW_TO_PAY}`,
   })
   @ApiBody({
     type: CreatePaymentDto,
@@ -108,7 +108,7 @@ export class PaymentsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'PAY-01 Retry a failed payment until the hold expires',
-    description: `After a failed attempt (status FAILED, lastError says why), returns the same PaymentIntent's client secret to try again. If Stripe cancelled that PaymentIntent meanwhile, the old payment is closed (CANCELED) and a NEW payment with a new id and PaymentIntent is returned: use the id in this response from now on. Refused once the hold has expired (409 HOLD_EXPIRED). 503 when Stripe is unavailable; 500 when Stripe refuses the request for good. ${HOW_TO_PAY}`,
+    description: `After a failed attempt (status FAILED, lastError says why), returns the same PaymentIntent's client secret to try again. If Stripe cancelled that PaymentIntent meanwhile, the old payment is closed (CANCELED) and a NEW payment with a new id and PaymentIntent is returned: use the id in this response from now on. Refused once the hold has expired (409 HOLD_EXPIRED). 503 when Stripe is unavailable; 503 PAYMENT_MISCONFIGURED when the publishable and secret keys belong to different Stripe accounts; the response includes \`publishableKey\`; 500 when Stripe refuses the request for good. ${HOW_TO_PAY}`,
   })
   @ApiParam({ name: 'id', description: 'Payment id' })
   @ApiOkResponse({ type: PaymentDto })

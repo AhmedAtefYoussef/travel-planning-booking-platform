@@ -110,6 +110,14 @@ export class FakeStripe implements StripeGateway {
     return Promise.resolve(this.view(id));
   }
 
+  /** The account the fake secret key belongs to (PAY-01 key pairing). */
+  accountId = 'acct_1FakeAcct000001';
+
+  retrieveAccountId(): Promise<string> {
+    this.check('account');
+    return Promise.resolve(this.accountId);
+  }
+
   retrievePaymentIntent(id: string): Promise<PaymentIntentInfo> {
     this.check('retrieve');
     return Promise.resolve(this.view(id));

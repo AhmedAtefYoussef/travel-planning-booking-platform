@@ -147,4 +147,20 @@ describe('HttpStripeGateway (PAY-01, Stripe REST in test mode)', () => {
     expect(err).toBeInstanceOf(StripeApiError);
     expect(err).toMatchObject({ httpStatus: 503, code: 'network_error' });
   });
+
+  it('PAY-01 reads the account id of the secret key with GET /account and a short timeout', async () => {
+    const fetch = respond(200, { id: 'acct_1QAbCdEfGh' });
+    await expect(gateway.retrieveAccountId()).resolves.toBe('acct_1QAbCdEfGh');
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe('https://api.stripe.com/v1/account');
+    expect(init!.method).toBe('GET');
+    expect(init!.body).toBeUndefined();
+  });
+
+  it('PAY-01 treats an account answer without an id as a retryable failure', async () => {
+    respond(200, {});
+    await expect(gateway.retrieveAccountId()).rejects.toMatchObject({
+      code: 'network_error',
+    });
+  });
 });
