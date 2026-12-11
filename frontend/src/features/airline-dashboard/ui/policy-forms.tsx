@@ -9,7 +9,6 @@ import { Button } from '@/shared/ui/button';
 import { FormField } from '@/shared/ui/form-field';
 import { Input } from '@/shared/ui/input';
 import { Spinner } from '@/shared/ui/spinner';
-import { useUnsavedChanges } from '@/shared/forms/use-unsaved-changes';
 import { setBaggagePolicy, setCancellationPolicy } from '../api/mutations';
 import {
   baggageSchema,
@@ -56,7 +55,6 @@ export function BaggageForm({
   const { register, handleSubmit, setError, formState, reset, getValues } =
     form;
   const { save, formError } = useSave(setError, ['price', 'maxBags']);
-  useUnsavedChanges(formState.isDirty && !formState.isSubmitting);
 
   const onSubmit = handleSubmit(async (v) => {
     const ok = await save(
@@ -141,7 +139,6 @@ export function TiersForm({
   } = form;
   const { fields, append, remove } = useFieldArray({ control, name: 'tiers' });
   const { save, formError } = useSave(setError, ['tiers']);
-  useUnsavedChanges(formState.isDirty && !formState.isSubmitting);
   const watched = useWatch({ control, name: 'tiers' });
   const [days, setDays] = useState('10');
 

@@ -32,8 +32,6 @@ import {
 } from '../model/forms';
 import { FormAlert } from '@/shared/ui/form-alert';
 import { useSave } from '@/shared/forms/use-save';
-import { DiscardChangesLink } from '@/shared/forms/discard-changes-link';
-import { useUnsavedChanges } from '@/shared/forms/use-unsaved-changes';
 
 export type AirportChoice = {
   iataCode: string;
@@ -62,9 +60,6 @@ export function CreateFlightForm({
   });
   const { register, handleSubmit, setError, formState, control } = form;
   const { save, formError } = useSave(setError, FIELDS);
-  // GEN-14: warn before a reload or Cancel drops the typed flight.
-  const dirty = formState.isDirty && !formState.isSubmitting;
-  useUnsavedChanges(dirty);
 
   const onSubmit = handleSubmit((v) =>
     save(
@@ -101,15 +96,11 @@ export function CreateFlightForm({
         errors={formState.errors}
         register={register}
       />
-      <div className="flex flex-wrap gap-2">
+      <div>
         <Button type="submit" disabled={formState.isSubmitting}>
           {formState.isSubmitting ? <Spinner /> : null}
           Create flight
         </Button>
-        <DiscardChangesLink
-          href={`${ROUTES.airlineDashboard}/flights`}
-          dirty={dirty}
-        />
       </div>
     </form>
   );
@@ -136,7 +127,6 @@ export function EditFlightForm({
   });
   const { register, handleSubmit, setError, formState, control, reset } = form;
   const { save, formError } = useSave(setError, FIELDS);
-  useUnsavedChanges(formState.isDirty && !formState.isSubmitting);
 
   const onSubmit = handleSubmit(async (v) => {
     const changes = flightChanges(current, v);

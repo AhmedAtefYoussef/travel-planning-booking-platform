@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { parsePage, parseSearch } from '@/features/blog';
-import { BlogPostsSection, PostSearchForm } from '@/features/blog/server';
+import { blogHref, parsePage, parseSearch } from '@/features/blog';
+import { listPosts, PostResults, PostSearchForm } from '@/features/blog/server';
 import { PageHeader } from '@/shared/ui/page-header';
 import { Skeleton } from '@/shared/ui/skeleton';
 
@@ -19,8 +19,8 @@ type SearchParams = Record<string, string | string[] | undefined>;
  * orders by likes + comments, and the page shows that order untouched. Rendering (brief section
  * 9): dynamic SSR. The header is the static shell; the list depends on the URL and on live likes and
  * comments, so it renders per request inside Suspense and is never cached. The page and keyword live
- * in the URL, so Back returns to them (GEN-14). A failed load shows an inline error with Try again
- * under the header and search box, which stay usable (GEN-04, GEN-16).
+ * in the URL, so Back returns to them (GEN-14). A load failure is thrown to error.tsx, which offers
+ * Retry (GEN-16).
  */
 export default function BlogPage({ searchParams }: PageProps<'/blog'>) {
   return (
@@ -52,9 +52,30 @@ async function Content({
       />
       <PostSearchForm q={q} />
       <Suspense fallback={<ResultsSkeleton />}>
-        <BlogPostsSection page={page} q={q} />
+        <Results page={page} q={q} />
       </Suspense>
     </>
+  );
+}
+
+async function Results({ page, q }: { page: number; q?: string }) {
+  return (
+    <PostResults
+      result={await listPosts(page, q)}
+      hrefFor={(p) => blogHref(p, q)}
+      empty={
+        q
+          ? {
+              title: 'No results',
+              description: `No published posts match "${q}". Try another keyword, a tag or an author name.`,
+            }
+          : {
+              title: 'No posts yet',
+              description:
+                'Published travel stories will appear here, newest first.',
+            }
+      }
+    />
   );
 }
 

@@ -4239,3 +4239,14 @@ Apply the same blob download to the airline moderator's passenger CSV export.
 How the output was used:
 The CSV export button on the flight bookings page now uses the shared DownloadButton and downloadFile helper, so an expired session is refreshed and a failure shows a toast instead of raw JSON. See the FLT-23 entry for the shared helper.
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: GEN-14, GEN-04, GEN-17, FLT-12, FLT-23, FLT-29
+Prompt:
+Revert everything you did in this session.
+How the output was used:
+Claude reverted the five pull requests it had merged into develop during the audit session (#297, #299, #301, #296, #298), restoring every file to develop as of 6daa089. The AI_PROMPTS.txt entries for that work are kept because the log is append-only and records AI use even for reverted work. The open pull requests from the session were closed without merging.
+================================================

@@ -145,7 +145,7 @@ test.describe('FE-07 airline moderator dashboard', () => {
     await page.getByRole('link', { name: /^Bookings/ }).click();
     await expect(page.getByText('No bookings yet')).toBeVisible();
     await expect(
-      page.getByRole('button', { name: /Export passengers/ }),
+      page.getByRole('link', { name: /Export passengers/ }),
     ).toBeVisible();
     await page.goto(page.url().replace(/\/bookings.*$/, ''));
     await settled(page);

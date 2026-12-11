@@ -21,7 +21,7 @@ export function NewItinerary({
       countries={countries}
       defaultValues={EMPTY_ITINERARY_FORM}
       submitLabel="Create itinerary"
-      cancelHref={ROUTES.myItineraries}
+      onCancel={() => router.push(ROUTES.myItineraries as Route)}
       onSubmit={async (values) => {
         const created = await createItinerary(toCreateBody(values));
         toast.success('Itinerary created.');

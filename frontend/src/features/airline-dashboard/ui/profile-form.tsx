@@ -17,7 +17,6 @@ import { updateAirline, uploadLogo } from '../api/mutations';
 import { logoProblem, profileSchema, type ProfileInput } from '../model/forms';
 import { FormAlert } from '@/shared/ui/form-alert';
 import { useSave } from '@/shared/forms/use-save';
-import { useUnsavedChanges } from '@/shared/forms/use-unsaved-changes';
 
 type Props = {
   airline: { id: string; name: string; code: string; logoUrl: string | null };
@@ -31,7 +30,6 @@ export function ProfileForm({ airline }: Props) {
   });
   const { register, handleSubmit, setError, formState, reset } = form;
   const { save, formError } = useSave(setError, ['name', 'code']);
-  useUnsavedChanges(formState.isDirty && !formState.isSubmitting);
 
   const onSubmit = handleSubmit(async (values) => {
     const saved = await save(

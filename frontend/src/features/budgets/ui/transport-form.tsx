@@ -7,7 +7,6 @@ import { useSave } from '@/shared/forms/use-save';
 import { Button } from '@/shared/ui/button';
 import { FormField } from '@/shared/ui/form-field';
 import { Input } from '@/shared/ui/input';
-import { NativeSelect } from '@/shared/ui/native-select';
 import { Spinner } from '@/shared/ui/spinner';
 import type { Currency } from '../api/budgets.server';
 import { createTransport, updateTransport } from '../api/transport-api';
@@ -23,6 +22,7 @@ import {
   type TransportCost,
   type TransportFormValues,
 } from '../model/transport';
+import { selectClass } from './entry-form';
 
 type TransportFormProps = {
   itineraryId: string;
@@ -126,7 +126,7 @@ export function TransportForm({
   const cityPicker = (name: 'fromCityId' | 'toCityId', label: string) => (
     <FormField label={label} required error={errors[name]?.message}>
       {(control) => (
-        <NativeSelect {...control} {...register(name)}>
+        <select {...control} {...register(name)} className={selectClass}>
           <option value="">Choose a city</option>
           {cities.map((group) => (
             <optgroup key={group.country} label={group.country}>
@@ -137,7 +137,7 @@ export function TransportForm({
               ))}
             </optgroup>
           ))}
-        </NativeSelect>
+        </select>
       )}
     </FormField>
   );
@@ -146,24 +146,24 @@ export function TransportForm({
     <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
       <FormField label="Day" required error={errors.dayId?.message}>
         {(control) => (
-          <NativeSelect {...control} {...register('dayId')}>
+          <select {...control} {...register('dayId')} className={selectClass}>
             {days.map((day) => (
               <option key={day.id} value={day.id}>
                 {day.label}
               </option>
             ))}
-          </NativeSelect>
+          </select>
         )}
       </FormField>
       <FormField label="Mode" required error={errors.mode?.message}>
         {(control) => (
-          <NativeSelect {...control} {...register('mode')}>
+          <select {...control} {...register('mode')} className={selectClass}>
             {TRANSPORT_MODES.map((mode) => (
               <option key={mode} value={mode}>
                 {MODE_LABELS[mode]}
               </option>
             ))}
-          </NativeSelect>
+          </select>
         )}
       </FormField>
       {cityPicker('fromCityId', 'From')}
@@ -180,13 +180,17 @@ export function TransportForm({
       </FormField>
       <FormField label="Currency" required error={errors.currency?.message}>
         {(control) => (
-          <NativeSelect {...control} {...register('currency')}>
+          <select
+            {...control}
+            {...register('currency')}
+            className={selectClass}
+          >
             {options.map((currency) => (
               <option key={currency.code} value={currency.code}>
                 {currency.code} · {currency.name}
               </option>
             ))}
-          </NativeSelect>
+          </select>
         )}
       </FormField>
 

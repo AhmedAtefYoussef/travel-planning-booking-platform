@@ -3,7 +3,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useSave } from '@/shared/forms/use-save';
-import { useUnsavedChanges } from '@/shared/forms/use-unsaved-changes';
 import { Button } from '@/shared/ui/button';
 import { FormAlert } from '@/shared/ui/form-alert';
 import { FormField } from '@/shared/ui/form-field';
@@ -63,7 +62,6 @@ export function ProfileForm({ hotel, destinations }: ProfileFormProps) {
     form;
   const { save, formError } = useSave(setError, FIELDS);
   const errors = formState.errors;
-  useUnsavedChanges(formState.isDirty && !formState.isSubmitting);
 
   const onSubmit = handleSubmit(async (values) => {
     const saved = await save(
