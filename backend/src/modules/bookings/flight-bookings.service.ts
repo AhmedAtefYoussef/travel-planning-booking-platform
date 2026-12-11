@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { assertOwner } from '../../common/auth/access';
+import { assertEmailVerified } from '../../common/auth/email-verified';
 import { AuthUser, Role } from '../../common/auth/auth.types';
 import {
   AIRLINE_STATUS,
@@ -139,6 +140,7 @@ export class FlightBookingsService implements PayableBooking {
     dto: FlightBookingRequestDto,
     now: Date = new Date(),
   ): Promise<FlightBookingDto> {
+    assertEmailVerified(user); // ACC-02: unverified accounts cannot book
     const { quote, legs, seats } = await this.plan(dto, now);
     const created = await runInTransaction(this.connection, async (session) => {
       // Re-read the clock on every attempt: a retry must not judge holds by a stale time.

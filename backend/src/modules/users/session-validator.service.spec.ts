@@ -36,8 +36,27 @@ describe('SessionValidatorService (ACC-06, ACC-11)', () => {
     });
     expect(sessions.touch).toHaveBeenCalledWith(SESSION, USER);
     expect(select).toHaveBeenCalledWith(
-      'role status assignedProvider mustChangePassword',
+      'role status assignedProvider mustChangePassword emailVerificationRequired emailVerifiedAt',
     );
+  });
+
+  it('marks the user emailUnverified only while ACC-02 verification is required and pending', async () => {
+    const pending = setup(true, {
+      role: Role.User,
+      status: AccountStatus.Active,
+      emailVerificationRequired: true,
+    });
+    await expect(pending.service.touch(SESSION, USER)).resolves.toMatchObject({
+      user: { emailUnverified: true },
+    });
+    const done = setup(true, {
+      role: Role.User,
+      status: AccountStatus.Active,
+      emailVerificationRequired: true,
+      emailVerifiedAt: new Date(),
+    });
+    const result = await done.service.touch(SESSION, USER);
+    expect(result.valid && result.user).not.toHaveProperty('emailUnverified');
   });
 
   it('forwards a passive touch to the sessions service (ACC-06)', async () => {

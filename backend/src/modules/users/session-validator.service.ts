@@ -33,12 +33,17 @@ export class SessionValidatorService implements SessionValidator {
     if (!usable) return { valid: false };
     const user = await this.users
       .findById(userId)
-      .select('role status assignedProvider mustChangePassword')
+      .select(
+        'role status assignedProvider mustChangePassword emailVerificationRequired emailVerifiedAt',
+      )
       .lean();
     if (!user) return { valid: false };
     const authUser: AuthUser = {
       id: userId,
       role: user.role,
+      ...(user.emailVerificationRequired && !user.emailVerifiedAt
+        ? { emailUnverified: true }
+        : {}),
       ...(user.assignedProvider
         ? {
             assignedProvider: {

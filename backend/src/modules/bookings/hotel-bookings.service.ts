@@ -4,6 +4,7 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { DateTime } from 'luxon';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { assertOwner } from '../../common/auth/access';
+import { assertEmailVerified } from '../../common/auth/email-verified';
 import { AuthUser, Role } from '../../common/auth/auth.types';
 import {
   BookingStatus,
@@ -95,6 +96,7 @@ export class HotelBookingsService implements PayableBooking {
     dto: HotelBookingRequestDto,
     now: Date = new Date(),
   ): Promise<HotelReservationDto> {
+    assertEmailVerified(user); // ACC-02: unverified accounts cannot book
     // Ids are compared as text below; IsMongoId also accepts upper-case hex.
     dto = {
       ...dto,
