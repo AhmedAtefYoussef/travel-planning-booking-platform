@@ -1,3 +1,8 @@
 # Fingerprints of reviewed gitleaks findings that are NOT secrets (one per line, commit:file:rule:line).
 # c130ab0: a fake Stripe test key in a V&V spec, replaced with an allowlisted sk_test_fake value later in PR #55.
 c130ab0d25da4382376f550704676070a5f6efda:backend/test/vv/foundation.vv.e2e-spec.ts:stripe-access-token:870
+# fbf2ae9: a made-up example reset token in the ACC-07 Swagger examples (PR #334), replaced with an obviously fake EXAMPLE_ value in the next commit.
+fbf2ae989706c46c82d7b967eebe64ff7dcaa797:docs/api/openapi.json:generic-api-key:966
+fbf2ae989706c46c82d7b967eebe64ff7dcaa797:docs/api/openapi.json:generic-api-key:973
+fbf2ae989706c46c82d7b967eebe64ff7dcaa797:backend/src/modules/auth/auth.controller.ts:generic-api-key:283
+fbf2ae989706c46c82d7b967eebe64ff7dcaa797:backend/src/modules/auth/auth.controller.ts:generic-api-key:290

@@ -881,6 +881,135 @@
         "x-public": true
       }
     },
+    "/api/auth/forgot-password": {
+      "post": {
+        "description": "For a user who is not logged in. If an ACTIVE account uses this email, it is emailed a link to /reset-password that works once, for 30 minutes; a newer request cancels the older link. The answer is always the same 202 and message, whether or not the email belongs to an account, and the email is sent in the background, so neither the response nor its timing reveals which accounts exist. Needs SMTP (GEN-01-B); without it the request still answers 202 but no email can be sent. One IP may call this at most 10 times a minute (429 with Retry-After), like login.",
+        "operationId": "AuthController_forgotPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordDto"
+              },
+              "examples": {
+                "valid": {
+                  "summary": "Any email",
+                  "value": {
+                    "email": "mona@example.com"
+                  }
+                },
+                "missing": {
+                  "summary": "Invalid: no email (400)",
+                  "value": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForgotPasswordResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (the per-IP rate limit, or simultaneous requests for one resource); retry after the Retry-After seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "ACC-07 Request a password reset link by email",
+        "tags": [
+          "Auth"
+        ],
+        "x-public": true
+      }
+    },
+    "/api/auth/reset-password": {
+      "post": {
+        "description": "The token from the link and a new password that meets the ACC-01 rules (8+ characters with a letter and a digit). A token that is unknown, already used, replaced by a newer request or older than 30 minutes returns 400 with a `token` field error; a weak password returns 400 with a `newPassword` field error. On success the link stops working, every session of the account is logged out, and an ACC-05 lock or a forced password change (ACC-07a, ACC-13) is cleared. One IP may call this at most 10 times a minute (429 with Retry-After).",
+        "operationId": "AuthController_resetPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetForgottenPasswordDto"
+              },
+              "examples": {
+                "valid": {
+                  "summary": "Token from the email and a new password",
+                  "value": {
+                    "token": "EXAMPLE_token_from_the_reset_email_link_xxx",
+                    "newPassword": "Journey2027"
+                  }
+                },
+                "weak": {
+                  "summary": "Rejected: new password without a digit",
+                  "value": {
+                    "token": "EXAMPLE_token_from_the_reset_email_link_xxx",
+                    "newPassword": "onlyletters"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Password reset; log in with it"
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (the per-IP rate limit, or simultaneous requests for one resource); retry after the Retry-After seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "ACC-07 Set a new password with the emailed reset link",
+        "tags": [
+          "Auth"
+        ],
+        "x-public": true
+      }
+    },
     "/api/auth/change-password": {
       "patch": {
         "description": "Any logged-in account. Needs the current password and a new one that meets the ACC-01 rules (8+ characters with a letter and a digit). A wrong current password returns 400 with a `currentPassword` field error; a weak new password, or one equal to the current password, returns 400 with a `newPassword` field error. On success every other session of the account is logged out, this one stays logged in, and `mustChangePassword` is cleared (ACC-07a, ACC-13). One IP may call this at most 10 times a minute (429 with Retry-After), like login.",
@@ -17185,6 +17314,51 @@
         "required": [
           "user",
           "homePath"
+        ]
+      },
+      "ForgotPasswordDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "mona@example.com"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "ForgotPasswordResponseDto": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "If an account uses this email, we sent it a link to reset the password. The link works once, for 30 minutes."
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "ResetForgottenPasswordDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "example": "q3J1c2V0LXRva2VuLWZyb20tdGhlLWVtYWlsLWxpbms",
+            "description": "The token from the reset link"
+          },
+          "newPassword": {
+            "type": "string",
+            "example": "Journey2027",
+            "description": "At least 8 characters with at least one letter and one digit (at most 72 bytes)",
+            "minLength": 8,
+            "format": "password"
+          }
+        },
+        "required": [
+          "token",
+          "newPassword"
         ]
       },
       "ChangePasswordDto": {

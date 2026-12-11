@@ -29,6 +29,23 @@ export async function changePassword(
   );
 }
 
+/** ACC-07: always answers the same message, whether or not the email has an account. */
+export async function forgotPassword(email: string): Promise<string> {
+  const result = await unwrap(
+    api.POST('/api/auth/forgot-password', { body: { email: email.trim() } }),
+  );
+  return result.message;
+}
+
+export async function resetPassword(
+  token: string,
+  newPassword: string,
+): Promise<void> {
+  await unwrap(
+    api.POST('/api/auth/reset-password', { body: { token, newPassword } }),
+  );
+}
+
 export function updateProfile(patch: ProfilePatch): Promise<UserProfile> {
   return unwrap(api.PATCH('/api/users/me', { body: patch }));
 }
