@@ -96,6 +96,14 @@ PaymentSchema.index(
     name: 'open_by_hold_expiry',
   },
 );
+// BON-01: the admin analytics read the captured payments of a period.
+PaymentSchema.index(
+  { paidAt: 1 },
+  {
+    partialFilterExpression: { status: PaymentStatus.Succeeded },
+    name: 'succeeded_by_paid_at',
+  },
+);
 // At most one successful payment per booking, even under concurrent webhooks.
 PaymentSchema.index(
   { bookingType: 1, bookingId: 1, status: 1 },

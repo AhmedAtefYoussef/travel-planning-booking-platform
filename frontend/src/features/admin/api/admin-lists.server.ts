@@ -4,12 +4,14 @@ import { serverApi } from '@/shared/api/server';
 import type { Page } from '@/shared/api/types';
 import { providerKey } from '../model/account-actions';
 import type { AccountFilters } from '../model/accounts-filters';
+import type { AnalyticsFilters } from '../model/analytics-filters';
 import type { AuditFilters } from '../model/audit-filters';
 import type { BookingFilters } from '../model/bookings-filters';
 import type { ProviderFilters } from '../model/providers-filters';
 import type { AdminReport, ReportFilters } from '../model/reports';
 import type {
   AdminAccount,
+  AnalyticsResult,
   AdminBooking,
   AdminProvider,
   AuditLog,
@@ -180,6 +182,23 @@ export async function loadAdminReports(
     });
     if (!data) return toFailure(response, error);
     return { ok: true, page: toPage(data) };
+  } catch {
+    return NETWORK_FAILURE;
+  }
+}
+
+/** GET /api/admin/analytics (BON-01): bookings and revenue per provider, read per request. */
+export async function loadAdminAnalytics(
+  filters: AnalyticsFilters,
+): Promise<AnalyticsResult> {
+  // Outside the try: reading cookies must be free to bail out of prerendering.
+  const api = await serverApi();
+  try {
+    const { data, error, response } = await api.GET('/api/admin/analytics', {
+      params: { query: filters },
+    });
+    if (!data) return toFailure(response, error);
+    return { ok: true, data };
   } catch {
     return NETWORK_FAILURE;
   }

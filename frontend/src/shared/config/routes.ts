@@ -38,6 +38,8 @@ export const ROUTES = {
   adminProviders: '/admin/providers',
   // FE-15
   adminReports: '/admin/reports',
+  // BON-01
+  adminAnalytics: '/admin/analytics',
   // FE-10
   bookingFlights: '/bookings/flights',
   bookingHotels: '/bookings/hotels',

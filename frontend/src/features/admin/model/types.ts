@@ -3,6 +3,8 @@ import type { Page, Schemas } from '@/shared/api/types';
 export type AdminBooking = Schemas['AdminBookingDto'];
 export type AuditLog = Schemas['AuditLogDto'];
 export type AdminAccount = Schemas['AccountSummaryDto'];
+export type AdminAnalytics = Schemas['AdminAnalyticsDto'];
+export type DailyAnalytics = Schemas['DailyAnalyticsDto'];
 export type AdminProvider = Schemas['ProviderListItemDto'];
 
 export type ListFailure = {
@@ -13,3 +15,5 @@ export type ListFailure = {
   fieldErrors: Record<string, string>;
 };
 export type ListResult<T> = { ok: true; page: Page<T> } | ListFailure;
+
+export type AnalyticsResult = { ok: true; data: AdminAnalytics } | ListFailure;

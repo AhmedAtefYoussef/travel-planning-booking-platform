@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   Building2,
   CalendarCheck,
   Flag,
@@ -37,6 +38,13 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     description:
       'Every flight booking and hotel reservation, with filters by type, status and dates.',
     icon: CalendarCheck,
+  },
+  {
+    href: ROUTES.adminAnalytics,
+    title: 'Analytics',
+    description:
+      'Bookings and revenue per airline and hotel over a period, with a daily chart.',
+    icon: BarChart3,
   },
   {
     href: ROUTES.adminReports,

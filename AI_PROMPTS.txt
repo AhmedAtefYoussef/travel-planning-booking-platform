@@ -4173,3 +4173,14 @@ Commit the AGENTS.md change.
 How the output was used:
 next dev (Next.js 16.5, from #285) appended a "Next.js upgrade reminders" block to frontend/AGENTS.md during the release check. The file says that block is re-created by next dev, so Claude committed it unchanged to keep the working tree clean for everyone who runs the frontend.
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BON-01
+Prompt:
+Add an admin analytics dashboard showing bookings and revenue per provider over a selected period (BON-01, depends on ACC-17).
+How the output was used:
+Claude added GET /api/admin/analytics (admin only): a MongoDB aggregation over captured payments, their refunds and the flight and hotel bookings, with the period defined by the payment capture date, per-provider counts and net revenue, totals and a zero-filled daily series, plus a partial index on payments.paidAt. It also built the /admin/analytics page (date range and type filters, KPI tiles, provider table, plain SVG bar chart, loading, empty and error states) and the unit, e2e and vitest tests. I reviewed the period rules (capture date, UTC days, refunds counted with their payment) before committing.
+================================================

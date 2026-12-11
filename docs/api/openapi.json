@@ -11897,6 +11897,102 @@
         ]
       }
     },
+    "/api/admin/analytics": {
+      "get": {
+        "description": "A payment belongs to the period when it was captured (Payment.paidAt, UTC calendar days from and to, both included); its booking is then counted for the provider (the airline of the outbound flight, or the hotel). bookingsCount is the confirmed and completed bookings, cancelledCount the cancelled ones; grossRevenueMinor sums the captured payments, refundedMinor the pending and refunded refunds of those payments (a refund counts in the period of its payment), netRevenueMinor is the difference. Money is in minor units of the platform currency (PAY-04). Also returns totals and a zero-filled daily series (bookings and net revenue by capture day). from and to are YYYY-MM-DD; the default is the last 30 days; to before from, or more than 366 days, is 400. type (airline or hotel) narrows the providers. Admins only.",
+        "operationId": "AdminAnalyticsController_get",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First day of the period (YYYY-MM-DD, UTC). With neither from nor to: the last 30 days up to today. With only to: the 30 days that end on it",
+            "schema": {
+              "example": "2028-06-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last day of the period (YYYY-MM-DD, UTC), not before from; the period is at most 366 days. With only from: up to today",
+            "schema": {
+              "example": "2028-06-30",
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "description": "Airlines or hotels only; both when left out",
+            "schema": {
+              "example": "airline",
+              "type": "string",
+              "enum": [
+                "airline",
+                "hotel"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAnalyticsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "BON-01 Admin analytics: bookings and revenue per provider",
+        "tags": [
+          "Admin: analytics"
+        ]
+      }
+    },
     "/api/posts": {
       "post": {
         "description": "Title (1-150 characters) and body are required; tags are optional (at most 5, 30 characters each; trimmed, lowercased, no repeats). Send JSON, or multipart/form-data with the same fields (repeat \"tags\" or send one) plus up to 5 JPG or PNG files (5 MB each, GEN-08) in the field \"images\". Any invalid field or image refuses the whole request with 400 and nothing is created or stored. Images can also be added afterwards (BLG-10). status DRAFT (the default) keeps the post private to its author; PUBLISHED makes it public.",
@@ -21790,6 +21886,189 @@
           "type",
           "name",
           "isActive"
+        ]
+      },
+      "AnalyticsPeriodDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "example": "2028-06-01"
+          },
+          "to": {
+            "type": "string",
+            "example": "2028-06-30"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "AnalyticsTotalsDto": {
+        "type": "object",
+        "properties": {
+          "bookingsCount": {
+            "type": "number",
+            "example": 42,
+            "description": "Confirmed and completed bookings"
+          },
+          "cancelledCount": {
+            "type": "number",
+            "example": 3,
+            "description": "Cancelled bookings"
+          },
+          "grossRevenueMinor": {
+            "type": "number",
+            "example": 4200000,
+            "description": "Captured payments, minor units"
+          },
+          "refundedMinor": {
+            "type": "number",
+            "example": 300000,
+            "description": "Refunds (pending and refunded) of those payments"
+          },
+          "netRevenueMinor": {
+            "type": "number",
+            "example": 3900000,
+            "description": "Gross minus refunded"
+          }
+        },
+        "required": [
+          "bookingsCount",
+          "cancelledCount",
+          "grossRevenueMinor",
+          "refundedMinor",
+          "netRevenueMinor"
+        ]
+      },
+      "ProviderAnalyticsDto": {
+        "type": "object",
+        "properties": {
+          "bookingsCount": {
+            "type": "number",
+            "example": 42,
+            "description": "Confirmed and completed bookings"
+          },
+          "cancelledCount": {
+            "type": "number",
+            "example": 3,
+            "description": "Cancelled bookings"
+          },
+          "grossRevenueMinor": {
+            "type": "number",
+            "example": 4200000,
+            "description": "Captured payments, minor units"
+          },
+          "refundedMinor": {
+            "type": "number",
+            "example": 300000,
+            "description": "Refunds (pending and refunded) of those payments"
+          },
+          "netRevenueMinor": {
+            "type": "number",
+            "example": 3900000,
+            "description": "Gross minus refunded"
+          },
+          "providerId": {
+            "type": "string",
+            "example": "6730c5f1e4b0a1b2c3d4e5f6"
+          },
+          "name": {
+            "type": "string",
+            "example": "EgyptAir"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "AIRLINE",
+              "HOTEL"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "example": "USD",
+            "description": "PLATFORM_CURRENCY (PAY-04)"
+          }
+        },
+        "required": [
+          "bookingsCount",
+          "cancelledCount",
+          "grossRevenueMinor",
+          "refundedMinor",
+          "netRevenueMinor",
+          "providerId",
+          "name",
+          "type",
+          "currency"
+        ]
+      },
+      "DailyAnalyticsDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "example": "2028-06-14",
+            "description": "UTC calendar day"
+          },
+          "bookings": {
+            "type": "number",
+            "example": 5
+          },
+          "netRevenueMinor": {
+            "type": "number",
+            "example": 450000
+          }
+        },
+        "required": [
+          "date",
+          "bookings",
+          "netRevenueMinor"
+        ]
+      },
+      "AdminAnalyticsDto": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/AnalyticsPeriodDto"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "airline",
+              "hotel"
+            ],
+            "nullable": true
+          },
+          "currency": {
+            "type": "string",
+            "example": "USD"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AnalyticsTotalsDto"
+          },
+          "providers": {
+            "description": "Highest net revenue first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProviderAnalyticsDto"
+            }
+          },
+          "daily": {
+            "description": "One entry per day of the period, zero-filled, oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyAnalyticsDto"
+            }
+          }
+        },
+        "required": [
+          "period",
+          "type",
+          "currency",
+          "totals",
+          "providers",
+          "daily"
         ]
       },
       "CreatePostDto": {
