@@ -43,6 +43,11 @@ const hotelRow = {
   checkOut: '2028-06-12',
 };
 
+const ZONES: Record<string, string> = {
+  CAI: 'Africa/Cairo',
+  DXB: 'Asia/Dubai',
+};
+
 function service(
   items: object[] = [flightRow, hotelRow],
   total = items.length,
@@ -75,13 +80,21 @@ function service(
       ),
     ),
   };
+  const reference = {
+    getAirport: jest.fn((code: string) =>
+      Promise.resolve(
+        ZONES[code] ? { iataCode: code, timeZone: ZONES[code] } : null,
+      ),
+    ),
+  };
   const svc = new AdminBookingsService(
     model('flights') as never,
     model('hotels') as never,
     airlines as never,
     users as never,
+    reference as never,
   );
-  return { svc, pipelines, airlines };
+  return { svc, pipelines, airlines, reference };
 }
 
 describe('AdminBookingsService (ACC-17)', () => {
@@ -126,6 +139,8 @@ describe('AdminBookingsService (ACC-17)', () => {
       summary: 'WA100 CAI -> DXB, WA101 DXB -> CAI',
       startsAt: flightRow.startsAt,
       endsAt: flightRow.endsAt,
+      startsAtTimeZone: 'Africa/Cairo',
+      endsAtTimeZone: 'Africa/Cairo',
       checkIn: null,
       checkOut: null,
       totalMinor: 200_000,
@@ -145,6 +160,41 @@ describe('AdminBookingsService (ACC-17)', () => {
       checkIn: '2028-06-10',
       checkOut: '2028-06-12',
     });
+  });
+
+  it('gives the airport time zones of the first departure and the last arrival for flights (GEN-06)', async () => {
+    const { svc, reference } = service();
+    const page = await svc.list({ page: 1 });
+    // CAI -> DXB, then DXB -> CAI: first departure is Cairo, last arrival is Cairo again.
+    expect(page.items[0]).toMatchObject({
+      startsAtTimeZone: 'Africa/Cairo',
+      endsAtTimeZone: 'Africa/Cairo',
+    });
+    // Hotel rows have no airports, and each distinct airport is looked up once.
+    expect(page.items[1]).not.toHaveProperty('startsAtTimeZone');
+    expect(page.items[1]).not.toHaveProperty('endsAtTimeZone');
+    expect(reference.getAirport).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses each end of a one-way flight in its own zone and omits a zone that is unknown (GEN-06)', async () => {
+    const oneWay = {
+      ...flightRow,
+      segments: [{ flightNumber: 'WA100', from: 'CAI', to: 'DXB' }],
+    };
+    const { svc } = service([oneWay]);
+    expect((await svc.list({ page: 1 })).items[0]).toMatchObject({
+      startsAtTimeZone: 'Africa/Cairo',
+      endsAtTimeZone: 'Asia/Dubai',
+    });
+
+    const unknown = {
+      ...flightRow,
+      segments: [{ flightNumber: 'WA100', from: 'CAI', to: 'ZZZ' }],
+    };
+    const other = service([unknown]);
+    const item = (await other.svc.list({ page: 1 })).items[0];
+    expect(item.startsAtTimeZone).toBe('Africa/Cairo');
+    expect(item).not.toHaveProperty('endsAtTimeZone');
   });
 
   it('filters by type: flights stay on flight_bookings, hotels run on hotel_reservations', async () => {
