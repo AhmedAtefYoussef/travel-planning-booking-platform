@@ -4250,3 +4250,14 @@ Revert everything you did in this session.
 How the output was used:
 Claude reverted the five pull requests it had merged into develop during the audit session (#297, #299, #301, #296, #298), restoring every file to develop as of 6daa089. The AI_PROMPTS.txt entries for that work are kept because the log is append-only and records AI use even for reverted work. The open pull requests from the session were closed without merging.
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, with Claude Opus 5.5 as advisor)
+Related Requirement: ACC-12
+Prompt:
+Audit the repository against the requirements workbook, test the backend through Swagger and the frontend live, and fix what does not comply.
+How the output was used:
+The audit found that the deactivation notice on /account said reviews would be hidden, while the API keeps comments and reviews visible as "Deleted user" (ACC-12). I found it by tracing the code against the requirement, added a failing vitest, changed the notice to say what the API does, and then checked the new text live on /account. No API change. The other audit findings are reported and tracked in Jira, not changed.
+================================================
