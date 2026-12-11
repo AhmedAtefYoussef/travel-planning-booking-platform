@@ -1,6 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { IsWholeNumber, Omittable } from '../../../common/validation';
 import { MAX_REVIEW_TEXT } from '../schemas/review.schema';
 
@@ -52,6 +59,32 @@ export class UpdateReviewDto {
   text?: string;
 }
 
+/** HTL-26: the hotel moderator writes or rewrites the reply to a review. */
+export class ReplyToReviewDto {
+  @ApiProperty({
+    example: 'Thank you for staying with us. We hope to welcome you again.',
+    minLength: 1,
+    maxLength: MAX_REVIEW_TEXT,
+    description: `1 to ${MAX_REVIEW_TEXT} characters after trimming`,
+  })
+  @Transform(trim)
+  @IsString({ message: 'text must be a string' })
+  @IsNotEmpty({ message: 'text must not be empty' })
+  @MaxLength(MAX_REVIEW_TEXT, {
+    message: `text must be at most ${MAX_REVIEW_TEXT} characters`,
+  })
+  text!: string;
+}
+
+/** HTL-26: the hotel's public reply under a review. */
+export class ReviewReplyDto {
+  @ApiProperty({ example: 'Thank you for staying with us.' }) text!: string;
+  @ApiProperty({ description: 'When the hotel first replied' })
+  createdAt!: Date;
+  @ApiProperty({ description: 'When the reply was last changed' })
+  updatedAt!: Date;
+}
+
 export class ReviewAuthorDto {
   @ApiProperty() id!: string;
   @ApiProperty({
@@ -69,6 +102,12 @@ export class ReviewDto {
   @ApiProperty({ example: 5, minimum: 1, maximum: 5 }) rating!: number;
   @ApiProperty({ example: 'Great view of the Nile.' }) text!: string;
   @ApiProperty({ type: ReviewAuthorDto }) author!: ReviewAuthorDto;
+  @ApiProperty({
+    type: ReviewReplyDto,
+    nullable: true,
+    description: "HTL-26: the hotel moderator's reply, or null",
+  })
+  reply!: ReviewReplyDto | null;
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;
 }

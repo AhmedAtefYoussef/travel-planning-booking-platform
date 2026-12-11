@@ -17,3 +17,8 @@ export {
   listManagedRooms,
   type ManagedRoom,
 } from './api/dashboard.server';
+export {
+  getManagedReviews,
+  type ManagedReview,
+  type ManagedReviews,
+} from './api/dashboard.server';

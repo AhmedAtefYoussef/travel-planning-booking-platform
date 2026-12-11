@@ -13,6 +13,7 @@ const review: HotelReview = {
   author: { id: 'u1', name: 'Mona Adel' },
   createdAt: '2027-06-01T10:00:00.000Z',
   updatedAt: '2027-06-03T10:00:00.000Z',
+  reply: null,
 };
 
 describe('ReviewDisplay', () => {
@@ -42,5 +43,24 @@ describe('ReviewDisplay', () => {
     );
 
     await waitFor(() => expect(onDelete).toHaveBeenCalledTimes(1));
+  });
+
+  it("HTL-26 shows the hotel's reply to the guest", () => {
+    render(
+      <ReviewDisplay
+        review={{
+          ...review,
+          reply: {
+            text: 'Thank you, Mona!',
+            createdAt: '2027-06-04T10:00:00.000Z',
+            updatedAt: '2027-06-04T10:00:00.000Z',
+          },
+        }}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Reply from the hotel')).toBeInTheDocument();
+    expect(screen.getByText('Thank you, Mona!')).toBeInTheDocument();
   });
 });
