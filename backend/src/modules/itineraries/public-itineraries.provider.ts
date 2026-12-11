@@ -26,6 +26,18 @@ export class PublicItinerariesProvider implements PublicItineraries {
     @InjectModel(Itinerary.name) private readonly itineraries: Model<Itinerary>,
   ) {}
 
+  async isOwnedBy(itineraryId: string, userId: string): Promise<boolean> {
+    if (!Types.ObjectId.isValid(itineraryId) || !Types.ObjectId.isValid(userId))
+      return false;
+    const found = await this.itineraries
+      .exists({
+        _id: new Types.ObjectId(itineraryId),
+        ownerId: new Types.ObjectId(userId),
+      })
+      .exec();
+    return found !== null;
+  }
+
   async ofAuthor(
     authorId: string,
     page: number,
