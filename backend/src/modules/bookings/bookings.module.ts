@@ -11,6 +11,8 @@ import {
 } from '../../common/contracts';
 import { FlightsModule } from '../flights';
 import { HotelsModule } from '../hotels';
+import { AdminAnalyticsController } from './admin-analytics.controller';
+import { AdminAnalyticsService } from './admin-analytics.service';
 import { AdminBookingsController } from './admin-bookings.controller';
 import { AdminBookingsService } from './admin-bookings.service';
 import { FlightBookingsController } from './flight-bookings.controller';
@@ -65,6 +67,7 @@ import {
     ]),
   ],
   controllers: [
+    AdminAnalyticsController,
     AdminBookingsController,
     FlightBookingsController,
     AirlineFlightBookingsController,
@@ -76,6 +79,7 @@ import {
     MyHotelReservationsController,
   ],
   providers: [
+    AdminAnalyticsService,
     AdminBookingsService,
     BookingLifecycleService,
     ProviderBookingsService,
