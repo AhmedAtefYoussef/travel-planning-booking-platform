@@ -149,6 +149,18 @@ describe('DeactivateAccount (ACC-12, GEN-03)', () => {
     return screen.getByRole('alertdialog');
   }
 
+  it('says what happens to posts, itineraries, comments and reviews', () => {
+    render(<DeactivateAccount />);
+    const notice = screen.getByText(/will be hidden/);
+    expect(notice).toHaveTextContent(
+      /posts and public itineraries will be hidden/,
+    );
+    expect(notice).toHaveTextContent(
+      /comments and reviews stay visible as "Deleted user"/,
+    );
+    expect(notice).not.toHaveTextContent(/reviews will be hidden/);
+  });
+
   it('asks for the password and signs out on success', async () => {
     apiMocks.deactivateAccount.mockResolvedValue(undefined);
     const u = userEvent.setup();
