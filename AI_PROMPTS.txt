@@ -4371,3 +4371,14 @@ Check whether any of my M2 work is left, and if GEN-04 can now be closed, open t
 How the output was used:
 Claude checked that the pages GEN-04 was waiting on are now on develop and each shows a friendly empty state when a list or search has no results: notifications, the airline dashboard (flights and their bookings), the hotel dashboard (rooms, room calendar, reservations) and the blog (my posts, post search, author profiles, tags). With the itinerary, admin, flight, hotel and review empty states already merged, every list and search in the app is covered, so the GEN-04 row was set to Done. I reviewed the audit and ran the CI check scripts.
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-28 (TRVL-124)
+Prompt:
+Implement the itinerary PDF bonus in the time left before the Milestone 2 deadline.
+How the output was used:
+Claude added a "Print / Save as PDF" button to the private itinerary page that opens the browser print dialog, where the itinerary can be printed or saved as a PDF, and print styles that hide the site header, footer and every button so only the itinerary content prints. A Vitest test covers the button. The GET /api/itineraries/:id/pdf endpoint is not built, so ITN-28 is marked partial. I reviewed the diff and ran the frontend format check, lint, typecheck, tests and the CI check scripts.
+================================================
