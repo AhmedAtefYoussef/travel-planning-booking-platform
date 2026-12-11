@@ -4442,13 +4442,6 @@ Claude set the HTL-26 row of docs/requirements/traceability.md to cite #330 with
 
 ================================================
 Date: 2026-12-11
-Student: Abdelrahman Aly
-Tool: Claude Code (Claude Opus)
-Related Requirement: BON-02 (TRVL-127)
-Prompt:
-Implement BON-02 end to end: a registered traveller saves hotels and public itineraries to a favourites list and views it. Backend: a favourites module with save (idempotent), remove (idempotent), a paginated list (10 per page, optional type filter) and a batch "which of these are saved" check; only active hotels and itineraries anyone may open (public, not hidden, author not deactivated) can be saved, with the same 404 as an unknown id otherwise; the list reads each item live and marks items that have gone as unavailable. Frontend: a heart button on the hotel and public itinerary pages (guests go to login and back), a favourites page under the account area with tabs, and a menu link. Follow the module boundary rules, document every endpoint in Swagger, and add unit and e2e tests.
-How the output was used:
-Added backend/src/modules/favourites (schema with a unique index per user and item, service, controller, path-type pipe, DTOs) registered in AppModule, with unit tests and an e2e suite covering save, idempotency, refusals (inactive hotel, private, hidden and deactivated-author itineraries), unavailable items, paging, ownership, validation and roles. Regenerated docs/api/openapi.json. Frontend: features/favourites (API calls, server loader, FavouriteButton, RemoveFavourite, FavouritesView) with tests, the /account/favourites page (travellers only in the route rules), and the Favourites link in the traveller menu. I reviewed the code, ran the full checks three times and tried it in the browser against a local backend.
 Student: Malak Hussein
 Tool: Claude Code (Claude Opus 5.5)
 Related Requirement: ITN-27 (TRVL-123)
@@ -4492,4 +4485,15 @@ Prompt:
 Start working on ACC-07: a user who forgot their password requests a reset link by email and sets a new password from it.
 How the output was used:
 Claude added POST /api/auth/forgot-password and POST /api/auth/reset-password. A request always answers 202 with the same message and sends the email in the background, so neither the answer nor its timing shows whether an account exists; only ACTIVE accounts get an email (through the GEN-01-B mailer). The link holds a random 32-byte token; only its SHA-256 is stored, in a new password_resets collection (one row per user, so a newer request cancels the older link, with a TTL index). The token works once and for 30 minutes; the reset hashes the new password, marks the token used and updates the user in one transaction, clears any lockout and then signs out every device. Existing users and sessions are only changed by a successful reset. The frontend got /forgot-password and /reset-password pages and a "Forgot your password?" link on the login page. E2e tests (in-memory database, fake mailer) and Vitest tests cover the flow, unknown and suspended emails, reuse, expiry, a newer link, lockout, sessions and validation. I reviewed the diff and ran the backend and frontend lint, typecheck, unit, e2e and build, the architecture check and the CI check scripts.
+================================================
+
+================================================
+Date: 2026-12-11
+Student: Abdelrahman Aly
+Tool: Claude Code (Claude Opus)
+Related Requirement: BON-02 (TRVL-127)
+Prompt:
+Implement BON-02 end to end: a registered traveller saves hotels and public itineraries to a favourites list and views it. Backend: a favourites module with save (idempotent), remove (idempotent), a paginated list (10 per page, optional type filter) and a batch "which of these are saved" check; only active hotels and itineraries anyone may open (public, not hidden, author not deactivated) can be saved, with the same 404 as an unknown id otherwise; the list reads each item live and marks items that have gone as unavailable. Frontend: a heart button on the hotel and public itinerary pages (guests go to login and back), a favourites page under the account area with tabs, and a menu link. Follow the module boundary rules, document every endpoint in Swagger, and add unit and e2e tests.
+How the output was used:
+Added backend/src/modules/favourites (schema with a unique index per user and item, service, controller, path-type pipe, DTOs) registered in AppModule, with unit tests and an e2e suite covering save, idempotency, refusals (inactive hotel, private, hidden and deactivated-author itineraries), unavailable items, paging, ownership, validation and roles. Regenerated docs/api/openapi.json. Frontend: features/favourites (API calls, server loader, FavouriteButton, RemoveFavourite, FavouritesView) with tests, the /account/favourites page (travellers only in the route rules), and the Favourites link in the traveller menu. I reviewed the code, ran the full checks three times and tried it in the browser against a local backend.
 ================================================
