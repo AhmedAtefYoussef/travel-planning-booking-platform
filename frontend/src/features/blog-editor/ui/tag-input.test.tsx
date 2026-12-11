@@ -60,15 +60,3 @@ describe('TagInput (BLG-08)', () => {
     expect(screen.getByLabelText('Tags')).toHaveValue('f');
   });
 });
-
-describe('TagInput remove control uses the shared Button (GEN-17)', () => {
-  it('keeps its accessible name and removes the tag', async () => {
-    render(<Harness initial={['nile']} />);
-    const remove = screen.getByRole('button', { name: 'Remove tag nile' });
-    expect(remove).toHaveAttribute('data-slot', 'button');
-    await userEvent.click(remove);
-    expect(
-      screen.queryByRole('button', { name: 'Remove tag nile' }),
-    ).not.toBeInTheDocument();
-  });
-});

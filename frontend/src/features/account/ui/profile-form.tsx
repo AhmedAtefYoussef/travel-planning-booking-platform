@@ -6,7 +6,6 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { useAuth } from '@/features/auth';
 import { useSave } from '@/shared/forms/use-save';
-import { useUnsavedChanges } from '@/shared/forms/use-unsaved-changes';
 import type { Schemas, UserProfile } from '@/shared/api/types';
 import { Button } from '@/shared/ui/button';
 import { FormAlert } from '@/shared/ui/form-alert';
@@ -54,7 +53,6 @@ export function ProfileForm({
   });
   const { errors, isSubmitting, isDirty } = form.formState;
   const { save, formError } = useSave(form.setError, PROFILE_FIELDS);
-  useUnsavedChanges(isDirty && !isSubmitting);
 
   const onSubmit = form.handleSubmit(async (values) => {
     const patch = profilePatch(profile, values);

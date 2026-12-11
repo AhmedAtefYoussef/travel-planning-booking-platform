@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
 import { BaggageForm, TiersForm } from '@/features/airline-dashboard';
 import {
   assignedAirlineId,
@@ -8,7 +7,6 @@ import {
 import { ROUTES } from '@/shared/config/routes';
 import { publicEnv } from '@/shared/config/env';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
-import { ListSkeleton } from '@/shared/ui/list-skeleton';
 import { PageHeader } from '@/shared/ui/page-header';
 
 export const metadata: Metadata = {
@@ -31,21 +29,6 @@ export default async function PoliciesPage() {
   const airlineId = await assignedAirlineId(
     `${ROUTES.airlineDashboard}/policies`,
   );
-  return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
-      <PageHeader
-        title="Baggage and refunds"
-        description="Travellers accept these when they book. Bookings already made keep the policy they accepted."
-      />
-      <Suspense fallback={<ListSkeleton label="Loading policies" />}>
-        <PolicyForms airlineId={airlineId} />
-      </Suspense>
-    </main>
-  );
-}
-
-/** The two policy forms with their own loading state (GEN-04). */
-async function PolicyForms({ airlineId }: { airlineId: string }) {
   const airline = await getAirline(airlineId);
   const policy = airline.policy as unknown as {
     cancellationTiers?: Tier[];
@@ -53,7 +36,11 @@ async function PolicyForms({ airlineId }: { airlineId: string }) {
   };
   const currency = publicEnv.NEXT_PUBLIC_PLATFORM_CURRENCY;
   return (
-    <>
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
+      <PageHeader
+        title="Baggage and refunds"
+        description="Travellers accept these when they book. Bookings already made keep the policy they accepted."
+      />
       <Card>
         <CardHeader>
           <CardTitle>Extra baggage</CardTitle>
@@ -81,6 +68,6 @@ async function PolicyForms({ airlineId }: { airlineId: string }) {
           />
         </CardContent>
       </Card>
-    </>
+    </main>
   );
 }

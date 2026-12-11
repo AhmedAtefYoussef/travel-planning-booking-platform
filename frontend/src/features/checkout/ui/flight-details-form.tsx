@@ -33,7 +33,6 @@ import {
   passengerSlots,
   passengerType,
   toBookingBody,
-  withArticle,
   type FlightBookingBody,
   type FlightSelection,
   type LegInfo,
@@ -440,8 +439,9 @@ function PassengerCard({
               <Badge variant="secondary">Travels as {TYPE_LABEL[actual]}</Badge>
               {actual !== expected ? (
                 <p className="text-sm text-muted-foreground">
-                  Your search was for {withArticle(expected)}; the price uses
-                  the age on the travel date.
+                  Your search was for {article(expected)}{' '}
+                  {TYPE_LABEL[expected].toLowerCase()}; the price uses the age
+                  on the travel date.
                 </p>
               ) : null}
             </div>
@@ -450,6 +450,10 @@ function PassengerCard({
       </fieldset>
     </Card>
   );
+}
+
+function article(type: PassengerType): string {
+  return type === 'ADULT' ? 'an' : 'a';
 }
 
 function PriceSummary({

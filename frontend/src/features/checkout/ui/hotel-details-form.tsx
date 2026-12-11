@@ -28,7 +28,6 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { FormField } from '@/shared/ui/form-field';
-import { NativeSelect } from '@/shared/ui/native-select';
 import { Separator } from '@/shared/ui/separator';
 import { Spinner } from '@/shared/ui/spinner';
 import { holdHotel } from '../api/checkout-api';
@@ -58,6 +57,9 @@ type Schema = ReturnType<typeof roomsFormSchema>;
 type FormIn = z.input<Schema>;
 type Form = UseFormReturn<FormIn, unknown, RoomsFormValues>;
 type StayRoom = HotelStay['rooms'][number];
+
+const SELECT_CLASS =
+  'h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs aria-invalid:border-destructive';
 
 /** Message set on a room's own path (`rooms.0`): occupancy rules and API errors. */
 function roomMessage(errs: unknown): string | undefined {
@@ -404,8 +406,9 @@ function RoomCard({
                         className="flex-1"
                       >
                         {(c) => (
-                          <NativeSelect
+                          <select
                             {...c}
+                            className={SELECT_CLASS}
                             value={Number.isNaN(age) ? '' : String(age)}
                             onChange={(e) => {
                               const next = [...list];
@@ -424,7 +427,7 @@ function RoomCard({
                                 {k + 1} {k === 0 ? 'year' : 'years'}
                               </option>
                             ))}
-                          </NativeSelect>
+                          </select>
                         )}
                       </FormField>
                       <Button

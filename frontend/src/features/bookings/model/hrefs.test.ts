@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bookingsHref,
   canDownloadETicket,
+  eTicketUrl,
   flightBookingPath,
   groupTabHref,
   hotelBookingPath,
@@ -56,6 +57,7 @@ describe('paths', () => {
 
   it('encodes ids', () => {
     expect(flightBookingPath('a/b')).toBe('/bookings/flights/a%2Fb');
+    expect(eTicketUrl('a/b')).toBe('/api/flight-bookings/a%2Fb/e-ticket');
   });
 });
 

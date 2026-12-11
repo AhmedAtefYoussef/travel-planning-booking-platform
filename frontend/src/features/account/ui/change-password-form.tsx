@@ -7,11 +7,8 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { useAuth } from '@/features/auth';
 import { applyApiErrors } from '@/shared/forms/api-errors';
-import { DiscardChangesLink } from '@/shared/forms/discard-changes-link';
-import { useUnsavedChanges } from '@/shared/forms/use-unsaved-changes';
 import { formErrorFor } from '@/shared/forms/use-save';
 import type { Role } from '@/shared/api/types';
-import { ROUTES } from '@/shared/config/routes';
 import { Button } from '@/shared/ui/button';
 import { FormAlert } from '@/shared/ui/form-alert';
 import { FormField } from '@/shared/ui/form-field';
@@ -53,9 +50,7 @@ export function ChangePasswordForm({
     resolver: zodResolver(changePasswordSchema),
     defaultValues: EMPTY,
   });
-  const { errors, isSubmitting, isDirty } = form.formState;
-  const dirty = isDirty && !isSubmitting;
-  useUnsavedChanges(dirty);
+  const { errors, isSubmitting } = form.formState;
 
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
@@ -126,14 +121,11 @@ export function ChangePasswordForm({
           />
         )}
       </FormField>
-      <div className="flex flex-wrap gap-2">
+      <div>
         <Button type="submit" disabled={isSubmitting}>
           {isSubmitting ? <Spinner label="Saving" /> : null}
           Change password
         </Button>
-        {forced ? null : (
-          <DiscardChangesLink href={ROUTES.account} dirty={dirty} />
-        )}
       </div>
     </form>
   );

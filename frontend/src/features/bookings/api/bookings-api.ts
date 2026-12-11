@@ -1,5 +1,4 @@
 import { api, unwrap } from '@/shared/api/client';
-import { downloadFile } from '@/shared/api/download';
 import { isApiError } from '@/shared/api/errors';
 import type { CreateReviewBody, UpdateReviewBody } from '../model/review';
 import type {
@@ -76,15 +75,4 @@ export function updateReview(
 
 export async function deleteReview(id: string): Promise<void> {
   await unwrap(api.DELETE('/api/reviews/{id}', { params: { path: { id } } }));
-}
-
-/** FLT-23: downloads the e-ticket PDF through the API client, so an expired session is refreshed first. */
-export function downloadETicket(bookingId: string): Promise<void> {
-  return downloadFile(
-    api.GET('/api/flight-bookings/{id}/e-ticket', {
-      params: { path: { id: bookingId } },
-      parseAs: 'blob',
-    }),
-    'e-ticket.pdf',
-  );
 }

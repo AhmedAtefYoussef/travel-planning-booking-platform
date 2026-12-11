@@ -1,5 +1,4 @@
 import { api, unwrap } from '@/shared/api/client';
-import { downloadFile } from '@/shared/api/download';
 import { isApiError } from '@/shared/api/errors';
 import type { Schemas } from '@/shared/api/types';
 import { KINDS, type CheckoutKind } from '../model/kinds';
@@ -140,13 +139,7 @@ export function holdHotel(body: HotelBookingBody): Promise<HotelReservation> {
   return unwrap(api.POST('/api/hotel-bookings', { body }));
 }
 
-/** FLT-23: downloads the e-ticket PDF through the API client, so an expired session is refreshed first. */
-export function downloadETicket(bookingId: string): Promise<void> {
-  return downloadFile(
-    api.GET('/api/flight-bookings/{id}/e-ticket', {
-      params: { path: { id: bookingId } },
-      parseAs: 'blob',
-    }),
-    'e-ticket.pdf',
-  );
+/** Same-origin URL of the flight e-ticket PDF (FLT-23); the browser sends the session cookie. */
+export function eTicketUrl(bookingId: string): string {
+  return `/api/flight-bookings/${encodeURIComponent(bookingId)}/e-ticket`;
 }

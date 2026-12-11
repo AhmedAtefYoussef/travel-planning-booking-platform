@@ -4,7 +4,6 @@
  * rule and the airline scope (ACC-11, GEN-13).
  */
 import { api, unwrap } from '@/shared/api/client';
-import { downloadFile } from '@/shared/api/download';
 import type { Schemas } from '@/shared/api/types';
 
 type Id = { id: string };
@@ -73,13 +72,7 @@ export const updateCabin = (
 export const cancelFlight = ({ id }: Id) =>
   unwrap(api.POST('/api/flights/{id}/cancel', { params: { path: { id } } }));
 
-/** FLT-29: downloads the passenger CSV through the API client, so an expired session is refreshed first. */
-export function downloadPassengerCsv(flightId: string): Promise<void> {
-  return downloadFile(
-    api.GET('/api/flights/{id}/passengers/export', {
-      params: { path: { id: flightId } },
-      parseAs: 'blob',
-    }),
-    'passengers.csv',
-  );
+/** FLT-29 CSV, downloaded through the /api rewrite so the session cookie goes with it. */
+export function passengerCsvHref(flightId: string): string {
+  return `/api/flights/${encodeURIComponent(flightId)}/passengers/export`;
 }

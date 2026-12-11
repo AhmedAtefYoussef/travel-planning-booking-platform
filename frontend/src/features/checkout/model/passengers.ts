@@ -12,12 +12,6 @@ const INFANT_MAX_AGE = 1;
 const CHILD_MAX_AGE = 11;
 /** The API rejects older passengers as a likely typo (e.g. 1900 for 1990). */
 export const MAX_AGE = 120;
-
-/** "an adult", "a child", "an infant": the indefinite article for a passenger type's label. */
-export function withArticle(type: PassengerType): string {
-  const label = type.toLowerCase();
-  return `${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label}`;
-}
 export const MAX_PASSENGERS = 9;
 
 const MONGO_ID = /^[a-f0-9]{24}$/i;

@@ -1,20 +1,19 @@
 'use client';
 
-import { CircleCheck, TimerOff } from 'lucide-react';
+import { CircleCheck, Download, TimerOff } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { isApiError } from '@/shared/api/errors';
 import { ROUTES } from '@/shared/config/routes';
 import { Button } from '@/shared/ui/button';
-import { DownloadButton } from '@/shared/ui/download-button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { ErrorState } from '@/shared/ui/error-state';
 import { PageHeader } from '@/shared/ui/page-header';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Spinner } from '@/shared/ui/spinner';
 import { StatusBadge } from '@/shared/ui/status-badge';
-import { downloadETicket, getBooking, type Booking } from '../api/checkout-api';
+import { eTicketUrl, getBooking, type Booking } from '../api/checkout-api';
 import {
   checkoutReducer,
   initialStep,
@@ -314,9 +313,11 @@ export function CheckoutFlow({
               </p>
               <div className="flex flex-wrap gap-3">
                 {KINDS[kind].hasETicket ? (
-                  <DownloadButton onDownload={() => downloadETicket(bookingId)}>
-                    Download e-ticket (PDF)
-                  </DownloadButton>
+                  <Button asChild>
+                    <a href={eTicketUrl(bookingId)} download>
+                      <Download aria-hidden="true" /> Download e-ticket (PDF)
+                    </a>
+                  </Button>
                 ) : null}
                 <Button asChild variant="outline">
                   <Link href={ROUTES.bookings as Route}>Go to my bookings</Link>

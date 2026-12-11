@@ -19,7 +19,6 @@ import {
 } from '@/shared/ui/dialog';
 import { FormField } from '@/shared/ui/form-field';
 import { Input } from '@/shared/ui/input';
-import { NativeSelect } from '@/shared/ui/native-select';
 import { Spinner } from '@/shared/ui/spinner';
 import { createModerator, searchProviders } from '../api/admin-api';
 import {
@@ -35,6 +34,7 @@ import {
   type CreateModeratorValues,
 } from '../model/moderators';
 import type { AdminProvider } from '../model/types';
+import { AdminSelect } from './admin-select';
 import { ProviderPicker, type ProviderSearchFn } from './provider-picker';
 import { TemporaryPasswordField } from './temporary-password-field';
 
@@ -195,13 +195,13 @@ export function CreateModeratorDialog({
           </FormField>
           <FormField label="Role" error={errors.role?.message} required>
             {(control) => (
-              <NativeSelect {...control} {...roleField}>
+              <AdminSelect {...control} {...roleField}>
                 {MODERATOR_ROLES.map((value) => (
                   <option key={value} value={value}>
                     {MODERATOR_ROLE_LABELS[value]}
                   </option>
                 ))}
-              </NativeSelect>
+              </AdminSelect>
             )}
           </FormField>
           <ProviderPicker

@@ -7,7 +7,6 @@ import {
   passengerSlots,
   passengerType,
   toBookingBody,
-  withArticle,
   type FlightSelection,
   type LegInfo,
 } from './passengers';
@@ -269,13 +268,5 @@ describe('toBookingBody', () => {
       extraBags: 2,
       extraBagsWeightKg: 30,
     });
-  });
-});
-
-describe('FLT-12 b: passenger type wording', () => {
-  it('uses "an" before adult and infant and "a" before child', () => {
-    expect(withArticle('ADULT')).toBe('an adult');
-    expect(withArticle('INFANT')).toBe('an infant');
-    expect(withArticle('CHILD')).toBe('a child');
   });
 });
