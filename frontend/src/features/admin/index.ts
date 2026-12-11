@@ -11,3 +11,4 @@ export {
   AdminContentActions,
   DirectModerationForm,
 } from './ui/content-moderation';
+export { parseAnalyticsQuery, analyticsHref } from './model/analytics-filters';
