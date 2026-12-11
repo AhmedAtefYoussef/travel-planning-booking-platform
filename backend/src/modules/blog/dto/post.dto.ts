@@ -5,10 +5,12 @@ import {
   ArrayMaxSize,
   IsArray,
   IsEnum,
+  IsMongoId,
   IsOptional,
   IsString,
   Length,
   Matches,
+  ValidateIf,
 } from 'class-validator';
 import {
   MAX_POST_BODY,
@@ -142,6 +144,18 @@ export class CreatePostDto {
   @IsOptional()
   @StatusRules()
   status?: PostStatus;
+}
+
+/** BLG-13 (bonus): attach one of the author's itineraries to the post, or detach it with null. */
+export class AttachItineraryDto {
+  @ApiProperty({
+    nullable: true,
+    example: '665f1c2b9b1e8a0012345678',
+    description: "One of the author's own itineraries, or null to detach",
+  })
+  @ValidateIf((_, value) => value !== null)
+  @IsMongoId()
+  itineraryId!: string | null;
 }
 
 /** BLG-04 / BLG-08: the author edits any subset of the fields. */
