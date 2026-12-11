@@ -12869,6 +12869,127 @@
         "x-public": true
       }
     },
+    "/api/posts/{id}/itinerary": {
+      "patch": {
+        "description": "Send an itineraryId of one of the author's own itineraries to attach it, or null to detach it. Only the author may do this; someone else's itinerary is refused with 400 on itineraryId.",
+        "operationId": "PostsController_attachItinerary",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Post id",
+            "examples": {
+              "valid": {
+                "summary": "A post id from GET /api/posts",
+                "value": "6af0f1c2c77901aa9f228700"
+              },
+              "invalid": {
+                "summary": "Invalid: 400 (not an id)",
+                "value": "not-an-id"
+              }
+            },
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachItineraryDto"
+              },
+              "examples": {
+                "attach": {
+                  "summary": "Attach an itinerary",
+                  "value": {
+                    "itineraryId": "665f1c2b9b1e8a0012345678"
+                  }
+                },
+                "detach": {
+                  "summary": "Detach it",
+                  "value": {
+                    "itineraryId": null
+                  }
+                },
+                "invalid": {
+                  "summary": "Invalid: not an id",
+                  "value": {
+                    "itineraryId": "cairo-trip"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "BLG-13 Author attaches one of their itineraries to a post (bonus)",
+        "tags": [
+          "Blog"
+        ]
+      }
+    },
     "/api/posts/mine": {
       "get": {
         "description": "The caller’s own posts, newest first, 10 per page, with title, status, date, like count, comment count and likedByMe (BLG-06). Drafts and posts hidden by an admin are included.",
@@ -14345,7 +14466,7 @@
     },
     "/api/budgets/{id}": {
       "patch": {
-        "description": "Send any subset of category, amountMinor, currency and note. Only the itinerary owner may edit (404 otherwise).",
+        "description": "Send any subset of category, amountMinor, currency and note. Only the itinerary owner may edit (404 otherwise). The amount and currency of a row linked from a booking (ITN-27) are read-only: 409 LINKED_BOOKING_READ_ONLY.",
         "operationId": "BudgetsController_updateEntry",
         "parameters": [
           {
@@ -14425,6 +14546,16 @@
           },
           "404": {
             "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state (duplicate, inventory or lifecycle rule)",
             "content": {
               "application/json": {
                 "schema": {
@@ -14761,9 +14892,146 @@
         ]
       }
     },
+    "/api/itineraries/{id}/bookings": {
+      "post": {
+        "description": "Links one of the caller's Confirmed or Completed bookings to a day of their itinerary, feeding the budget: a flight booking becomes an intercity transport cost (mode FLIGHT, from the outbound leg's departure city to its arrival city) and a hotel reservation an ACCOMMODATION budget entry, both with the booking's total and currency, so the budget summary counts them. Their amount and currency are read-only (409 LINKED_BOOKING_READ_ONLY on PATCH); deleting the row unlinks the booking. Only the itinerary owner may link (404 otherwise); another user's booking answers 404, a booking that is not Confirmed or Completed 409 BOOKING_NOT_CONFIRMED, and one already linked to this itinerary 409 BOOKING_ALREADY_LINKED.",
+        "operationId": "BudgetsController_linkBooking",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Itinerary id",
+            "examples": {
+              "valid": {
+                "summary": "An itinerary id",
+                "value": "6af0f1c2c77901aa9f228700"
+              },
+              "invalid": {
+                "summary": "Invalid: 400 (not an id)",
+                "value": "not-an-id"
+              }
+            },
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkBookingDto"
+              },
+              "examples": {
+                "hotel": {
+                  "summary": "Link a hotel stay to its first night",
+                  "value": {
+                    "type": "HOTEL",
+                    "bookingId": "6af0f1c2c77901aa9f228a00",
+                    "dayId": "6af0f1c2c77901aa9f228800"
+                  }
+                },
+                "flight": {
+                  "summary": "Link a flight to the day it departs",
+                  "value": {
+                    "type": "FLIGHT",
+                    "bookingId": "6af0f1c2c77901aa9f228a10",
+                    "dayId": "6af0f1c2c77901aa9f228800"
+                  }
+                },
+                "invalid": {
+                  "summary": "Invalid: unknown type, not an id",
+                  "value": {
+                    "type": "TRAIN",
+                    "bookingId": "abc",
+                    "dayId": "xyz"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedBookingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state (duplicate, inventory or lifecycle rule)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "ITN-27 Link a booked flight or hotel to an itinerary day (bonus)",
+        "tags": [
+          "Budgets"
+        ]
+      }
+    },
     "/api/transport-costs/{id}": {
       "patch": {
-        "description": "Send any subset of dayId, mode, fromCityId, toCityId, amountMinor and currency. Only the itinerary owner may edit (404 otherwise).",
+        "description": "Send any subset of dayId, mode, fromCityId, toCityId, amountMinor and currency. Only the itinerary owner may edit (404 otherwise). The amount and currency of a row linked from a booking (ITN-27) are read-only: 409 LINKED_BOOKING_READ_ONLY.",
         "operationId": "BudgetsController_updateTransport",
         "parameters": [
           {
@@ -14843,6 +15111,16 @@
           },
           "404": {
             "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state (duplicate, inventory or lifecycle rule)",
             "content": {
               "application/json": {
                 "schema": {
@@ -16536,6 +16814,7 @@
               "ACCOUNT_LOCKED",
               "ACCOUNT_SUSPENDED",
               "ALREADY_LIKED",
+              "BOOKING_ALREADY_LINKED",
               "BOOKING_NOT_CONFIRMED",
               "CANCELLATION_WINDOW_CLOSED",
               "CONTENT_ALREADY_HIDDEN",
@@ -16549,6 +16828,7 @@
               "INSUFFICIENT_INVENTORY",
               "INVALID_STATE_TRANSITION",
               "ITINERARY_DAY_LIMIT",
+              "LINKED_BOOKING_READ_ONLY",
               "POLICIES_CHANGED",
               "POLICIES_NOT_ACCEPTED",
               "PROVIDER_INACTIVE",
@@ -22528,6 +22808,20 @@
           }
         }
       },
+      "AttachItineraryDto": {
+        "type": "object",
+        "properties": {
+          "itineraryId": {
+            "type": "object",
+            "nullable": true,
+            "example": "665f1c2b9b1e8a0012345678",
+            "description": "One of the author's own itineraries, or null to detach"
+          }
+        },
+        "required": [
+          "itineraryId"
+        ]
+      },
       "PostSummaryDto": {
         "type": "object",
         "properties": {
@@ -22918,6 +23212,12 @@
           "note": {
             "type": "string",
             "example": "Dinner at Abou El Sid"
+          },
+          "bookingId": {
+            "type": "string",
+            "nullable": true,
+            "example": null,
+            "description": "ITN-27: the hotel reservation this entry was linked from (amount and currency read-only), or null"
           }
         },
         "required": [
@@ -22927,7 +23227,8 @@
           "category",
           "amountMinor",
           "currency",
-          "note"
+          "note",
+          "bookingId"
         ]
       },
       "UpdateBudgetEntryDto": {
@@ -23050,6 +23351,12 @@
           "currency": {
             "type": "string",
             "example": "EGP"
+          },
+          "bookingId": {
+            "type": "string",
+            "nullable": true,
+            "example": null,
+            "description": "ITN-27: the flight booking this cost was linked from (amount and currency read-only), or null"
           }
         },
         "required": [
@@ -23060,7 +23367,78 @@
           "fromCityId",
           "toCityId",
           "amountMinor",
-          "currency"
+          "currency",
+          "bookingId"
+        ]
+      },
+      "LinkBookingDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "FLIGHT",
+              "HOTEL"
+            ],
+            "example": "HOTEL"
+          },
+          "bookingId": {
+            "type": "string",
+            "example": "6af0f1c2c77901aa9f228a00",
+            "description": "A Confirmed or Completed flight booking or hotel reservation of the caller (GET /api/flight-bookings, GET /api/hotel-bookings)"
+          },
+          "dayId": {
+            "type": "string",
+            "example": "6af0f1c2c77901aa9f228800",
+            "description": "The itinerary day (days[]._id): the flight day, or the first night of the stay"
+          }
+        },
+        "required": [
+          "type",
+          "bookingId",
+          "dayId"
+        ]
+      },
+      "LinkedBookingDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "FLIGHT",
+              "HOTEL"
+            ]
+          },
+          "bookingId": {
+            "type": "string",
+            "example": "6af0f1c2c77901aa9f228a00"
+          },
+          "transportCost": {
+            "nullable": true,
+            "description": "Set for a flight booking",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TransportCostDto"
+              }
+            ]
+          },
+          "budgetEntry": {
+            "nullable": true,
+            "description": "Set for a hotel reservation",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BudgetEntryDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "bookingId",
+          "transportCost",
+          "budgetEntry"
         ]
       },
       "UpdateTransportCostDto": {

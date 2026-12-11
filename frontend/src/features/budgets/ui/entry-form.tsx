@@ -7,6 +7,7 @@ import { useSave } from '@/shared/forms/use-save';
 import { Button } from '@/shared/ui/button';
 import { FormField } from '@/shared/ui/form-field';
 import { Input } from '@/shared/ui/input';
+import { formatMoney } from '@/shared/lib/format';
 import { Spinner } from '@/shared/ui/spinner';
 import type { Currency } from '../api/budgets.server';
 import { createEntry, updateEntry } from '../api/entries-api';
@@ -22,6 +23,7 @@ import {
   type DayOption,
   type EntryFormValues,
 } from '../model/entries';
+import { LinkedAmount } from './linked-badge';
 
 type EntryFormProps = {
   itineraryId: string;
@@ -156,31 +158,37 @@ export function EntryForm({
           </select>
         )}
       </FormField>
-      <FormField label="Amount" required error={errors.amount?.message}>
-        {(control) => (
-          <Input
-            {...control}
-            {...register('amount')}
-            inputMode="decimal"
-            placeholder="0.00"
-          />
-        )}
-      </FormField>
-      <FormField label="Currency" required error={errors.currency?.message}>
-        {(control) => (
-          <select
-            {...control}
-            {...register('currency')}
-            className={selectClass}
-          >
-            {options.map((currency) => (
-              <option key={currency.code} value={currency.code}>
-                {currency.code} · {currency.name}
-              </option>
-            ))}
-          </select>
-        )}
-      </FormField>
+      {entry?.bookingId ? (
+        <LinkedAmount amount={formatMoney(entry.amountMinor, entry.currency)} />
+      ) : (
+        <>
+          <FormField label="Amount" required error={errors.amount?.message}>
+            {(control) => (
+              <Input
+                {...control}
+                {...register('amount')}
+                inputMode="decimal"
+                placeholder="0.00"
+              />
+            )}
+          </FormField>
+          <FormField label="Currency" required error={errors.currency?.message}>
+            {(control) => (
+              <select
+                {...control}
+                {...register('currency')}
+                className={selectClass}
+              >
+                {options.map((currency) => (
+                  <option key={currency.code} value={currency.code}>
+                    {currency.code} · {currency.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </FormField>
+        </>
+      )}
       <FormField
         label="Note (optional)"
         hint={`Up to ${NOTE_MAX} characters.`}

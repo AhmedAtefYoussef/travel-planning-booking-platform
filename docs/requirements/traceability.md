@@ -128,7 +128,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | ITN-21 | Mandatory | GET /api/itineraries/public/search; GET /api/itineraries/public/:id; POST /api/itineraries/:id/clone; GET /api/itineraries/public/:id/budget-summary | Sarah | TRVL-82 | #129, #242, #256, #220, #262 | Done |
 | ITN-25 | Mandatory | GET /api/itineraries/:id/hotels (brief maps it to ITN-09) | Sarah | TRVL-83 | #132, #254 | Done |
 | ITN-26 | Mandatory | GET /api/itineraries/:id/flights | Sarah | TRVL-84 | #132, #242, #255 | Done |
-| ITN-27 | Bonus | POST /api/itineraries/:id/bookings | Team | TRVL-123 | - | Not started |
+| ITN-27 | Bonus | POST /api/itineraries/:id/bookings | Malak | TRVL-123 | #329 | Done |
 | ITN-28 | Bonus | GET /api/itineraries/:id/pdf | Sarah | TRVL-124 | #325, #328 | Done |
 
 ## Blog
@@ -146,7 +146,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | BLG-09 | Mandatory | GET /api/posts?q= | Malak | TRVL-93 | #124, #242 | Done |
 | BLG-10 | Mandatory | POST /api/posts/:id/images; DELETE /api/posts/:id/images/:imageId | Malak | TRVL-94 | #100 | Done |
 | BLG-12 | Mandatory | GET /api/authors/:id (posts; public itineraries through PUBLIC_ITINERARIES) | Malak | TRVL-95 | #101 | Done |
-| BLG-13 | Bonus | PATCH /api/posts/:id/itinerary | Team | TRVL-125 | - | Not started |
+| BLG-13 | Bonus | PATCH /api/posts/:id/itinerary | Joudy | TRVL-125 | #324 | Partial: backend endpoint and unit tests; no frontend yet |
 
 ## Cross-cutting
 

@@ -2,6 +2,7 @@
 export {
   loadBudgetEntries,
   loadBudgetSummary,
+  loadLinkableBookings,
   loadCurrencies,
   loadTransportCosts,
   type BudgetSummary,

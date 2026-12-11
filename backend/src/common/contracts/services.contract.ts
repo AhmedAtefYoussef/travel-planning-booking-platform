@@ -5,7 +5,7 @@ import type {
 } from './policies.contract';
 import type { AuthUser, ProviderType, Role } from '../auth/auth.types';
 import type { Page } from '../pagination/pagination';
-import type { BookingType } from './booking.contract';
+import type { BookingStatus, BookingType } from './booking.contract';
 
 /* ----------------------------------------------------------------------------------------------
  * Search (FLT-11/FLT-12/FLT-15 by Joudy & Ahmed, HTL-11/HTL-12 by Sandra) reused by itineraries
@@ -580,6 +580,38 @@ export interface UpcomingBookings {
 }
 
 /* ----------------------------------------------------------------------------------------------
+ * Bookings a traveller can link to an itinerary day (ITN-27, bookings -> budgets). The bookings module
+ * provides it under LINKABLE_BOOKINGS; the budgets module never reads the booking collections itself.
+ * -------------------------------------------------------------------------------------------- */
+
+export interface LinkableBooking {
+  type: BookingType;
+  id: string;
+  status: BookingStatus;
+  /** Booking reference once confirmed (FLT-23, HTL-17), else null. */
+  reference: string | null;
+  totalMinor: number;
+  currency: string;
+  /** Flights: the outbound leg's departure and arrival airports (IATA). */
+  fromAirport?: string;
+  toAirport?: string;
+  /** Hotels: the hotel and the stay. */
+  hotelName?: string;
+  checkIn?: string;
+  checkOut?: string;
+  nights?: number;
+}
+
+export interface LinkableBookings {
+  /** The user's own booking, or null when it does not exist, is not theirs or the id is malformed. */
+  findOwned(
+    userId: string,
+    type: BookingType,
+    bookingId: string,
+  ): Promise<LinkableBooking | null>;
+}
+
+/* ----------------------------------------------------------------------------------------------
  * Providers behind a booking (ACC-15). The bookings module provides these; payments asks which
  * providers a booking depends on (BOOKING_PROVIDERS) to refuse paying for a deactivated one, and the
  * admin module ends a deactivated provider's unpaid holds (PROVIDER_HOLDS).
@@ -759,6 +791,8 @@ export interface PublicItinerarySummary {
 }
 
 export interface PublicItineraries {
+  /** BLG-13: whether the itinerary exists and belongs to this user. */
+  isOwnedBy(itineraryId: string, userId: string): Promise<boolean>;
   /** One page of the author's public itineraries and how many there are in all. */
   ofAuthor(
     authorId: string,
