@@ -280,14 +280,14 @@ export class AuthController {
       valid: {
         summary: 'Token from the email and a new password',
         value: {
-          token: 'q3J1c2V0LXRva2VuLWZyb20tdGhlLWVtYWlsLWxpbms',
+          token: 'EXAMPLE_token_from_the_reset_email_link_xxx',
           newPassword: 'Journey2027',
         },
       },
       weak: {
         summary: 'Rejected: new password without a digit',
         value: {
-          token: 'q3J1c2V0LXRva2VuLWZyb20tdGhlLWVtYWlsLWxpbms',
+          token: 'EXAMPLE_token_from_the_reset_email_link_xxx',
           newPassword: 'onlyletters',
         },
       },
