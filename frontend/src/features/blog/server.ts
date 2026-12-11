@@ -8,6 +8,7 @@ export {
   type Post,
   type PostSummary,
 } from './api/posts.server';
+export { BlogPostsSection } from './ui/blog-posts-section';
 export { PostResults } from './ui/post-results';
 export { PostArticle } from './ui/post-article';
 export { AuthorProfile } from './ui/author-profile';

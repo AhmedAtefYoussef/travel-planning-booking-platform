@@ -18,6 +18,7 @@ import {
 import { FormAlert } from '@/shared/ui/form-alert';
 import { FormField } from '@/shared/ui/form-field';
 import { Input } from '@/shared/ui/input';
+import { NativeSelect } from '@/shared/ui/native-select';
 import { Spinner } from '@/shared/ui/spinner';
 import { Textarea } from '@/shared/ui/textarea';
 import {
@@ -53,7 +54,6 @@ import {
   type HotelValues,
 } from '../model/provider-create';
 import type { AdminProvider } from '../model/types';
-import { AdminSelect } from './admin-select';
 import { CreateModeratorDialog } from './create-moderator-dialog';
 
 const AIRLINE_DEFAULTS: AirlineValues = { name: '', code: '' };
@@ -357,7 +357,7 @@ export function CreateHotelDialog({
                   required
                 >
                   {(control) => (
-                    <AdminSelect
+                    <NativeSelect
                       {...control}
                       {...countryField}
                       disabled={!destinations}
@@ -368,12 +368,12 @@ export function CreateHotelDialog({
                           {country.name}
                         </option>
                       ))}
-                    </AdminSelect>
+                    </NativeSelect>
                   )}
                 </FormField>
                 <FormField label="City" error={errors.cityId?.message} required>
                   {(control) => (
-                    <AdminSelect
+                    <NativeSelect
                       {...control}
                       {...form.register('cityId')}
                       disabled={!countryCode}
@@ -388,7 +388,7 @@ export function CreateHotelDialog({
                           {city.name}
                         </option>
                       ))}
-                    </AdminSelect>
+                    </NativeSelect>
                   )}
                 </FormField>
               </div>
@@ -400,14 +400,14 @@ export function CreateHotelDialog({
                 error={errors.starClass?.message}
               >
                 {(control) => (
-                  <AdminSelect {...control} {...form.register('starClass')}>
+                  <NativeSelect {...control} {...form.register('starClass')}>
                     <option value="">Not rated</option>
                     {STAR_CLASSES.map((stars) => (
                       <option key={stars} value={stars}>
                         {stars} {stars === '1' ? 'star' : 'stars'}
                       </option>
                     ))}
-                  </AdminSelect>
+                  </NativeSelect>
                 )}
               </FormField>
               <FormField
