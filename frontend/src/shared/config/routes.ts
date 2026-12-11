@@ -16,6 +16,7 @@ export const ROUTES = {
   account: '/account',
   changePassword: '/account/change-password',
   notifications: '/account/notifications',
+  favourites: '/account/favourites',
 
   bookings: '/bookings',
   myItineraries: '/itineraries/mine',

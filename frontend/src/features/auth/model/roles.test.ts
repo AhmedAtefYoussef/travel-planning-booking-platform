@@ -48,6 +48,11 @@ describe('ACC-11 role sections', () => {
     expect(isProtectedPath('/blog/mineral-springs')).toBe(false);
   });
 
+  it('BON-02 opens the favourites page to the USER role only, the rest of /account to everyone', () => {
+    expect(allowed('/account/favourites')).toEqual(['USER']);
+    expect(allowed('/account/notifications')).toHaveLength(4);
+  });
+
   it('keeps each moderator inside their own section', () => {
     expect(allowed('/moderator/airline')).toEqual(['AIRLINE_MODERATOR']);
     expect(allowed('/moderator/airline/flights')).toEqual([

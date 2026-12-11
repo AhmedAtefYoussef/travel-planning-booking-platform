@@ -1,4 +1,5 @@
 import { Hotel, MapPin, Star } from 'lucide-react';
+import { FavouriteButton } from '@/features/favourites';
 import { Badge } from '@/shared/ui/badge';
 import type { HotelDetails } from '../api/details.server';
 
@@ -9,9 +10,18 @@ export function HotelProfile({ details }: { details: HotelDetails }) {
   return (
     <section aria-labelledby="hotel-name" className="grid gap-4">
       <div className="grid gap-2">
-        <h1 id="hotel-name" className="text-3xl font-semibold tracking-tight">
-          {hotel.name}
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 id="hotel-name" className="text-3xl font-semibold tracking-tight">
+            {hotel.name}
+          </h1>
+          {/* BON-02: client-side state, so the page itself stays free of per-visitor data. */}
+          <FavouriteButton
+            type="HOTEL"
+            targetId={hotel.id}
+            name={hotel.name}
+            variant="labelled"
+          />
+        </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
           {hotel.starClass ? (
             <span

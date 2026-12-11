@@ -1,6 +1,7 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import { CalendarDays, MapPin, UserRound } from 'lucide-react';
+import { FavouriteButton } from '@/features/favourites';
 import { formatCalendarDate } from '@/shared/lib/format';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import type { PublicItinerarySummary } from '../api/public-itineraries.server';
@@ -24,7 +25,14 @@ export function PublicItineraryList({
   return (
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((it) => (
-        <li key={it.id}>
+        <li key={it.id} className="relative">
+          {/* BON-02: a sibling of the link (a button inside a link is invalid), over the card's corner. */}
+          <FavouriteButton
+            type="ITINERARY"
+            targetId={it.id}
+            name={it.title}
+            className="absolute top-3 right-3 z-10"
+          />
           <Link
             href={publicItineraryPath(it.id) as Route}
             className="block h-full rounded-xl focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"

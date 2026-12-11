@@ -4,6 +4,7 @@ import { ChevronDown, LogOut, UserRound } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useAuth } from '@/features/auth';
+import { ROUTES } from '@/shared/config/routes';
 import { Button, buttonVariants } from '@/shared/ui/button';
 import {
   DropdownMenu,
@@ -61,6 +62,11 @@ export function AccountMenu() {
             <Link href={link.href as Route}>{link.label}</Link>
           </DropdownMenuItem>
         ))}
+        {user.role === 'USER' ? (
+          <DropdownMenuItem asChild>
+            <Link href={ROUTES.favourites as Route}>Favourites</Link>
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => void logout()}>
           <LogOut aria-hidden="true" />

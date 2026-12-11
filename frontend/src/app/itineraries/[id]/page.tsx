@@ -22,6 +22,7 @@ import {
   PUBLIC_CACHE_LIFE,
   publicItineraryTag,
 } from '@/features/itineraries/server';
+import { FavouriteButton } from '@/features/favourites';
 import { ReportAction } from '@/features/moderation';
 import { formatCalendarDate } from '@/shared/lib/format';
 import { ROUTES } from '@/shared/config/routes';
@@ -118,7 +119,17 @@ async function PublicItineraryBody({ id }: { id: string }) {
             ? `Based on an itinerary by ${it.clonedFrom.authorName}`
             : undefined
         }
-        actions={<CloneButton itineraryId={it.id} ownerId={it.ownerId} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <FavouriteButton
+              type="ITINERARY"
+              targetId={it.id}
+              name={it.title}
+              variant="labelled"
+            />
+            <CloneButton itineraryId={it.id} ownerId={it.ownerId} />
+          </div>
+        }
       />
       <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
         <Fact icon={UserRound} label="Author">

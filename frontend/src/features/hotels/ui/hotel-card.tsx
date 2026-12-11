@@ -1,5 +1,6 @@
 import { Bed, Hotel, Star } from 'lucide-react';
 import Link from 'next/link';
+import { FavouriteButton } from '@/features/favourites';
 import { formatMoney } from '@/shared/lib/format';
 import { buttonVariants } from '@/shared/ui/button';
 import type { HotelResult } from '../api/search.server';
@@ -19,8 +20,15 @@ export function HotelCard({ hotel, currency, searchQuery }: HotelCardProps) {
   return (
     <article
       aria-label={hotel.name}
-      className="grid gap-4 rounded-xl border bg-card p-4 text-card-foreground md:grid-cols-[12rem_1fr_auto]"
+      className="relative grid gap-4 rounded-xl border bg-card p-4 text-card-foreground md:grid-cols-[12rem_1fr_auto]"
     >
+      {/* BON-02: a Client Component that loads its state in the browser, so this card stays server-safe. */}
+      <FavouriteButton
+        type="HOTEL"
+        targetId={hotel.hotelId}
+        name={hotel.name}
+        className="absolute top-6 left-6 md:top-6 md:left-6"
+      />
       {hotel.photo ? (
         // eslint-disable-next-line @next/next/no-img-element -- served by the API through the /uploads rewrite
         <img

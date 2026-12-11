@@ -1,8 +1,11 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Page } from '@/shared/api/types';
 import type { HotelResult } from '../api/search.server';
 import type { HotelSearch } from '../model/search-params';
+// The heart (BON-02) reads the session; it has its own tests.
+vi.mock('@/features/favourites', () => ({ FavouriteButton: () => null }));
+
 import { SearchResults } from './search-results';
 
 const search: HotelSearch = {
