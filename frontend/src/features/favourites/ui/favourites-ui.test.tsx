@@ -136,7 +136,7 @@ describe('FavouriteButton (BON-02)', () => {
   it('sends the user to log in when the session ended (401)', async () => {
     apiMocks.fetchSavedIds.mockResolvedValue([]);
     apiMocks.saveFavourite.mockRejectedValue(
-      new ApiError({ status: 401, code: 'UNAUTHORIZED', message: 'x' }),
+      new ApiError({ status: 401, code: 'UNAUTHENTICATED', message: 'x' }),
     );
     render(<FavouriteButton type="HOTEL" id={HOTEL} name="Nile View" />);
     await userEvent.click(

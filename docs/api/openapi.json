@@ -16013,6 +16013,9 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "Not returned by this operation: an item that is not saved or no longer exists still answers 204, so a hotel or itinerary that has gone can always be removed."
           }
         },
         "security": [

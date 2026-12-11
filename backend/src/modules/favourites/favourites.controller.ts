@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiNoContentResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
@@ -143,6 +144,10 @@ export class FavouritesController {
   @ApiParam(TYPE_PARAM)
   @ApiParam(ID_PARAM)
   @ApiNoContentResponse({ description: 'Not in the favourites any more' })
+  @ApiNotFoundResponse({
+    description:
+      'Not returned by this operation: an item that is not saved or no longer exists still answers 204, so a hotel or itinerary that has gone can always be removed.',
+  })
   @ApiErrorResponses(400)
   async remove(
     @CurrentUser() user: AuthUser,
