@@ -161,3 +161,43 @@ describe('GEN-08 oversized uploads', () => {
     });
   });
 });
+
+describe('BLG-02, BLG-12 and ITN-21 public pages answer 404 before streaming', () => {
+  it.each([
+    ['/blog', `/api/posts/${ID}`],
+    ['/authors', `/api/authors/${ID}`],
+    ['/itineraries', `/api/itineraries/public/${ID}`],
+  ])('answers 404 for an unknown id under %s', async (base, apiPath) => {
+    const fetchMock = stubApi(() => 404);
+    expect(isNotFound(await proxy(req(`${base}/${ID}`)))).toBe(true);
+    expect(fetchMock.mock.calls[0][0]).toBe(`http://localhost:3000${apiPath}`);
+  });
+
+  it.each(['/blog', '/authors', '/itineraries'])(
+    'lets an existing resource under %s render',
+    async (base) => {
+      stubApi(() => 200);
+      expect(isNext(await proxy(req(`${base}/${ID}`)))).toBe(true);
+    },
+  );
+
+  it('answers 404 for a malformed id without asking the API', async () => {
+    const fetchMock = stubApi(() => 200);
+    expect(isNotFound(await proxy(req('/authors/not-an-id')))).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('does not mistake the listing, tag and own-content routes for ids', async () => {
+    const fetchMock = stubApi(() => 404);
+    for (const path of ['/blog', '/blog/tags/egypt', '/itineraries']) {
+      expect(isNext(await proxy(req(path)))).toBe(true);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('runs on the three detail routes', () => {
+    expect(config.matcher).toEqual(
+      expect.arrayContaining(['/blog/:id', '/authors/:id', '/itineraries/:id']),
+    );
+  });
+});
