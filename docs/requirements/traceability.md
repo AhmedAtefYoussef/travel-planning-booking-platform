@@ -44,7 +44,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | ACC-17 | Mandatory | GET /api/admin/bookings | Karim | TRVL-27 | #110 | Done |
 | ACC-18 | Mandatory | admin seed script (npm run seed) | Abdelrahman | TRVL-108 | #41 | Done |
 | ACC-02 | Bonus | GET /api/auth/verify-email | Team | TRVL-117 | - | Not started |
-| ACC-07 | Bonus | POST /api/auth/forgot-password; POST /api/auth/reset-password | Team | TRVL-118 | - | Not started |
+| ACC-07 | Bonus | POST /api/auth/forgot-password (emailed single-use link, 30 min, hashed token, same answer for every email); POST /api/auth/reset-password (signs out every device); /forgot-password and /reset-password pages | Sarah | TRVL-118 | #334 | Done |
 | BON-01 | Bonus | GET /api/admin/analytics | Sarah | TRVL-126 | #327 | Done |
 
 ## Flights
@@ -128,7 +128,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | ITN-21 | Mandatory | GET /api/itineraries/public/search; GET /api/itineraries/public/:id; POST /api/itineraries/:id/clone; GET /api/itineraries/public/:id/budget-summary | Sarah | TRVL-82 | #129, #242, #256, #220, #262 | Done |
 | ITN-25 | Mandatory | GET /api/itineraries/:id/hotels (brief maps it to ITN-09) | Sarah | TRVL-83 | #132, #254 | Done |
 | ITN-26 | Mandatory | GET /api/itineraries/:id/flights | Sarah | TRVL-84 | #132, #242, #255 | Done |
-| ITN-27 | Bonus | POST /api/itineraries/:id/bookings | Team | TRVL-123 | - | Not started |
+| ITN-27 | Bonus | POST /api/itineraries/:id/bookings | Malak | TRVL-123 | #329 | Done |
 | ITN-28 | Bonus | GET /api/itineraries/:id/pdf | Sarah | TRVL-124 | #325, #328 | Done |
 
 ## Blog
@@ -146,7 +146,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | BLG-09 | Mandatory | GET /api/posts?q= | Malak | TRVL-93 | #124, #242 | Done |
 | BLG-10 | Mandatory | POST /api/posts/:id/images; DELETE /api/posts/:id/images/:imageId | Malak | TRVL-94 | #100 | Done |
 | BLG-12 | Mandatory | GET /api/authors/:id (posts; public itineraries through PUBLIC_ITINERARIES) | Malak | TRVL-95 | #101 | Done |
-| BLG-13 | Bonus | PATCH /api/posts/:id/itinerary | Team | TRVL-125 | - | Not started |
+| BLG-13 | Bonus | PATCH /api/posts/:id/itinerary | Joudy | TRVL-125 | #324 | Partial: backend endpoint and unit tests; no frontend yet |
 
 ## Cross-cutting
 
@@ -170,5 +170,5 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | GEN-15 | Mandatory | (frontend, Milestone 2) docs/frontend/usability.md, frontend/src/features/flights, frontend/src/features/airline-dashboard | Joudy | TRVL-114 | #234, #326 | Done |
 | GEN-16 | Mandatory | (frontend, Milestone 2) frontend/src/shared (describe-error, use-save, form-alert, route-error, date-range-fields, lib/dates) | Sandra | TRVL-115 | #183, #185, #186, #209, #210, #212, #214, #274, #277, #278, #279, #315 | Done |
 | GEN-17 | Mandatory | (frontend, Milestone 2) frontend/src/shared/ui, /design-system | Ahmed | TRVL-116 | #165 | Partial: design tokens (light and dark), shared UI kit and /design-system showcase; pages adopt it as they land |
-| GEN-01-B | Bonus | SMTP mailer (bonus) | Team | TRVL-119 | - | Not started |
+| GEN-01-B | Bonus | MAILER (SMTP via nodemailer); every GEN-01 notification also emailed through an outbox job; moderator invitation email on POST /api/admin/moderators | Sarah | TRVL-119 | #332 | Done |
 | BON-02 | Bonus | PUT/DELETE /api/favourites/{type}/{id}, GET /api/favourites, GET /api/favourites/saved | Abdelrahman | TRVL-127 | #333 | In review |

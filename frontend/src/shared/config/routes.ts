@@ -6,6 +6,9 @@ export const ROUTES = {
   home: '/',
   login: '/login',
   register: '/register',
+  // ACC-07
+  forgotPassword: '/forgot-password',
+  resetPassword: '/reset-password',
   sessionRefresh: '/session/refresh',
 
   flights: '/flights',

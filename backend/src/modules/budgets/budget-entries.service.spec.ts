@@ -6,6 +6,7 @@ import { Types } from 'mongoose';
 import { Role } from '../../common/auth/auth.types';
 import {
   CURRENCY_SERVICE,
+  LINKABLE_BOOKINGS,
   REFERENCE_SERVICE,
 } from '../../common/contracts/tokens';
 import { AppException } from '../../common/errors/app.exception';
@@ -100,6 +101,7 @@ describe('BudgetsService budget entries and summary (ITN-14, ITN-18)', () => {
         { provide: getModelToken(Activity.name), useValue: activities },
         { provide: CURRENCY_SERVICE, useValue: currency },
         { provide: REFERENCE_SERVICE, useValue: {} },
+        { provide: LINKABLE_BOOKINGS, useValue: {} },
         { provide: ConfigService, useValue: config },
         { provide: UsersService, useValue: users },
       ],
@@ -322,6 +324,8 @@ describe('BudgetsService budget entries and summary (ITN-14, ITN-18)', () => {
       amountMinor: 500,
       currency: 'EGP',
       note: '',
+      // A row typed in by hand is not linked to a booking (ITN-27).
+      bookingId: null,
     });
     expect(entryQuery.skip).toHaveBeenCalledWith(10);
     expect(entryQuery.limit).toHaveBeenCalledWith(10);

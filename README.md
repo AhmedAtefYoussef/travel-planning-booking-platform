@@ -84,6 +84,9 @@ required variable, naming it. The file holds placeholders only.
 | `STRIPE_SECRET_KEY` | yes | Stripe test key, `sk_test_...` (live keys are refused) |
 | `STRIPE_WEBHOOK_SECRET` | yes | The `whsec_...` that `stripe listen` prints (see below) |
 | `FX_API_KEY`, `FX_API_BASE_URL` | yes | Exchange-rate service key and URL (ITN-18); server-side only |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | no | SMTP server for email (GEN-01-B). Empty `SMTP_HOST`: no email is sent, only logged. In development use an [Ethereal](https://ethereal.email) test inbox (`smtp.ethereal.email`, port `587`), which catches mail without delivering it |
+| `MAIL_FROM` | no | Sender of every email, e.g. `Travel Platform <no-reply@travel.local>` |
+| `APP_URL` | no (first CORS origin) | Frontend URL used for links in emails, e.g. `http://localhost:3001` |
 | `UPLOAD_DIR` | yes | Where uploaded images are stored, e.g. `./uploads` |
 | `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD` | yes | The administrator `npm run seed` creates |
 | `DEMO_PASSWORD` | only for `seed:demo` | The password of the demo moderators and traveller |

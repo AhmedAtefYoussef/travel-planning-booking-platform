@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Types, type Model } from 'mongoose';
+import { Types, type ClientSession, type Model } from 'mongoose';
 import { Role } from '../../common/auth/auth.types';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
@@ -253,6 +253,26 @@ export class UsersService {
    * ACC-08 (and ACC-07a/ACC-13 later): stores a new password hash. `mustChangePassword` is cleared when
    * the owner chose the password, and set when an admin issued a temporary one.
    */
+  /**
+   * ACC-07: a reset sets a password the user chose, so it also clears a forced change and an ACC-05
+   * lock. Only ACTIVE accounts; returns false when the account is missing or not active.
+   */
+  async resetPassword(
+    id: string,
+    passwordHash: string,
+    session?: ClientSession,
+  ): Promise<boolean> {
+    const res = await this.users.updateOne(
+      { _id: new Types.ObjectId(id), status: AccountStatus.Active },
+      {
+        $set: { passwordHash, mustChangePassword: false, failedLoginCount: 0 },
+        $unset: { lockedUntil: 1 },
+      },
+      { session },
+    );
+    return res.matchedCount === 1;
+  }
+
   async setPassword(
     id: string,
     passwordHash: string,
