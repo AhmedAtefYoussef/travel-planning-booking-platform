@@ -45,6 +45,10 @@ export const PLATFORM_CURRENCIES: readonly string[] = [
   'USD',
 ];
 
+/** An empty `KEY=` line in .env means "not set" for the optional email settings. */
+const blankToUndefined = ({ value }: { value: unknown }): unknown =>
+  value === '' ? undefined : value;
+
 export class EnvironmentVariables {
   /** Required (no default): a deployment that forgets it must not silently run as development. */
   @IsEnum(NodeEnv, {
@@ -148,6 +152,52 @@ export class EnvironmentVariables {
 
   @IsEmail()
   ADMIN_SEED_EMAIL!: string;
+
+  /**
+   * GEN-01-B email via SMTP. Unset SMTP_HOST: no email is sent (each one is logged instead). In development
+   * use a test inbox such as Ethereal (smtp.ethereal.email, port 587), which catches mail and never delivers.
+   */
+  @Transform(blankToUndefined, { toClassOnly: true })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  SMTP_HOST?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => (value === '' ? undefined : Number(value)))
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  SMTP_PORT?: number;
+
+  /** true for implicit TLS (usually port 465); false uses STARTTLS when the server offers it. */
+  @IsOptional()
+  @Transform((args) => (args.value === '' ? undefined : toBoolean(args)))
+  @IsBoolean()
+  SMTP_SECURE?: boolean;
+
+  @Transform(blankToUndefined, { toClassOnly: true })
+  @IsOptional()
+  @IsString()
+  SMTP_USER?: string;
+
+  @Transform(blankToUndefined, { toClassOnly: true })
+  @IsOptional()
+  @IsString()
+  SMTP_PASS?: string;
+
+  /** Sender, e.g. "Travel Platform <no-reply@travel.example>". */
+  @Transform(blankToUndefined, { toClassOnly: true })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  MAIL_FROM?: string;
+
+  /** Frontend base URL used for links in emails; defaults to the first CORS origin. */
+  @Transform(blankToUndefined, { toClassOnly: true })
+  @IsOptional()
+  @IsUrl({ require_tld: false, protocols: ['http', 'https'] })
+  APP_URL?: string;
 
   @IsString()
   @MinLength(8)

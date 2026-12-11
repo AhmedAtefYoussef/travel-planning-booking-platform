@@ -1,12 +1,23 @@
 import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
 import { UsersModule } from '../users';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { PasswordResetService } from './password-reset.service';
+import {
+  PasswordReset,
+  PasswordResetSchema,
+} from './schemas/password-reset.schema';
 
-/** /api/auth/* (ACC-01 now; ACC-04, ACC-05, ACC-06 and ACC-19 add login, lockout, logout and cookies). */
+/** /api/auth/*: registration, login, lockout, sessions and cookies (ACC-01..ACC-08, ACC-19), and the ACC-07 password reset. */
 @Module({
-  imports: [UsersModule],
+  imports: [
+    UsersModule,
+    MongooseModule.forFeature([
+      { name: PasswordReset.name, schema: PasswordResetSchema },
+    ]),
+  ],
   controllers: [AuthController],
-  providers: [AuthService],
+  providers: [AuthService, PasswordResetService],
 })
 export class AuthModule {}

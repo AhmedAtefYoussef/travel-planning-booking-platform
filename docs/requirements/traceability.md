@@ -44,7 +44,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | ACC-17 | Mandatory | GET /api/admin/bookings | Karim | TRVL-27 | #110 | Done |
 | ACC-18 | Mandatory | admin seed script (npm run seed) | Abdelrahman | TRVL-108 | #41 | Done |
 | ACC-02 | Bonus | GET /api/auth/verify-email | Team | TRVL-117 | - | Not started |
-| ACC-07 | Bonus | POST /api/auth/forgot-password; POST /api/auth/reset-password | Team | TRVL-118 | - | Not started |
+| ACC-07 | Bonus | POST /api/auth/forgot-password (emailed single-use link, 30 min, hashed token, same answer for every email); POST /api/auth/reset-password (signs out every device); /forgot-password and /reset-password pages | Sarah | TRVL-118 | #334 | Done |
 | BON-01 | Bonus | GET /api/admin/analytics | Sarah | TRVL-126 | #327 | Done |
 
 ## Flights
@@ -170,5 +170,5 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | GEN-15 | Mandatory | (frontend, Milestone 2) docs/frontend/usability.md, frontend/src/features/flights, frontend/src/features/airline-dashboard | Joudy | TRVL-114 | #234, #326 | Done |
 | GEN-16 | Mandatory | (frontend, Milestone 2) frontend/src/shared (describe-error, use-save, form-alert, route-error, date-range-fields, lib/dates) | Sandra | TRVL-115 | #183, #185, #186, #209, #210, #212, #214, #274, #277, #278, #279, #315 | Done |
 | GEN-17 | Mandatory | (frontend, Milestone 2) frontend/src/shared/ui, /design-system | Ahmed | TRVL-116 | #165 | Partial: design tokens (light and dark), shared UI kit and /design-system showcase; pages adopt it as they land |
-| GEN-01-B | Bonus | SMTP mailer (bonus) | Team | TRVL-119 | - | Not started |
+| GEN-01-B | Bonus | MAILER (SMTP via nodemailer); every GEN-01 notification also emailed through an outbox job; moderator invitation email on POST /api/admin/moderators | Sarah | TRVL-119 | #332 | Done |
 | BON-02 | Bonus | favourites (bonus) | Team | TRVL-127 | - | Not started |

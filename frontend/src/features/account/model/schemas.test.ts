@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   changePasswordSchema,
   compactPhone,
+  forgotPasswordSchema,
+  isResetToken,
   loginSchema,
   profilePatch,
   profileSchema,
   registerSchema,
+  resetPasswordSchema,
 } from './schemas';
 
 function messages(result: {
@@ -172,5 +175,48 @@ describe('profileSchema and profilePatch (ACC-09)', () => {
     ).toEqual({
       phone: '+442079460958',
     });
+  });
+});
+
+describe('forgot and reset password schemas (ACC-07)', () => {
+  it('ACC-07 needs a valid email', () => {
+    expect(messages(forgotPasswordSchema.safeParse({ email: ' ' }))).toEqual({
+      email: 'Enter your email address.',
+    });
+    expect(
+      forgotPasswordSchema.safeParse({ email: ' mona@example.com ' }).data,
+    ).toEqual({ email: 'mona@example.com' });
+  });
+
+  it('ACC-07 applies the password rules and the repeat', () => {
+    expect(
+      messages(
+        resetPasswordSchema.safeParse({
+          newPassword: 'Journey2027',
+          confirmPassword: 'Journey2028',
+        }),
+      ),
+    ).toEqual({ confirmPassword: 'The two new passwords do not match.' });
+    expect(
+      messages(
+        resetPasswordSchema.safeParse({
+          newPassword: 'short1',
+          confirmPassword: 'short1',
+        }),
+      ),
+    ).toEqual({ newPassword: 'Use at least 8 characters.' });
+    expect(
+      resetPasswordSchema.safeParse({
+        newPassword: 'Journey2027',
+        confirmPassword: 'Journey2027',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('ACC-07 recognises only the 43-character tokens the API sends', () => {
+    expect(isResetToken('A'.repeat(41) + '_-')).toBe(true);
+    expect(isResetToken(null)).toBe(false);
+    expect(isResetToken('A'.repeat(42))).toBe(false);
+    expect(isResetToken('A'.repeat(42) + '=')).toBe(false);
   });
 });
