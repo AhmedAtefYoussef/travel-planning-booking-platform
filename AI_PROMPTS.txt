@@ -4288,6 +4288,17 @@ The admin bookings API now returns startsAtTimeZone and endsAtTimeZone for fligh
 Date: 2026-12-11
 Student: Ahmed Youssef
 Tool: Claude Code (Claude Sonnet 5.5, with Claude Opus 5.5 as advisor)
+Related Requirement: ACC-19
+Prompt:
+Decide how to handle COOKIE_SECURE=false in the local setup, given that ACC-19 asks for httpOnly, Secure cookies.
+How the output was used:
+Tested before changing anything: with COOKIE_SECURE=true the API sets HttpOnly; Secure; SameSite=Lax cookies, a login on http://localhost in the browser kept its session (GET /auth/me 200, no token readable by JavaScript), and the login-dependent Playwright specs (17 tests, 127.0.0.1) passed. So .env.example now defaults to true, with false documented for Safari or a plain-http LAN address, and the README row says the same. No code changed; production already refuses false.
+================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, with Claude Opus 5.5 as advisor)
 Related Requirement: GEN-16
 Prompt:
 Investigate the intermittent CI failure in the hotel search e2e test and fix it.
