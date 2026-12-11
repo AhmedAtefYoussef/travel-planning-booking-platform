@@ -4293,4 +4293,9 @@ Prompt:
 Decide how to handle COOKIE_SECURE=false in the local setup, given that ACC-19 asks for httpOnly, Secure cookies.
 How the output was used:
 Tested before changing anything: with COOKIE_SECURE=true the API sets HttpOnly; Secure; SameSite=Lax cookies, a login on http://localhost in the browser kept its session (GET /auth/me 200, no token readable by JavaScript), and the login-dependent Playwright specs (17 tests, 127.0.0.1) passed. So .env.example now defaults to true, with false documented for Safari or a plain-http LAN address, and the README row says the same. No code changed; production already refuses false.
+Related Requirement: GEN-16
+Prompt:
+Investigate the intermittent CI failure in the hotel search e2e test and fix it.
+How the output was used:
+The failure was reproduced locally under CPU load with a Playwright trace. The DOM snapshot showed the second "Check-in cannot be in the past" alert inside React's hidden streaming container (div hidden id="S:0"), next to the client-rendered form, so users never see it, but the test's page-wide getByText counted it. The test now looks only inside the visible "Search hotels" form. No application code changed. Checked with 150 repeated runs under CPU load, all passing.
 ================================================
