@@ -4173,3 +4173,14 @@ Commit the AGENTS.md change.
 How the output was used:
 next dev (Next.js 16.5, from #285) appended a "Next.js upgrade reminders" block to frontend/AGENTS.md during the release check. The file says that block is re-created by next dev, so Claude committed it unchanged to keep the working tree clean for everyone who runs the frontend.
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: BON-02
+Prompt:
+Implement the bonus requirement BON-02 (TRVL-127): a registered user saves hotels and public itineraries to a favourites list and views it.
+How the output was used:
+Claude added a favourites module (unique {userId, type, targetId} index, idempotent PUT and DELETE, a paginated newest-first list that silently omits targets that became private, hidden, deactivated or deleted, and an ids endpoint for toggles), with unit and e2e tests. On the frontend it added a client-side heart toggle on hotel and public itinerary cards and detail pages (guests go through the sign-in redirect, public page caching is unchanged), the /account/favourites page with Hotels and Itineraries tabs, empty states and pagination, and an account menu entry. I reviewed the diff before committing the changes.
+================================================
