@@ -17,6 +17,7 @@ import {
   type CityGroup,
   type TransportCost,
 } from '../model/transport';
+import { LinkedBadge } from './linked-badge';
 import { TransportForm } from './transport-form';
 
 type TransportCostsProps = {
@@ -122,6 +123,7 @@ export function TransportCosts({
                         />
                         {nameOf(cost.toCityId)} ·{' '}
                         <span className="tabular-nums">{amount}</span>
+                        {cost.bookingId ? <LinkedBadge /> : null}
                       </p>
                       <p className="text-sm text-muted-foreground">{day}</p>
                     </div>
@@ -147,7 +149,7 @@ export function TransportCosts({
                           </Button>
                         }
                         title="Delete this transport cost?"
-                        description={`${mode} from ${route}, ${amount} on ${day}. The totals are updated straight away.`}
+                        description={`${mode} from ${route}, ${amount} on ${day}. The totals are updated straight away.${cost.bookingId ? ' This unlinks the booking; the booking itself is not cancelled.' : ''}`}
                         confirmLabel="Delete transport cost"
                         destructive
                         onConfirm={() => remove(cost)}

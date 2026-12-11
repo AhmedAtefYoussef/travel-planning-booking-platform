@@ -221,6 +221,15 @@ export class BudgetEntryDto {
 
   @ApiProperty({ example: 'Dinner at Abou El Sid' })
   note!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: null,
+    description:
+      'ITN-27: the hotel reservation this entry was linked from (amount and currency read-only), or null',
+  })
+  bookingId!: string | null;
 }
 
 export class TransportCostDto {
@@ -247,6 +256,15 @@ export class TransportCostDto {
 
   @ApiProperty({ example: 'EGP' })
   currency!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: null,
+    description:
+      'ITN-27: the flight booking this cost was linked from (amount and currency read-only), or null',
+  })
+  bookingId!: string | null;
 }
 
 export class CategoryTotalsDto {
@@ -368,4 +386,61 @@ export class BudgetSummaryDto {
 
   @ApiProperty({ type: [RateUsedDto] })
   rates!: RateUsedDto[];
+}
+
+/** ITN-27: the kinds of booking that can be linked to an itinerary day. */
+export enum LinkedBookingType {
+  Flight = 'FLIGHT',
+  Hotel = 'HOTEL',
+}
+
+/** ITN-27: link one of the user's confirmed bookings to a day of their itinerary. */
+export class LinkBookingDto {
+  @ApiProperty({ enum: LinkedBookingType, example: LinkedBookingType.Hotel })
+  @IsEnum(LinkedBookingType, {
+    message: `type must be one of ${Object.values(LinkedBookingType).join(', ')}`,
+  })
+  type!: LinkedBookingType;
+
+  @ApiProperty({
+    example: '6af0f1c2c77901aa9f228a00',
+    description:
+      'A Confirmed or Completed flight booking or hotel reservation of the caller (GET /api/flight-bookings, GET /api/hotel-bookings)',
+  })
+  @IsMongoId({ message: 'bookingId must be a booking id' })
+  bookingId!: string;
+
+  @ApiProperty({
+    example: '6af0f1c2c77901aa9f228800',
+    description:
+      'The itinerary day (days[]._id): the flight day, or the first night of the stay',
+  })
+  @IsMongoId({ message: 'dayId must be a day id of this itinerary' })
+  dayId!: string;
+}
+
+/**
+ * ITN-27: the budget row a linked booking became. A flight is an intercity transport cost (ITN-16),
+ * a hotel stay an accommodation budget entry (ITN-14), so the budget summary (ITN-18) counts it.
+ */
+export class LinkedBookingDto {
+  @ApiProperty({ enum: LinkedBookingType })
+  type!: LinkedBookingType;
+
+  @ApiProperty({ example: '6af0f1c2c77901aa9f228a00' })
+  bookingId!: string;
+
+  @ApiProperty({
+    type: () => TransportCostDto,
+    nullable: true,
+    description: 'Set for a flight booking',
+  })
+  transportCost!: TransportCostDto | null;
+
+  @ApiProperty({
+    type: () => BudgetEntryDto,
+    nullable: true,
+    description: 'Set for a hotel reservation',
+  })
+  budgetEntry!: BudgetEntryDto | null;
 }

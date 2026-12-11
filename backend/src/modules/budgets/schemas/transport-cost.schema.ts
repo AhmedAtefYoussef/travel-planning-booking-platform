@@ -52,6 +52,13 @@ export class TransportCost {
   @Prop({ type: String, required: true, uppercase: true, match: /^[A-Z]{3}$/ })
   currency!: string;
 
+  /**
+   * ITN-27: the flight booking this row was created from, or null for an amount the user typed. Its amount
+   * and currency come from the booking and cannot be edited; deleting the row unlinks the booking.
+   */
+  @Prop({ type: MongooseSchema.Types.ObjectId, default: null })
+  bookingId!: Types.ObjectId | null;
+
   createdAt!: Date;
   updatedAt!: Date;
 }
@@ -59,3 +66,11 @@ export class TransportCost {
 export type TransportCostDocument = HydratedDocument<TransportCost>;
 export const TransportCostSchema = SchemaFactory.createForClass(TransportCost);
 TransportCostSchema.index({ itineraryId: 1, dayId: 1 });
+// ITN-27: a booking is linked to an itinerary at most once.
+TransportCostSchema.index(
+  { itineraryId: 1, bookingId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { bookingId: { $type: 'objectId' } },
+  },
+);

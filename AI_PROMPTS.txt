@@ -4406,3 +4406,14 @@ Implement the admin analytics dashboard bonus assigned to me in Jira.
 How the output was used:
 Claude added GET /api/admin/analytics (admin only): for a period of up to 366 days, counted on the day each booking was paid, it returns paid bookings, cancellations, the amount paid, the amount refunded (pending or done; failed refunds are ignored) and net revenue per airline and per hotel, plus totals, read in one MongoDB aggregation over flight bookings and hotel reservations. The admin console has a new Analytics page with a period form (last 30 days by default), totals cards and a per-provider table with a bar for each provider's share of net revenue, plus empty, error and loading states. Unit, e2e (in-memory database) and Vitest tests cover it. I reviewed the diff and ran the backend lint, typecheck, unit and e2e tests and architecture check, the frontend format check, lint, typecheck, tests and build, and the CI check scripts.
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Malak Hussein
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-27 (TRVL-123)
+Prompt:
+Work on the bonus TRVL-123: link booked flights and hotels to itinerary days so they feed the budget, backend and frontend.
+How the output was used:
+Claude added POST /api/itineraries/:id/bookings: it reads the owner's own booking through a new LINKABLE_BOOKINGS contract token and adds it to the budget as a normal row, so the summary, city and day totals count it with no other change. A Confirmed or Completed flight becomes a FLIGHT transport cost between its outbound airports' cities, a hotel an ACCOMMODATION entry, both at the booking's amount and currency. A booking links once per itinerary (409, with a partial unique index for races), a linked row's amount and currency are read-only (409), deleting the row unlinks it, and a cloned itinerary keeps the amount without the link. The budget page got a picker of the user's confirmed bookings, a Booked badge and a read-only amount on linked rows. Unit, e2e and component tests were added; I checked the flow in a browser against a throwaway in-memory database (never the shared one) and reviewed the diff. Known limit: a booking cancelled after linking stays in the budget until the row is deleted.
+================================================
