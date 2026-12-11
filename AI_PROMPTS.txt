@@ -4398,6 +4398,39 @@ against the dashboard code.
 
 ================================================
 Date: 2026-12-11
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BON-01 (TRVL-126)
+Prompt:
+Implement the admin analytics dashboard bonus assigned to me in Jira.
+How the output was used:
+Claude added GET /api/admin/analytics (admin only): for a period of up to 366 days, counted on the day each booking was paid, it returns paid bookings, cancellations, the amount paid, the amount refunded (pending or done; failed refunds are ignored) and net revenue per airline and per hotel, plus totals, read in one MongoDB aggregation over flight bookings and hotel reservations. The admin console has a new Analytics page with a period form (last 30 days by default), totals cards and a per-provider table with a bar for each provider's share of net revenue, plus empty, error and loading states. Unit, e2e (in-memory database) and Vitest tests cover it. I reviewed the diff and ran the backend lint, typecheck, unit and e2e tests and architecture check, the frontend format check, lint, typecheck, tests and build, and the CI check scripts.
+================================================
+
+================================================
+Date: 2026-12-11
+Student: Sarah Eldahaby
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: ITN-28 (TRVL-124)
+Prompt:
+Finish the itinerary PDF bonus: build the GET /api/itineraries/:id/pdf endpoint and a download button.
+How the output was used:
+Claude added GET /api/itineraries/:id/pdf (owner only; anyone else gets the same 404 as an unknown id): an A4 PDF with the title, dates and countries, every day with its date, city and notes, its activities with time, cost and description, and the budget subtotal of each city group. Text in a script the PDF font cannot show (e.g. Arabic) is replaced by a short note. The font loading and text layout the FLT-23 e-ticket used moved to common/pdf so both PDFs share it; the e-ticket tests still pass unchanged. The private itinerary page has a new "Download PDF" link next to the Print button. Unit, e2e (in-memory database) and Vitest tests cover it. I reviewed the diff and ran the backend lint, typecheck, unit and e2e tests and architecture check, the frontend format check, lint, typecheck, tests and build, and the CI check scripts.
+================================================
+
+================================================
+Date: 2026-12-11
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-26 (TRVL-122, bonus)
+Prompt:
+Start the HTL-26 bonus: let a hotel moderator reply to a review of their hotel, and show the reply to travellers.
+How the output was used:
+Claude added one reply per review, stored on the review (text up to 1000 characters, the moderator, and its dates). POST /api/reviews/{id}/reply writes or rewrites it and DELETE removes it, only for the moderator of that hotel: other moderators and travellers get 403, a deactivated hotel 403 (ACC-15), an unknown or hidden review 404 (GEN-10). Replying does not change the guest's review or its date. The hotel dashboard has a new Reviews tab to post, edit and remove replies (removing asks first), and the reply shows under the review on the hotel page and on the guest's own booking. I reviewed the design, and ran the unit, e2e and frontend tests and a check in the browser.
+================================================
+
+================================================
+Date: 2026-12-11
 Student: Joudy Hagar
 Tool: Claude Code (Claude Opus 5.5)
 Related Requirement: BLG-13 (TRVL-125, bonus)

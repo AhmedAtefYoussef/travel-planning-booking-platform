@@ -4,3 +4,4 @@ export { AdminAuditSection } from './ui/audit-section';
 export { AdminAccountsSection } from './ui/accounts-section';
 export { AdminProvidersSection } from './ui/providers-section';
 export { AdminReportsSection } from './ui/reports-section';
+export { AdminAnalyticsSection } from './ui/analytics-section';
