@@ -14,6 +14,7 @@ import { FlightsModule } from './modules/flights';
 import { HealthModule } from './modules/health';
 import { HotelsModule } from './modules/hotels';
 import { ItinerariesModule } from './modules/itineraries';
+import { MailModule } from './modules/mail';
 import { ModerationModule } from './modules/moderation';
 import { NotificationsModule } from './modules/notifications';
 import { PaymentsModule } from './modules/payments';
@@ -34,6 +35,7 @@ import { UsersModule } from './modules/users';
     UsersModule,
     AuthModule,
     AuditModule,
+    MailModule,
     NotificationsModule,
     UploadsModule,
     BookingsModule,

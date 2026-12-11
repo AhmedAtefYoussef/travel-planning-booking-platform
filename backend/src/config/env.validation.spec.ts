@@ -105,3 +105,53 @@ describe('PLATFORM_CURRENCY (PAY-04)', () => {
     ).toBe(code);
   });
 });
+
+describe('SMTP settings (GEN-01-B)', () => {
+  it('treats blank email settings as unset, as in .env.example', () => {
+    const env = validateEnv({
+      ...base,
+      SMTP_HOST: '',
+      SMTP_PORT: '',
+      SMTP_SECURE: '',
+      SMTP_USER: '',
+      SMTP_PASS: '',
+      MAIL_FROM: '',
+      APP_URL: '',
+    });
+    expect(env.SMTP_HOST).toBeUndefined();
+    expect(env.SMTP_PORT).toBeUndefined();
+    expect(env.SMTP_SECURE).toBeUndefined();
+    expect(env.MAIL_FROM).toBeUndefined();
+    expect(env.APP_URL).toBeUndefined();
+  });
+
+  it('converts a configured SMTP server', () => {
+    const env = validateEnv({
+      ...base,
+      SMTP_HOST: 'smtp.ethereal.email',
+      SMTP_PORT: '587',
+      SMTP_SECURE: 'false',
+      SMTP_USER: 'someone@ethereal.email',
+      SMTP_PASS: 'secret',
+      MAIL_FROM: 'Travel Platform <no-reply@travel.local>',
+      APP_URL: 'http://localhost:3001',
+    });
+    expect(env).toMatchObject({
+      SMTP_HOST: 'smtp.ethereal.email',
+      SMTP_PORT: 587,
+      SMTP_SECURE: false,
+      APP_URL: 'http://localhost:3001',
+    });
+  });
+
+  it('rejects a bad port, a non-boolean TLS flag and a non-URL APP_URL', () => {
+    expect(() =>
+      validateEnv({
+        ...base,
+        SMTP_PORT: '70000',
+        SMTP_SECURE: 'yes',
+        APP_URL: 'not a url',
+      }),
+    ).toThrow(/SMTP_PORT[\s\S]*SMTP_SECURE[\s\S]*APP_URL/);
+  });
+});

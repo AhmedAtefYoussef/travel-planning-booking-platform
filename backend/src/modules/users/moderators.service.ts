@@ -1,4 +1,10 @@
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import {
+  HttpStatus,
+  Inject,
+  Injectable,
+  Logger,
+  Optional,
+} from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Types, type Connection, type Model } from 'mongoose';
 import {
@@ -10,7 +16,9 @@ import {
   AUDIT_SERVICE,
   AuditAction,
   AuditTargetType,
+  MAILER,
   type AuditService,
+  type Mailer,
 } from '../../common/contracts';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
@@ -26,16 +34,20 @@ const DUPLICATE_KEY = 11000;
  * ACC-13: admins create airline and hotel moderators. Each is linked to exactly one existing provider
  * of the type its role implies (also enforced by the users schema), gets the admin's temporary password
  * and must replace it on first login (mustChangePassword, enforced by the global AuthGuard). The
- * account and its CREATE_MODERATOR audit entry (GEN-07) commit together.
+ * account and its CREATE_MODERATOR audit entry (GEN-07) commit together. Once committed, the moderator
+ * gets an invitation email (GEN-01-B) without the password, which the admin hands over themselves.
  */
 @Injectable()
 export class ModeratorsService {
+  private readonly logger = new Logger(ModeratorsService.name);
+
   constructor(
     @InjectModel(User.name) private readonly users: Model<User>,
     @InjectConnection() private readonly connection: Connection,
     private readonly providers: ProviderDirectoryService,
     private readonly passwords: PasswordService,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
+    @Optional() @Inject(MAILER) private readonly mailer?: Mailer,
   ) {}
 
   async create(
@@ -45,8 +57,10 @@ export class ModeratorsService {
     const type = MODERATOR_PROVIDER[dto.role] as ProviderType;
     // bcrypt is slow on purpose; hash before the transaction so it stays short.
     const passwordHash = await this.passwords.hash(dto.temporaryPassword);
+    let providerName = '';
+    let created: UserProfileDto;
     try {
-      return await this.connection.transaction(async (session) => {
+      created = await this.connection.transaction(async (session) => {
         const provider = await this.providers.find(
           type,
           dto.providerId,
@@ -67,6 +81,7 @@ export class ModeratorsService {
           );
         }
         // A deactivated provider (ACC-15) is hidden and cannot be booked; nobody should start managing it.
+        providerName = provider.name;
         if (!provider.isActive) {
           const label = type === ProviderType.Airline ? 'airline' : 'hotel';
           throw new AppException(
@@ -120,6 +135,41 @@ export class ModeratorsService {
         );
       }
       throw error;
+    }
+    // After the commit and without waiting: a slow or failing inbox never fails the creation.
+    void this.invite(created, type, providerName);
+    return created;
+  }
+
+  /** GEN-01-B: the moderator invitation email; a failure is logged, never thrown. */
+  private async invite(
+    moderator: UserProfileDto,
+    type: ProviderType,
+    providerName: string,
+  ): Promise<void> {
+    if (!this.mailer) return;
+    const kind = type === ProviderType.Airline ? 'airline' : 'hotel';
+    try {
+      await this.mailer.send({
+        to: moderator.email,
+        subject: `You are now a moderator of ${providerName}`,
+        text: [
+          `Hello ${moderator.name},`,
+          '',
+          `An administrator of the Travel Platform has created a moderator account for you to manage the ${kind} ${providerName}.`,
+          '',
+          `Sign in: ${this.mailer.appUrl('/login')}`,
+          `Email: ${moderator.email}`,
+          'Password: the temporary password your administrator gave you. You will be asked to choose your own the first time you sign in.',
+          '',
+          '--',
+          'If you did not expect this, you can ignore this email.',
+        ].join('\n'),
+      });
+    } catch (e) {
+      this.logger.warn(
+        `Moderator invitation email for user ${moderator.id} failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`,
+      );
     }
   }
 }
