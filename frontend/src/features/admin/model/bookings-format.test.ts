@@ -20,7 +20,28 @@ const flight: AdminBooking = {
 };
 
 describe('bookingTravelDates', () => {
-  it('shows departure and arrival in UTC for a flight', () => {
+  it('shows each end of a flight in its airport local time when the zones are known (GEN-06)', () => {
+    const text = bookingTravelDates({
+      ...flight,
+      startsAtTimeZone: 'Africa/Cairo',
+      endsAtTimeZone: 'Asia/Dubai',
+    });
+    // 08:00Z is 11:00 in Cairo (UTC+3: Egypt observes summer time), 12:30Z is 16:30 in Dubai (UTC+4).
+    expect(text).toContain('11:00');
+    expect(text).toContain('16:30');
+    expect(text).not.toContain('UTC');
+  });
+
+  it('labels the end with UTC when only the other zone is known', () => {
+    const text = bookingTravelDates({
+      ...flight,
+      startsAtTimeZone: 'Africa/Cairo',
+    });
+    expect(text).toContain('11:00');
+    expect(text).toContain('12:30 UTC');
+  });
+
+  it('shows departure and arrival in UTC for a flight without zones', () => {
     const text = bookingTravelDates(flight);
     expect(text).toContain('08:00');
     expect(text).toContain('12:30');
