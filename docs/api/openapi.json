@@ -12869,6 +12869,127 @@
         "x-public": true
       }
     },
+    "/api/posts/{id}/itinerary": {
+      "patch": {
+        "description": "Send an itineraryId of one of the author's own itineraries to attach it, or null to detach it. Only the author may do this; someone else's itinerary is refused with 400 on itineraryId.",
+        "operationId": "PostsController_attachItinerary",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Post id",
+            "examples": {
+              "valid": {
+                "summary": "A post id from GET /api/posts",
+                "value": "6af0f1c2c77901aa9f228700"
+              },
+              "invalid": {
+                "summary": "Invalid: 400 (not an id)",
+                "value": "not-an-id"
+              }
+            },
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachItineraryDto"
+              },
+              "examples": {
+                "attach": {
+                  "summary": "Attach an itinerary",
+                  "value": {
+                    "itineraryId": "665f1c2b9b1e8a0012345678"
+                  }
+                },
+                "detach": {
+                  "summary": "Detach it",
+                  "value": {
+                    "itineraryId": null
+                  }
+                },
+                "invalid": {
+                  "summary": "Invalid: not an id",
+                  "value": {
+                    "itineraryId": "cairo-trip"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "BLG-13 Author attaches one of their itineraries to a post (bonus)",
+        "tags": [
+          "Blog"
+        ]
+      }
+    },
     "/api/posts/mine": {
       "get": {
         "description": "The caller’s own posts, newest first, 10 per page, with title, status, date, like count, comment count and likedByMe (BLG-06). Drafts and posts hidden by an admin are included.",
@@ -22686,6 +22807,20 @@
             "description": "Publish a draft, or move a published post back to draft."
           }
         }
+      },
+      "AttachItineraryDto": {
+        "type": "object",
+        "properties": {
+          "itineraryId": {
+            "type": "object",
+            "nullable": true,
+            "example": "665f1c2b9b1e8a0012345678",
+            "description": "One of the author's own itineraries, or null to detach"
+          }
+        },
+        "required": [
+          "itineraryId"
+        ]
       },
       "PostSummaryDto": {
         "type": "object",

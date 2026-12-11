@@ -791,6 +791,8 @@ export interface PublicItinerarySummary {
 }
 
 export interface PublicItineraries {
+  /** BLG-13: whether the itinerary exists and belongs to this user. */
+  isOwnedBy(itineraryId: string, userId: string): Promise<boolean>;
   /** One page of the author's public itineraries and how many there are in all. */
   ofAuthor(
     authorId: string,

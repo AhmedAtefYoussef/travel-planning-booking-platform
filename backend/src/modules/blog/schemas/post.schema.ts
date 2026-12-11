@@ -84,6 +84,14 @@ export class Post {
   @Prop({ type: Date, default: null })
   publishedAt!: Date | null;
 
+  /** BLG-13 (bonus): one of the author's own itineraries shown with the post, or null. */
+  @Prop({
+    type: MongooseSchema.Types.ObjectId,
+    ref: 'Itinerary',
+    default: null,
+  })
+  itineraryId!: Types.ObjectId | null;
+
   /** Hidden by an admin (GEN-10): visible only to its author and admins. */
   @Prop({ type: Boolean, default: false })
   isHidden!: boolean;

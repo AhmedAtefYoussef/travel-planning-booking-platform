@@ -167,6 +167,43 @@ export class PostsService {
     return this.toPost(updated, user.id);
   }
 
+  /**
+   * BLG-13 (bonus): the author attaches one of their own itineraries to the post, or detaches it with
+   * null. Someone else's itinerary, or one that does not exist, is a 400 on the itineraryId field.
+   */
+  async attachItinerary(
+    user: AuthUser,
+    id: string,
+    itineraryId: string | null,
+  ): Promise<PostDto> {
+    const post = await this.loadOwn(user, id);
+    if (
+      itineraryId !== null &&
+      !(await this.itineraries?.isOwnedBy(itineraryId, user.id))
+    ) {
+      throw new ValidationFailedException([
+        {
+          field: 'itineraryId',
+          message: 'itineraryId must be one of your own itineraries',
+        },
+      ]);
+    }
+    const updated = await this.posts
+      .findOneAndUpdate(
+        { _id: id, authorId: post.authorId },
+        {
+          $set: {
+            itineraryId:
+              itineraryId === null ? null : new Types.ObjectId(itineraryId),
+          },
+        },
+        { returnDocument: 'after' },
+      )
+      .exec();
+    if (!updated) throw notFound();
+    return this.toPost(updated, user.id);
+  }
+
   /** BLG-04: the author deletes their post with its comments, likes and uploaded images. */
   async remove(user: AuthUser, id: string): Promise<void> {
     const post = await this.loadOwn(user, id);
