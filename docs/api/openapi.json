@@ -2955,6 +2955,206 @@
         ]
       }
     },
+    "/api/flight-bookings/{id}/seats": {
+      "get": {
+        "description": "Owner only (anyone else gets 404). Lists the seats of the booked cabin that are still free, the seats held by other bookings, and your own picks. The map is the cabin capacity laid out in rows of A-F. `segment` is 0 for the outbound flight (default) or 1 for the return of a round trip.",
+        "operationId": "FlightSeatsController_seatMap",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Flight booking id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "segment",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeatMapDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state (duplicate, inventory or lifecycle rule)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "FLT-28 (bonus) See the seat map of a booking segment",
+        "tags": [
+          "Flight bookings"
+        ]
+      }
+    },
+    "/api/flight-bookings/{id}/seat": {
+      "patch": {
+        "description": "Owner only. While the booking awaits payment (hold not expired) or is CONFIRMED and the flight has not departed. One seat per passenger and segment; infants have no seat. A seat held by another active booking returns 409 SEAT_TAKEN, and two simultaneous requests for one seat can never both succeed. A seat whose booking expired or was cancelled is free again. Returns the updated seat map.",
+        "operationId": "FlightSeatsController_select",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Flight booking id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectSeatDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeatMapDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state (duplicate, inventory or lifecycle rule)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "FLT-28 (bonus) Choose or change a passenger seat",
+        "tags": [
+          "Flight bookings"
+        ]
+      }
+    },
     "/api/flights/{id}/bookings": {
       "get": {
         "description": "Each booking shows its reference, the passenger names, the cabin and seats on this flight, and its status: CONFIRMED, CANCELLED, or COMPLETED once the flight has landed (GEN-11). Unpaid holds are not bookings and are not listed. Newest first, 10 per page (GEN-05); ?status= narrows to one status. `flight.cabins` gives, per cabin category, the seats remaining (total - booked - held, the number search and booking use), the seats booked and the seats held right now. Only the moderator assigned to this provider may call it (ACC-11): another moderator gets 403, an unknown id 404.",
@@ -16949,6 +17149,7 @@
               "CONTENT_ALREADY_HIDDEN",
               "EMAIL_ALREADY_REGISTERED",
               "INVALID_CREDENTIALS",
+              "SEAT_TAKEN",
               "PAYMENT_IN_PROGRESS",
               "PASSWORD_CHANGE_REQUIRED",
               "EXCHANGE_RATE_UNAVAILABLE",
@@ -18376,6 +18577,93 @@
           "refundPercent",
           "tierApplied",
           "daysBefore"
+        ]
+      },
+      "SeatSelectionDto": {
+        "type": "object",
+        "properties": {
+          "passengerIndex": {
+            "type": "number",
+            "example": 0
+          },
+          "seat": {
+            "type": "string",
+            "example": "12C"
+          }
+        },
+        "required": [
+          "passengerIndex",
+          "seat"
+        ]
+      },
+      "SeatMapDto": {
+        "type": "object",
+        "properties": {
+          "segmentIndex": {
+            "type": "number",
+            "example": 0
+          },
+          "cabinClass": {
+            "type": "string",
+            "example": "ECONOMY"
+          },
+          "totalSeats": {
+            "type": "number",
+            "example": 180
+          },
+          "available": {
+            "description": "Seats nobody holds",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "taken": {
+            "description": "Seats held by other bookings (not yours)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mine": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeatSelectionDto"
+            }
+          }
+        },
+        "required": [
+          "segmentIndex",
+          "cabinClass",
+          "totalSeats",
+          "available",
+          "taken",
+          "mine"
+        ]
+      },
+      "SelectSeatDto": {
+        "type": "object",
+        "properties": {
+          "segmentIndex": {
+            "type": "number",
+            "example": 0,
+            "description": "Which segment: 0 outbound, 1 return of a round trip"
+          },
+          "passengerIndex": {
+            "type": "number",
+            "example": 0,
+            "description": "Position of the passenger in the booking, from 0"
+          },
+          "seat": {
+            "type": "string",
+            "example": "12C",
+            "description": "Seat label: row number + A-F"
+          }
+        },
+        "required": [
+          "segmentIndex",
+          "passengerIndex",
+          "seat"
         ]
       },
       "ManifestPassengerDto": {
