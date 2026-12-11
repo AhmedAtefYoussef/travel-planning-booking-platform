@@ -44,7 +44,7 @@ const renderEmpty = (over: Partial<FlightSearch>) =>
 describe('SearchResults empty state (FLT-11, GEN-04)', () => {
   it('suggests another date with no clear-filters link when nothing is refined', () => {
     renderEmpty({});
-    expect(screen.getByText('No flights match')).toBeInTheDocument();
+    expect(screen.getByText('No flights found')).toBeInTheDocument();
     expect(
       screen.getByText('Try another date or nearby airports.'),
     ).toBeInTheDocument();

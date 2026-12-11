@@ -4310,6 +4310,17 @@ The failure was reproduced locally under CPU load with a Playwright trace. The D
 Date: 2026-12-11
 Student: Ahmed Youssef
 Tool: Claude Code (Claude Sonnet 5.5, with Claude Opus 5.5 as advisor)
+Related Requirement: FLT-11
+Prompt:
+The flight search empty state says "No flights match"; the requirement says to show "no flights found". Fix the wording with the test first.
+How the output was used:
+The vitest assertion was changed to "No flights found" and failed; the title in search-results.tsx now reads "No flights found" (and "No outbound/return flights found" for round trips). Nothing else changed.
+================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, with Claude Opus 5.5 as advisor)
 Related Requirement: HTL-08
 Prompt:
 The hotel moderator's room calendar shows the reservation reference only in a hover tooltip and screen-reader text. Make it visible on the booked night, test first.
