@@ -4,7 +4,9 @@ import { useId, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { applyApiErrors } from '@/shared/forms/api-errors';
+import { DiscardChangesLink } from '@/shared/forms/discard-changes-link';
 import { formErrorFor } from '@/shared/forms/use-save';
+import { useUnsavedChanges } from '@/shared/forms/use-unsaved-changes';
 import { FormAlert } from '@/shared/ui/form-alert';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
@@ -28,6 +30,8 @@ type ItineraryFormProps = {
   /** Saves the values; throw the ApiError so its fieldErrors land next to the inputs (GEN-02). */
   onSubmit: (values: ItineraryFormValues) => Promise<void>;
   onCancel?: () => void;
+  /** Cancel as a link that asks before discarding edits (full-page form, GEN-14). */
+  cancelHref?: string;
 };
 
 /**
@@ -40,6 +44,7 @@ export function ItineraryForm({
   submitLabel,
   onSubmit,
   onCancel,
+  cancelHref,
 }: ItineraryFormProps) {
   // Unique per form: the create page can stay mounted (hidden) while the edit dialog is open.
   const uid = useId();
@@ -53,8 +58,10 @@ export function ItineraryForm({
   const {
     control,
     register,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = form;
+  const dirty = isDirty && !isSubmitting;
+  useUnsavedChanges(dirty);
 
   // The API reports a bad code on its item (`countries[0]` -> `countries.0`), the schema on the list.
   const countriesError =
@@ -212,7 +219,9 @@ export function ItineraryForm({
       />
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        {onCancel ? (
+        {cancelHref ? (
+          <DiscardChangesLink href={cancelHref} dirty={dirty} />
+        ) : onCancel ? (
           <Button
             type="button"
             variant="outline"

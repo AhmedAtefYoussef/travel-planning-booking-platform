@@ -4175,6 +4175,72 @@ next dev (Next.js 16.5, from #285) appended a "Next.js upgrade reminders" block 
 ================================================
 
 ================================================
+Date: 2026-12-10
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: GEN-14
+Prompt:
+Close the GEN-14 navigation gaps: back links on the author, flight and new-room pages, breadcrumbs on the admin reports page, and the unsaved-changes guard on the full-page dashboard, itinerary and account forms.
+How the output was used:
+Claude added the existing BackLink and Breadcrumbs to the missing pages and wired useUnsavedChanges and DiscardChangesLink into the airline and hotel dashboard forms, the itinerary form (new cancelHref prop) and the account forms, with vitest tests for each, then updated the GEN-14 traceability row.
+================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Youssef
+Tool: Claude Code
+Related Requirement: GEN-04
+Prompt:
+Close the GEN-04 gaps on the moderator dashboards, the blog listing and the admin reports page: loading, empty and error states.
+How the output was used:
+Claude wrapped each airline and hotel dashboard list in its own Suspense section with a skeleton, added the missing airline error boundary, made the blog listing show an inline error with Try again (BlogPostsSection), confirmed the admin reports list already does, added vitest tests, and updated the GEN-04 traceability row.
+================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: FLT-12
+Prompt:
+Audit the repository against the requirements workbook and test the live application end to end, including edge cases.
+How the output was used:
+While booking a flight with an infant whose date of birth makes them an adult, the checkout said "Your search was for a infant". Claude moved the article choice into a tested model helper (withArticle) so the notice reads "an infant", "an adult" or "a child".
+================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: GEN-17
+Prompt:
+Finish GEN-17: replace the raw select and button elements that still carry their own Tailwind classes with the shared kit.
+How the output was used:
+Claude swapped the raw selects in the budget forms, hotel checkout form, admin filters and admin dialogs for the shared NativeSelect (removing the local selectClass, SELECT_CLASS and AdminSelect), and the raw buttons in the provider picker and tag input for the shared Button. It left the sr-only radio and file inputs, which are styled by their labels. It added tests that scan these files for raw elements and check the selects and the tag remove button keep their labels. I ran lint, typecheck, tests and the build.
+================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: FLT-23
+Prompt:
+The e-ticket download uses a plain link, so an expired access token shows raw 401 JSON. Download it through the shared API client instead, with a loading state and an error message, and do the same for the passenger CSV export.
+How the output was used:
+Claude added a shared downloadFile helper (fetch as a blob through the API client with its single-flight 401 refresh, then save through an object URL) and a DownloadButton that shows a spinner and a toast on failure. It replaced the e-ticket links on the booking detail and checkout pages and the passenger CSV link (FLT-29) with it, removed the now unused eTicketUrl and passengerCsvHref helpers, and added tests for the helper, the button and both features. I ran lint, typecheck, tests and the build.
+================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: FLT-29
+Prompt:
+Apply the same blob download to the airline moderator's passenger CSV export.
+How the output was used:
+The CSV export button on the flight bookings page now uses the shared DownloadButton and downloadFile helper, so an expired session is refreshed and a failure shows a toast instead of raw JSON. See the FLT-23 entry for the shared helper.
+================================================
+
+================================================
 Date: 2026-12-11
 Student: Ahmed Youssef
 Tool: Claude Code (Claude Sonnet 5.5)

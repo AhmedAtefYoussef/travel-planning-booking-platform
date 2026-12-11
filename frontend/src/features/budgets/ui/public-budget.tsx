@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/features/auth';
 import { describeApiError } from '@/shared/api/describe-error';
 import { FormField } from '@/shared/ui/form-field';
+import { NativeSelect } from '@/shared/ui/native-select';
 import { Spinner } from '@/shared/ui/spinner';
 import { fetchPublicBudget } from '../api/public-budget-api';
 import type { BudgetSummary, Currency } from '../api/budgets.server';
@@ -77,19 +78,18 @@ export function PublicBudget({
       <div className="flex flex-wrap items-end gap-3">
         <FormField label="Show amounts in" className="w-64">
           {(control) => (
-            <select
+            <NativeSelect
               {...control}
               value={summary.currency}
               disabled={loading}
               onChange={(event) => void show(event.target.value)}
-              className="h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               {options.map((currency) => (
                 <option key={currency.code} value={currency.code}>
                   {currency.code} · {currency.name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           )}
         </FormField>
         {loading ? <Spinner label="Converting the budget" /> : null}

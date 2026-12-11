@@ -36,11 +36,6 @@ export function hotelBookingPath(id: string): string {
   return `${ROUTES.bookingHotels}/${encodeURIComponent(id)}`;
 }
 
-/** Same-origin URL of the flight e-ticket PDF (FLT-23); the browser sends the session cookie. */
-export function eTicketUrl(bookingId: string): string {
-  return `/api/flight-bookings/${encodeURIComponent(bookingId)}/e-ticket`;
-}
-
 /** An unpaid hold resumes at checkout; every other booking opens its detail page. */
 export function rowHref(
   kind: BookingKind,

@@ -53,9 +53,11 @@ export function TagInput({
               className="inline-flex items-center gap-1 rounded-full bg-secondary py-0.5 pr-1 pl-2.5 text-sm text-secondary-foreground"
             >
               #{tag}
-              <button
+              <Button
                 type="button"
-                className="inline-flex size-5 items-center justify-center rounded-full hover:bg-background/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                variant="ghost"
+                size="icon-xs"
+                className="size-5 rounded-full hover:bg-background/70"
                 aria-label={`Remove tag ${tag}`}
                 onClick={() => {
                   onProblem(null);
@@ -63,7 +65,7 @@ export function TagInput({
                 }}
               >
                 <X aria-hidden="true" className="size-3.5" />
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

@@ -110,13 +110,14 @@ export function ProviderPicker({
               <ul className="grid max-h-48 gap-1 overflow-y-auto rounded-lg border p-1">
                 {current.items.map((provider) => (
                   <li key={provider.id}>
-                    <button
+                    <Button
                       type="button"
-                      className="w-full rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                      variant="ghost"
+                      className="h-auto w-full justify-start px-2 py-1.5 text-left font-normal whitespace-normal"
                       onClick={() => onSelect(provider)}
                     >
                       {providerOptionLabel(provider)}
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
