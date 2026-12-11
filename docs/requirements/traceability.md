@@ -128,7 +128,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | ITN-21 | Mandatory | GET /api/itineraries/public/search; GET /api/itineraries/public/:id; POST /api/itineraries/:id/clone; GET /api/itineraries/public/:id/budget-summary | Sarah | TRVL-82 | #129, #242, #256, #220, #262 | Done |
 | ITN-25 | Mandatory | GET /api/itineraries/:id/hotels (brief maps it to ITN-09) | Sarah | TRVL-83 | #132, #254 | Done |
 | ITN-26 | Mandatory | GET /api/itineraries/:id/flights | Sarah | TRVL-84 | #132, #242, #255 | Done |
-| ITN-27 | Bonus | POST /api/itineraries/:id/bookings | Malak | TRVL-123 | - | In progress |
+| ITN-27 | Bonus | POST /api/itineraries/:id/bookings | Malak | TRVL-123 | #329 | Done |
 | ITN-28 | Bonus | GET /api/itineraries/:id/pdf | Sarah | TRVL-124 | #325 | Partial: print or save as PDF from the itinerary page (browser print dialog, print styles hide the site chrome and buttons); the GET /api/itineraries/:id/pdf endpoint is not built |
 
 ## Blog
