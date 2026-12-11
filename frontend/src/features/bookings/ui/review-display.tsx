@@ -36,6 +36,12 @@ export function ReviewDisplay({
           You rated this stay without a written review.
         </p>
       )}
+      {review.reply ? (
+        <div className="grid gap-1 rounded-lg border-l-4 border-primary bg-muted/50 p-3 text-sm">
+          <p className="font-medium">Reply from the hotel</p>
+          <p className="break-words whitespace-pre-line">{review.reply.text}</p>
+        </div>
+      ) : null}
       <div className="flex flex-wrap gap-3">
         <Button type="button" variant="outline" onClick={onEdit}>
           Edit review

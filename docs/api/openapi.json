@@ -8380,6 +8380,183 @@
         ]
       }
     },
+    "/api/reviews/{id}/reply": {
+      "post": {
+        "description": "The hotel's moderator writes the one public reply to a review (1-1000 characters). Sending it again rewrites the reply and keeps its first date. The reply shows under the review in GET /api/hotels/{id}/reviews; the review itself is not changed. 403 for a moderator of another hotel or a deactivated hotel (ACC-15); 404 for an unknown review or one hidden by an admin (GEN-10).",
+        "operationId": "ReviewsController_reply",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Review id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyToReviewDto"
+              },
+              "examples": {
+                "reply": {
+                  "summary": "Reply",
+                  "value": {
+                    "text": "Thank you for staying with us. We hope to see you again."
+                  }
+                },
+                "invalid": {
+                  "summary": "Invalid: empty text (400)",
+                  "value": {
+                    "text": "   "
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The review with its reply",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "HTL-26 Reply to a review of my hotel (bonus)",
+        "tags": [
+          "reviews"
+        ]
+      },
+      "delete": {
+        "description": "The hotel's moderator removes the reply; the review stays. Same 403 and 404 rules as replying.",
+        "operationId": "ReviewsController_removeReply",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Review id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed (also when there was no reply)"
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "HTL-26 Remove my reply to a review (bonus)",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
     "/api/countries": {
       "get": {
         "description": "Countries from the official Countries.csv, sorted by name. Each has its ISO code and currency. Page size 10 (GEN-05).",
@@ -18305,6 +18482,30 @@
           "name"
         ]
       },
+      "ReviewReplyDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "example": "Thank you for staying with us."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "When the hotel first replied"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "When the reply was last changed"
+          }
+        },
+        "required": [
+          "text",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
       "ReviewDto": {
         "type": "object",
         "properties": {
@@ -18330,6 +18531,16 @@
           "author": {
             "$ref": "#/components/schemas/ReviewAuthorDto"
           },
+          "reply": {
+            "nullable": true,
+            "description": "HTL-26: the hotel moderator's reply, or null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReviewReplyDto"
+              }
+            ]
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -18346,6 +18557,7 @@
           "rating",
           "text",
           "author",
+          "reply",
           "createdAt",
           "updatedAt"
         ]
@@ -20574,6 +20786,21 @@
             "description": "At most 1000 characters; \"\" removes the text"
           }
         }
+      },
+      "ReplyToReviewDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "example": "Thank you for staying with us. We hope to welcome you again.",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "1 to 1000 characters after trimming"
+          }
+        },
+        "required": [
+          "text"
+        ]
       },
       "CountryDto": {
         "type": "object",
