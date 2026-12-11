@@ -129,7 +129,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | ITN-25 | Mandatory | GET /api/itineraries/:id/hotels (brief maps it to ITN-09) | Sarah | TRVL-83 | #132, #254 | Done |
 | ITN-26 | Mandatory | GET /api/itineraries/:id/flights | Sarah | TRVL-84 | #132, #242, #255 | Done |
 | ITN-27 | Bonus | POST /api/itineraries/:id/bookings | Team | TRVL-123 | - | Not started |
-| ITN-28 | Bonus | GET /api/itineraries/:id/pdf | Sarah | TRVL-124 | #325, #PR | Done |
+| ITN-28 | Bonus | GET /api/itineraries/:id/pdf | Sarah | TRVL-124 | #325, #328 | Done |
 
 ## Blog
 
