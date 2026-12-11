@@ -8,6 +8,8 @@ export {
   type SearchFormValues,
 } from './model/search-params';
 export { SearchForm, type DestinationOption } from './ui/search-form';
+export { SearchPanel } from '@/shared/ui/search-panel';
+export { SearchSummary } from './ui/search-summary';
 export { ResultsToolbar } from './ui/results-toolbar';
 export {
   isHotelId,

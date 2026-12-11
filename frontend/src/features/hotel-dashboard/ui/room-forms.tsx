@@ -89,15 +89,19 @@ export function NewRoomForm({
     resolver: zodResolver(newRoomSchema),
   });
   const { register, handleSubmit, setError, formState } = form;
-  const { save, formError } = useSave(setError, [
-    'number',
-    'type',
-    'beds',
-    'maxOccupancy',
-    'price',
-    // A duplicate number is reported on hotelId and number (the unique pair); the number field shows it.
-    'hotelId',
-  ]);
+  const { save, formError } = useSave(
+    setError,
+    [
+      'number',
+      'type',
+      'beds',
+      'maxOccupancy',
+      'price',
+      // A duplicate number is reported on hotelId and number (the unique pair); the number field shows it.
+      'hotelId',
+    ],
+    { priceMinor: 'price' },
+  );
   const errors = formState.errors as Errors;
   // GEN-14: warn before a reload or Cancel drops the typed room.
   const dirty = formState.isDirty && !formState.isSubmitting;
@@ -171,11 +175,11 @@ export function RoomDetailsForm({
   });
   const { register, handleSubmit, setError, formState, reset, getValues } =
     form;
-  const { save, formError } = useSave(setError, [
-    'beds',
-    'maxOccupancy',
-    'price',
-  ]);
+  const { save, formError } = useSave(
+    setError,
+    ['beds', 'maxOccupancy', 'price'],
+    { priceMinor: 'price' },
+  );
   useUnsavedChanges(formState.isDirty && !formState.isSubmitting);
 
   const onSubmit = handleSubmit(async (values) => {

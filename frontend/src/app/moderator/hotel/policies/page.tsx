@@ -4,6 +4,7 @@ import {
   assignedHotelId,
   getManagedHotel,
 } from '@/features/hotel-dashboard/server';
+import { cityTimeZone } from '@/shared/api/city-zones.server';
 import { ROUTES } from '@/shared/config/routes';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { PageHeader } from '@/shared/ui/page-header';
@@ -21,6 +22,7 @@ export default async function HotelPoliciesPage() {
   const hotelId = await assignedHotelId(`${ROUTES.hotelDashboard}/policies`);
   const hotel = await getManagedHotel(hotelId);
   if (!hotel) return <HotelUnavailable />;
+  const timeZone = await cityTimeZone(hotel.cityId);
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
       <PageHeader
@@ -32,7 +34,11 @@ export default async function HotelPoliciesPage() {
           <CardTitle>Check-in, check-out and refunds</CardTitle>
         </CardHeader>
         <CardContent>
-          <PoliciesForm hotelId={hotel.id} current={hotel} />
+          <PoliciesForm
+            hotelId={hotel.id}
+            current={hotel}
+            timeZone={timeZone}
+          />
         </CardContent>
       </Card>
     </main>

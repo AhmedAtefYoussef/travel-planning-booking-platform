@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { ApiError, isApiError } from '@/shared/api/errors';
 import { applyApiErrors } from '@/shared/forms/api-errors';
 import { formErrorFor } from '@/shared/forms/use-save';
+import { zoneSuffix } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button';
 import { FormAlert } from '@/shared/ui/form-alert';
 import { FormField } from '@/shared/ui/form-field';
@@ -32,6 +33,8 @@ import {
 
 type ActivityFormProps = {
   currencies: readonly Currency[];
+  /** The day's city and its IANA zone: the time is that city's local time (GEN-06). */
+  place?: { cityName: string; timeZone: string | null };
   /**
    * Why the cost cannot be edited (the currency list failed to load, or the saved cost's currency
    * is no longer supported). The cost and currency fields are then disabled and this is shown.
@@ -43,6 +46,12 @@ type ActivityFormProps = {
   onSubmit: (values: ActivityFormValues) => Promise<void>;
   onCancel: () => void;
 };
+
+/** "Optional. Local time in Cairo (Africa/Cairo).": names whose clock the time follows (GEN-06). */
+function timeHint(place: ActivityFormProps['place']): string {
+  if (!place) return 'Optional, local time.';
+  return `Optional. Local time in ${place.cityName}${zoneSuffix(place.timeZone)}.`;
+}
 
 /** The API reports cost problems on `costMinor`; show them on the amount input. */
 function withFormFields(e: unknown): unknown {
@@ -63,6 +72,7 @@ function withFormFields(e: unknown): unknown {
  */
 export function ActivityForm({
   currencies,
+  place,
   costLockedReason = null,
   defaultValues,
   submitLabel,
@@ -134,7 +144,7 @@ export function ActivityForm({
 
       <FormField
         label="Time"
-        hint="Optional, local time."
+        hint={timeHint(place)}
         error={errors.time?.message}
         className="max-w-40"
       >

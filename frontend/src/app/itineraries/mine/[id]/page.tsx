@@ -17,6 +17,7 @@ import {
   loadCurrencies,
   loadMyItinerary,
 } from '@/features/itineraries/server';
+import { listCityTimeZones } from '@/shared/api/city-zones.server';
 import { formatCalendarDate } from '@/shared/lib/format';
 import { ROUTES } from '@/shared/config/routes';
 import { Button } from '@/shared/ui/button';
@@ -46,10 +47,12 @@ export default async function MyItineraryPage({
   params,
 }: PageProps<'/itineraries/mine/[id]'>) {
   const { id } = await params;
-  const [result, countries, currencies] = await Promise.all([
+  const [result, countries, currencies, cityZones] = await Promise.all([
     loadMyItinerary(id),
     loadCountries(),
     loadCurrencies(),
+    // The zone of each day's city names the activity time (GEN-06); without it the hint says "local time".
+    listCityTimeZones().catch(() => ({}) as Record<string, string>),
   ]);
   if (!result.ok && result.notFound) notFound();
   const countryNames = new Map(countries.map((c) => [c.code, c.name]));
@@ -138,6 +141,7 @@ export default async function MyItineraryPage({
             itinerary={result.data}
             cities={cities?.ok ? cities.data : []}
             citiesError={cities && !cities.ok ? cities.reason : null}
+            cityZones={cityZones}
             countryNames={Object.fromEntries(countryNames)}
             countryCurrency={Object.fromEntries(
               countries.map((c) => [c.code, c.currency]),

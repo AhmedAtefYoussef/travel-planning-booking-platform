@@ -16,6 +16,6 @@ export {
 export { SearchForm, type AirportOption } from './ui/search-form';
 export { ResultsToolbar } from './ui/results-toolbar';
 export { AirlineLogo } from './ui/airline-logo';
-export { SearchPanel } from './ui/search-panel';
+export { SearchPanel } from '@/shared/ui/search-panel';
 export { searchSummary } from './model/summary';
 export { SearchSummary } from './ui/search-summary';

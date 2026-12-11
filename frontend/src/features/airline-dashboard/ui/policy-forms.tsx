@@ -55,7 +55,15 @@ export function BaggageForm({
   });
   const { register, handleSubmit, setError, formState, reset, getValues } =
     form;
-  const { save, formError } = useSave(setError, ['price', 'maxBags']);
+  const { save, formError } = useSave(
+    setError,
+    ['price', 'maxBags'],
+    // The API names the inputs differently from the form (the price is typed in major units).
+    {
+      pricePerBagMinor: 'price',
+      maxExtraBagsPerPassenger: 'maxBags',
+    },
+  );
   useUnsavedChanges(formState.isDirty && !formState.isSubmitting);
 
   const onSubmit = handleSubmit(async (v) => {

@@ -76,3 +76,8 @@ export function formatCalendarDate(ymd: string, locale = 'en'): string {
     year: 'numeric',
   }).format(new Date(Date.UTC(y, m - 1, d)));
 }
+
+/** " (Africa/Cairo)" after a phrase such as "the hotel's local time" (GEN-06); empty when the zone is unknown. */
+export function zoneSuffix(timeZone: string | null | undefined): string {
+  return timeZone ? ` (${timeZone})` : '';
+}

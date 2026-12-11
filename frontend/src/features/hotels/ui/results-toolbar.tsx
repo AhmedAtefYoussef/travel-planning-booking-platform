@@ -27,8 +27,9 @@ type ResultsToolbarProps = {
 };
 
 /**
- * HTL-12 refinements without re-filling the form (GEN-15): price per night, minimum rating and
- * sort apply with one button. They go into the URL and restart at page 1.
+ * HTL-12 refinements without re-filling the form (GEN-15), the same as the flight toolbar: the sort
+ * and the minimum rating apply at once, the price range per night applies with one button. All of
+ * them go into the URL and restart at page 1.
  */
 export function ResultsToolbar({
   values,
@@ -39,8 +40,6 @@ export function ResultsToolbar({
   const [pending, startTransition] = useTransition();
   const [minPrice, setMinPrice] = useState(values.minPrice);
   const [maxPrice, setMaxPrice] = useState(values.maxPrice);
-  const [minRating, setMinRating] = useState(values.minRating);
-  const [sort, setSort] = useState<HotelSort>(values.sort);
   const [local, setLocal] = useState<FieldErrors>({});
   const shown = { ...errors, ...local };
 
@@ -49,39 +48,34 @@ export function ResultsToolbar({
       router.push(`${ROUTES.hotels}?${toQueryString(next)}` as Route),
     );
 
-  const apply = (event: FormEvent) => {
+  const applyPrice = (event: FormEvent) => {
     event.preventDefault();
     const next = {
       ...values,
       minPrice: minPrice.trim(),
       maxPrice: maxPrice.trim(),
-      minRating,
-      sort,
     };
     const problems = validate(next);
-    const refinement = {
+    const priceProblems = {
       minPrice: problems.minPrice,
       maxPrice: problems.maxPrice,
-      minRating: problems.minRating,
     };
-    setLocal(refinement);
-    if (!refinement.minPrice && !refinement.maxPrice && !refinement.minRating)
-      go(next);
+    setLocal(priceProblems);
+    if (!priceProblems.minPrice && !priceProblems.maxPrice) go(next);
   };
 
   const clear = () => {
     setMinPrice('');
     setMaxPrice('');
-    setMinRating('');
     setLocal({});
-    go({ ...values, minPrice: '', maxPrice: '', minRating: '' });
+    go({ ...values, minPrice: '', maxPrice: '' });
   };
 
-  const active = values.minPrice || values.maxPrice || values.minRating;
+  const active = values.minPrice || values.maxPrice;
 
   return (
     <form
-      onSubmit={apply}
+      onSubmit={applyPrice}
       noValidate
       aria-label="Refine results"
       className="grid items-start gap-3 rounded-xl border bg-card p-4 md:grid-cols-[1fr_1fr_1fr_1fr_auto]"
@@ -116,13 +110,14 @@ export function ResultsToolbar({
         {(props) => (
           <NativeSelect
             {...props}
-            value={minRating}
-            onChange={(e) => setMinRating(e.target.value)}
+            value={values.minRating}
+            onChange={(e) => go({ ...values, minRating: e.target.value })}
+            disabled={pending}
           >
             {/* A shared link may hold a rating the list doesn't offer (e.g. 2.5); keep it visible. */}
-            {(RATING_OPTIONS.includes(minRating as never)
+            {(RATING_OPTIONS.includes(values.minRating as never)
               ? RATING_OPTIONS
-              : [...RATING_OPTIONS, minRating]
+              : [...RATING_OPTIONS, values.minRating]
             ).map((r) => (
               <option key={r} value={r}>
                 {r === '' ? 'Any rating' : `${r}+`}
@@ -135,8 +130,11 @@ export function ResultsToolbar({
         {(props) => (
           <NativeSelect
             {...props}
-            value={sort}
-            onChange={(e) => setSort(e.target.value as HotelSort)}
+            value={values.sort}
+            onChange={(e) =>
+              go({ ...values, sort: e.target.value as HotelSort })
+            }
+            disabled={pending}
           >
             {HOTEL_SORTS.map((s) => (
               <option key={s} value={s}>

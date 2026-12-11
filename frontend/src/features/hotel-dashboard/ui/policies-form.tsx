@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useSave } from '@/shared/forms/use-save';
 import { useUnsavedChanges } from '@/shared/forms/use-unsaved-changes';
+import { zoneSuffix } from '@/shared/lib/format';
 import { Button } from '@/shared/ui/button';
 import { FormAlert } from '@/shared/ui/form-alert';
 import { FormField } from '@/shared/ui/form-field';
@@ -24,6 +25,8 @@ type Tier = { daysBefore: number; refundPercent: number };
 
 type PoliciesFormProps = {
   hotelId: string;
+  /** The hotel's IANA time zone (GEN-06), named in the time hint when known. */
+  timeZone?: string | null;
   current: {
     checkInTime: string | null;
     checkOutTime: string | null;
@@ -36,7 +39,11 @@ type PoliciesFormProps = {
  * the whole policy). A live preview shows the refund for a cancellation N days before check-in.
  * Reservations already made keep the policy they accepted.
  */
-export function PoliciesForm({ hotelId, current }: PoliciesFormProps) {
+export function PoliciesForm({
+  hotelId,
+  current,
+  timeZone = null,
+}: PoliciesFormProps) {
   const form = useForm<PoliciesInput, unknown, PoliciesValues>({
     defaultValues: {
       // Unset times start empty: prefilled defaults would look saved while the hotel page shows none.
@@ -101,7 +108,7 @@ export function PoliciesForm({ hotelId, current }: PoliciesFormProps) {
           <FormField
             label="Check-in from"
             required
-            hint="The hotel's local time."
+            hint={`The hotel's local time${zoneSuffix(timeZone)}.`}
             error={errors.checkInTime?.message}
           >
             {(props) => (

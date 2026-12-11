@@ -76,7 +76,11 @@ import {
   type ItineraryDay,
 } from '../model/days';
 import { errorText, withErrorText } from '../model/error-text';
-import { ActivityDialog, type ActivityDialogState } from './activity-dialog';
+import {
+  ActivityDialog,
+  type ActivityDialogState,
+  type ActivityPlace,
+} from './activity-dialog';
 import {
   itineraryFlightsHref,
   itineraryHotelsHref,
@@ -89,6 +93,8 @@ type DayPlannerProps = {
   cities: readonly City[];
   /** Set when the city list failed to load: the day dialog says so and offers "Try again". */
   citiesError?: string | null;
+  /** City id -> IANA time zone, so an activity's time says whose local time it is (GEN-06). */
+  cityZones?: Readonly<Record<string, string>>;
   countryNames: Readonly<Record<string, string>>;
   /** Country code -> its currency, the default currency for a new activity's cost. */
   countryCurrency: Readonly<Record<string, string>>;
@@ -108,6 +114,7 @@ export function DayPlanner({
   itinerary,
   cities,
   citiesError = null,
+  cityZones = {},
   countryNames,
   countryCurrency,
   currencies,
@@ -145,6 +152,13 @@ export function DayPlanner({
   }
 
   /** The default cost currency for a day: its city's country currency, else the first supported. */
+  function placeFor(day: ItineraryDay): ActivityPlace {
+    return {
+      cityName: cityLabel(day),
+      timeZone: cityZones[day.cityId] ?? null,
+    };
+  }
+
   function currencyFor(day: ItineraryDay): string {
     const country = cities.find((c) => c.cityId === day.cityId)?.countryCode;
     return (
@@ -292,6 +306,7 @@ export function DayPlanner({
                           kind: 'add',
                           day,
                           currency: currencyFor(day),
+                          place: placeFor(day),
                         })
                       }
                       onEditActivity={(activity) =>
@@ -299,6 +314,7 @@ export function DayPlanner({
                           kind: 'edit',
                           activity,
                           currency: currencyFor(day),
+                          place: placeFor(day),
                         })
                       }
                       onActivityPhotos={(activity) =>

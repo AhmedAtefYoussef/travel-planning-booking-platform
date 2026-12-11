@@ -24,6 +24,7 @@ import {
   HotelProfile,
   HotelReviews,
 } from '@/features/hotels/server';
+import { cityTimeZone } from '@/shared/api/city-zones.server';
 import { publicEnv } from '@/shared/config/env';
 import { ROUTES } from '@/shared/config/routes';
 import { nightsBetween } from '@/shared/lib/dates';
@@ -97,6 +98,7 @@ async function HotelSection({
       ? `${stay.stay.checkIn}:${stay.stay.checkOut}:${stay.stay.guests}`
       : stay.status;
   const currency = publicEnv.NEXT_PUBLIC_PLATFORM_CURRENCY;
+  const timeZone = await cityTimeZone(details.hotel.cityId);
   return (
     <>
       <BackLink href={search ? `${ROUTES.hotels}?${search}` : ROUTES.hotels}>
@@ -139,7 +141,7 @@ async function HotelSection({
             />
           )}
         </section>
-        <HotelPolicies hotel={details.hotel} />
+        <HotelPolicies hotel={details.hotel} timeZone={timeZone} />
       </div>
       <Suspense key={`reviews:${page}`} fallback={<ReviewsSkeleton />}>
         <Reviews hotelId={id} page={page} query={query} />

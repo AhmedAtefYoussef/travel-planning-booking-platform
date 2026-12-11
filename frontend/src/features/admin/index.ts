@@ -5,6 +5,7 @@ export { parseAuditQuery, auditLogsHref } from './model/audit-filters';
 export { CreateProviderActions } from './ui/create-provider-dialog';
 export type { CountryOption } from './model/provider-create';
 export { CreateModeratorAction } from './ui/create-moderator-dialog';
+export { AdminNav } from './ui/admin-nav';
 export { AdminOverview } from './ui/admin-overview';
 export { AdminListSkeleton } from './ui/list-states';
 export {

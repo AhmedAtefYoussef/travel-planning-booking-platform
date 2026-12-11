@@ -5,6 +5,8 @@ import {
   parseHotelSearch,
   ResultsToolbar,
   SearchForm,
+  SearchPanel,
+  SearchSummary,
   toQueryString,
   type FieldErrors,
   type HotelSearch,
@@ -72,13 +74,25 @@ async function SearchSection({
   const errors = parsed.status === 'invalid' ? parsed.errors : undefined;
   return (
     <>
-      <SearchForm
-        // A new URL (back/forward, a shared link) resets the form to what it describes.
-        key={`form:${toQueryString(parsed.values)}`}
-        destinations={destinations}
-        values={parsed.values}
-        errors={errors}
-      />
+      <SearchPanel
+        // A new search starts folded again on phones.
+        key={`panel:${toQueryString(parsed.values)}`}
+        // Only a valid search has a summary (an invalid date in the URL must not reach the formatter).
+        summary={
+          parsed.status === 'ok' ? (
+            <SearchSummary values={parsed.values} destinations={destinations} />
+          ) : null
+        }
+        collapsible={parsed.status === 'ok'}
+      >
+        <SearchForm
+          // A new URL (back/forward, a shared link) resets the form to what it describes.
+          key={`form:${toQueryString(parsed.values)}`}
+          destinations={destinations}
+          values={parsed.values}
+          errors={errors}
+        />
+      </SearchPanel>
       {parsed.status === 'ok' ? (
         <Suspense
           key={`results:${toQueryString(parsed.search, parsed.search.page)}`}

@@ -22,10 +22,18 @@ import type { Activity, ItineraryDay } from '../model/days';
 import { ActivityForm } from './activity-form';
 import { ActivityPhotos } from './activity-photos';
 
+/** The day's city and its IANA zone (null when unknown), which name the activity time (GEN-06). */
+export type ActivityPlace = { cityName: string; timeZone: string | null };
+
 /** Which activity dialog is open: add to a day, edit one, or manage one's photos. */
 export type ActivityDialogState =
-  | { kind: 'add'; day: ItineraryDay; currency: string }
-  | { kind: 'edit'; activity: Activity; currency: string }
+  | { kind: 'add'; day: ItineraryDay; currency: string; place: ActivityPlace }
+  | {
+      kind: 'edit';
+      activity: Activity;
+      currency: string;
+      place: ActivityPlace;
+    }
   | { kind: 'photos'; activity: Activity }
   | null;
 
@@ -80,6 +88,7 @@ export function ActivityDialog({
             </DialogHeader>
             <ActivityForm
               currencies={currencies}
+              place={state.place}
               costLockedReason={currenciesError}
               defaultValues={emptyActivityForm(state.currency)}
               submitLabel="Add activity"
@@ -106,6 +115,7 @@ export function ActivityDialog({
             </DialogHeader>
             <ActivityForm
               currencies={currencies}
+              place={state.place}
               costLockedReason={lockReason}
               defaultValues={activityFormValuesOf(
                 state.activity,

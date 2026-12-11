@@ -1,9 +1,17 @@
 import { Clock, Undo2 } from 'lucide-react';
 import type { HotelDetails } from '../api/details.server';
+import { zoneSuffix } from '@/shared/lib/format';
 import { describeCancellation, stayTime } from '../model/details';
 
 /** HTL-09 check-in/check-out times and the HTL-10 cancellation policy, in plain words. Server-safe. */
-export function HotelPolicies({ hotel }: { hotel: HotelDetails['hotel'] }) {
+export function HotelPolicies({
+  hotel,
+  timeZone = null,
+}: {
+  hotel: HotelDetails['hotel'];
+  /** The hotel's IANA time zone (GEN-06), named next to the times when known. */
+  timeZone?: string | null;
+}) {
   return (
     <section
       aria-labelledby="policies-heading"
@@ -38,8 +46,8 @@ export function HotelPolicies({ hotel }: { hotel: HotelDetails['hotel'] }) {
             ))}
           </ul>
           <p className="text-xs text-muted-foreground">
-            Times are the hotel&apos;s local time. Refunds are a share of the
-            reservation total.
+            Times are the hotel&apos;s local time{zoneSuffix(timeZone)}. Refunds
+            are a share of the reservation total.
           </p>
         </div>
       </div>

@@ -15,6 +15,8 @@ import { applyApiErrors } from './api-errors';
 export function useSave<T extends FieldValues>(
   setError: UseFormSetError<T>,
   fields: readonly string[],
+  /** API field -> form field, when an input is named differently from the API (GEN-02, GEN-15). */
+  aliases?: Readonly<Record<string, string>>,
 ) {
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
@@ -34,7 +36,10 @@ export function useSave<T extends FieldValues>(
       return result;
     } catch (error) {
       setFormError(
-        formErrorFor(error, applyApiErrors(error, setError, fields)),
+        formErrorFor(
+          error,
+          applyApiErrors(error, setError, fields, { aliases }),
+        ),
       );
       return undefined;
     }

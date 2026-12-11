@@ -14,14 +14,22 @@ export function applyApiErrors<T extends FieldValues>(
   setError: UseFormSetError<T>,
   knownFields: readonly string[],
   /** false for background checks (e.g. a live price quote) so focus never jumps while typing. */
-  { focus = true }: { focus?: boolean } = {},
+  {
+    focus = true,
+    aliases = {},
+  }: {
+    focus?: boolean;
+    /** API field -> form field, for inputs typed in major units (`priceMinor` -> `price`). */
+    aliases?: Readonly<Record<string, string>>;
+  } = {},
 ): string | null {
   if (!isApiError(error)) return 'Something went wrong. Please try again.';
   const known = new Set(knownFields);
   let unplaced = false;
   let placedAny = false;
   for (const [apiField, message] of Object.entries(error.fieldErrors)) {
-    const field = toFormPath(apiField);
+    const path = toFormPath(apiField);
+    const field = aliases[path] ?? path;
     if (known.has(field) || known.has(field.split('.')[0])) {
       setError(
         field as Path<T>,

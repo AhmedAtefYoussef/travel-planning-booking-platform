@@ -108,6 +108,7 @@ export function SearchForm({
           <NativeSelect
             {...props}
             name="destination"
+            data-autofocus=""
             value={destination}
             onChange={(e) => setDestination(e.target.value)}
           >

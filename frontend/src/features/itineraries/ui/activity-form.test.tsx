@@ -54,3 +54,37 @@ describe('ActivityForm cost fields (ITN-10, GEN-16)', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });
+
+describe('ActivityForm time zone (GEN-15 L4)', () => {
+  it('names the day city and its zone beside the time', () => {
+    render(
+      <ActivityForm
+        currencies={[]}
+        place={{ cityName: 'Cairo', timeZone: 'Africa/Cairo' }}
+        defaultValues={emptyActivityForm('EGP')}
+        submitLabel="Add activity"
+        onSubmit={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText('Optional. Local time in Cairo (Africa/Cairo).'),
+    ).toBeInTheDocument();
+  });
+
+  it('still says local time in the city when the zone is unknown', () => {
+    render(
+      <ActivityForm
+        currencies={[]}
+        place={{ cityName: 'Cairo', timeZone: null }}
+        defaultValues={emptyActivityForm('EGP')}
+        submitLabel="Add activity"
+        onSubmit={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText('Optional. Local time in Cairo.'),
+    ).toBeInTheDocument();
+  });
+});

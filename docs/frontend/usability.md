@@ -7,7 +7,7 @@ This page lists the rules the flight search, results and details pages (FE-06) f
 lives in the code. Use it as a checklist when you build or review a page. Sections 1 to 5 are the flight rules
 in general form; sections 6 to 14 apply the same rules to every other area, one section per area, each rule
 marked **Met**, **Not met** or **Not verified** with the file that shows it. Sections 6 to 14 were checked by
-reading the code under `frontend/src/app` and `frontend/src/features`; nothing was run at phone widths, so
+reading the code (the former **Not met** items were fixed under GEN-15 and are now **Met**) under `frontend/src/app` and `frontend/src/features`; nothing was run at phone widths, so
 responsive rules are "Not verified" unless the code shows them.
 
 Related cross-cutting rules have their own owners: confirmations (GEN-03), empty states (GEN-04),
@@ -71,7 +71,7 @@ Each area below is checked against the same 19 rules, grouped under the five hea
 ## 6. Hotels: search, detail and room selection
 
 Files: `frontend/src/app/hotels/page.tsx`, `frontend/src/app/hotels/[id]/page.tsx`, `frontend/src/features/hotels/ui/*`.
-Status: 3 rules **Not met** (L4, W3, W4).
+Status: no rule **Not met**; several **Not verified**.
 
 | Rule | Where |
 | --- | --- |
@@ -80,12 +80,12 @@ Status: 3 rules **Not met** (L4, W3, W4).
 | V3 Buttons show progress | **Met**: `search-form.tsx` shows **Searching…** while pending. |
 | L1 Plain words, money in normal units | **Not verified**: labels in `results-toolbar.tsx` were not checked for unit wording. |
 | L2 Visible labels, required marks, hints, named icon buttons | **Met**: fields use `FormField` in `search-form.tsx` and `results-toolbar.tsx`; the form has `aria-label="Search hotels"`. |
-| L3 Errors next to fields, API errors mapped (GEN-02) | **Not verified**: field errors render through `FormField`, but no `applyApiErrors` mapping was confirmed in `features/hotels`. |
-| L4 Times name their zone (GEN-06) | **Not met**: `features/hotels/ui/hotel-policies.tsx` line 41 says "Times are the hotel's local time" without naming the zone. The booking detail does name it (see section 8). |
+| L3 Errors next to fields, API errors mapped (GEN-02) | **Met**: `search-form.tsx` and `results-toolbar.tsx` show the URL and API errors next to their fields (`FieldErrors`, `splitErrors`; the API's own price and rating errors reach the toolbar through the `errors` prop of `app/hotels/page.tsx`). |
+| L4 Times name their zone (GEN-06) | **Met**: `hotel-policies.tsx` names the hotel's IANA zone ("Times are the hotel's local time (Africa/Cairo)"). The zone comes from `cityTimeZone` in `frontend/src/shared/api/city-zones.server.ts`, which reads the public airports list, because cities carry no zone of their own. |
 | W1 State lives in the URL | **Met**: `results-toolbar.tsx` builds the query with `toQueryString` and pushes it to `ROUTES.hotels`. |
 | W2 Sensible defaults | **Not verified**: defaults in `search-form.tsx` were not reviewed. |
-| W3 Changes apply at once, fewest steps | **Not met**: sort, price and rating changes wait for **Apply** (`results-toolbar.tsx` line 150); the URL is only pushed on submit. |
-| W4 Main content on the first screen on phones | **Not met**: `app/hotels/page.tsx` renders the full `SearchForm` above the results and has no folded summary or **Edit search** (that exists only for flights, `features/flights/ui/search-panel.tsx`). |
+| W3 Changes apply at once, fewest steps | **Met**: as on the flight toolbar, the sort and the minimum rating apply at once in `results-toolbar.tsx`; the price range applies with one **Apply** button. |
+| W4 Main content on the first screen on phones | **Met**: `app/hotels/page.tsx` wraps the form in the shared `SearchPanel` (`frontend/src/shared/ui/search-panel.tsx`, now shared with flights) with a one-line `SearchSummary` and **Edit search** below 768 px. Not run at a phone width. |
 | W5 Back keeps the context | **Met**: `app/hotels/[id]/page.tsx` uses `BackLink` "Back to results", which keeps the search in the URL. |
 | N1 Headings follow the page | **Met**: `app/hotels/[id]/page.tsx` and `hotel-profile.tsx` use one `h1` and `h2` sections (for example Amenities); `hotel-card.tsx` uses `h3`. |
 | N2 Shared patterns | **Met**: `search-results.tsx` and `free-rooms.tsx` use `Pagination` and `EmptyState`; forms use `FormField`. |
@@ -152,7 +152,7 @@ Status: no rule **Not met**; several **Not verified**.
 ## 9. Itineraries and budget (my list, editor, public search and detail)
 
 Files: `frontend/src/app/itineraries/*`, `frontend/src/features/itineraries/ui/*`, `frontend/src/features/budgets/ui/*`.
-Status: 1 rule **Not met** (L4).
+Status: no rule **Not met**; several **Not verified**.
 
 | Rule | Where |
 | --- | --- |
@@ -162,7 +162,7 @@ Status: 1 rule **Not met** (L4).
 | L1 Plain words, money in normal units | **Not verified**: the budget `entry-form.tsx` stores amounts in currency minor units; the label and hint wording that users see was not confirmed. |
 | L2 Visible labels, required marks, hints, named icon buttons | **Met**: `itinerary-form.tsx` marks required fields and gives a hint for the title and "Day 1" rule; `day-form.tsx` marks the city as required; `itinerary-search-forms.tsx` and `public-search-form.tsx` have named search landmarks. |
 | L3 Errors next to fields, API errors mapped (GEN-02) | **Met**: `activity-form.tsx` maps API errors with `applyApiErrors`. |
-| L4 Times name their zone (GEN-06) | **Not met**: `activity-form.tsx` line 137 says "Optional, local time." without naming a zone. Flight times in `itinerary-flight-list.tsx` use `formatInZone` and are met. |
+| L4 Times name their zone (GEN-06) | **Met**: `activity-form.tsx` hints "Optional. Local time in Cairo (Africa/Cairo)." from the day's city; the zone map is loaded by `app/itineraries/mine/[id]/page.tsx` and passed through `DayPlanner` and `ActivityDialog`. Flight times in `itinerary-flight-list.tsx` use `formatInZone`. |
 | W1 State lives in the URL | **Not verified**. |
 | W2 Sensible defaults | **Not verified**. |
 | W3 Changes apply at once, fewest steps | **Not verified**. |
@@ -221,7 +221,7 @@ Status: no rule **Not met**; several **Not verified**.
 | W2 Sensible defaults | **Not verified**. |
 | W3 Changes apply at once, fewest steps | **Not verified**. |
 | W4 Main content on the first screen on phones | **Not verified**. |
-| W5 Back keeps the context | **Not verified**: `profile-form.tsx` has no unsaved-changes guard (the other forms use `useUnsavedChanges`). |
+| W5 Back keeps the context | **Met**: `profile-form.tsx` calls `useUnsavedChanges(isDirty && !isSubmitting)` (line 57), as the other forms do. |
 | N1 Headings follow the page | **Met**: `PageHeader` on the notifications and change-password pages; `deactivate-account.tsx` uses `h2`. |
 | N2 Shared patterns | **Met**: `notifications-view.tsx` uses `EmptyState`, `Pagination` and a list with a name. |
 | N3 Rules shown before they bite | **Not verified**: the password rules are shown as `PASSWORD_HINT` in `change-password-form.tsx`, which is a hint before submit. Met for that form; other forms not verified. |
@@ -233,7 +233,7 @@ Status: no rule **Not met**; several **Not verified**.
 ## 12. Airline moderator dashboard (FE-07)
 
 Files: `frontend/src/app/moderator/airline/**`, `frontend/src/features/airline-dashboard/ui/*`.
-Status: 1 rule **Not met** (L3).
+Status: no rule **Not met**; several **Not verified**.
 
 | Rule | Where |
 | --- | --- |
@@ -242,7 +242,7 @@ Status: 1 rule **Not met** (L3).
 | V3 Buttons show progress | **Not verified**. |
 | L1 Plain words, money in normal units | **Not verified**. |
 | L2 Visible labels, required marks, hints, named icon buttons | **Met**: `flight-form.tsx` has hints such as "2 to 8 letters or digits, e.g. MS777" and "Local time at the departure airport". |
-| L3 Errors next to fields, API errors mapped (GEN-02) | **Not met**: `applyApiErrors` is not used anywhere in `frontend/src/features/airline-dashboard`; errors show as `role="alert"` text in `policy-forms.tsx` and `profile-form.tsx`. |
+| L3 Errors next to fields, API errors mapped (GEN-02) | **Met**: every form saves through `useSave`, which calls `applyApiErrors`; `BaggageForm` now maps the API names `pricePerBagMinor` and `maxExtraBagsPerPassenger` onto its `price` and `maxBags` inputs (the `aliases` argument). The logo upload shows the API's `logo` error next to the button. |
 | L4 Times name their zone (GEN-06) | **Met** for displayed times: `flight-bookings.tsx` uses `formatInZone`. The form hints name the airport, not the zone. |
 | W1 State lives in the URL | **Met**: `app/moderator/airline/flights/page.tsx` reads `searchParams`, and `flights-table.tsx` filters by status. |
 | W2 Sensible defaults | **Not verified**. |
@@ -260,7 +260,7 @@ Status: 1 rule **Not met** (L3).
 ## 13. Hotel moderator dashboard
 
 Files: `frontend/src/app/moderator/hotel/**`, `frontend/src/features/hotel-dashboard/ui/*`.
-Status: 2 rules **Not met** (L3, L4).
+Status: no rule **Not met**; several **Not verified**.
 
 | Rule | Where |
 | --- | --- |
@@ -269,8 +269,8 @@ Status: 2 rules **Not met** (L3, L4).
 | V3 Buttons show progress | **Not verified**. |
 | L1 Plain words, money in normal units | **Not verified**. |
 | L2 Visible labels, required marks, hints, named icon buttons | **Met**: `policies-form.tsx` uses `FormField` hints; "Remove tier" is screen-reader text. |
-| L3 Errors next to fields, API errors mapped (GEN-02) | **Not met**: `applyApiErrors` is not used anywhere in `frontend/src/features/hotel-dashboard`. |
-| L4 Times name their zone (GEN-06) | **Not met**: `policies-form.tsx` line 102 says "The hotel's local time." without naming the zone. |
+| L3 Errors next to fields, API errors mapped (GEN-02) | **Met**: forms save through `useSave` (`applyApiErrors`); the room forms map the API's `priceMinor` onto the `price` input. The bookable-dates and photos flows show the API's field errors on their own inputs (`rangeProblem`, `fieldErrors.images`). |
+| L4 Times name their zone (GEN-06) | **Met**: `policies-form.tsx` hints "The hotel's local time (Africa/Cairo)." with the zone from `cityTimeZone` (`app/moderator/hotel/policies/page.tsx`). |
 | W1 State lives in the URL | **Met**: `app/moderator/hotel/reservations/page.tsx` reads `searchParams`; `reservations-list.tsx` filters by status. |
 | W2 Sensible defaults | **Not verified**. |
 | W3 Changes apply at once, fewest steps | **Not verified**. |
@@ -287,7 +287,7 @@ Status: 2 rules **Not met** (L3, L4).
 ## 14. Admin pages
 
 Files: `frontend/src/app/admin/**`, `frontend/src/features/admin/ui/*`.
-Status: 1 rule **Not met** (N4).
+Status: no rule **Not met**; several **Not verified**.
 
 | Rule | Where |
 | --- | --- |
@@ -306,7 +306,7 @@ Status: 1 rule **Not met** (N4).
 | N1 Headings follow the page | **Met**: `app/admin/page.tsx` uses `PageHeader` "Admin console"; the overview lists sections as links. |
 | N2 Shared patterns | **Not verified**. |
 | N3 Rules shown before they bite | **Not verified**. |
-| N4 Current location marked | **Not met**: `app/admin/layout.tsx` has no section navigation, and the sub-pages (accounts, audit logs, bookings, providers, reports) mark no current section; the only location cue is the breadcrumb. |
+| N4 Current location marked | **Met**: `app/admin/layout.tsx` renders `AdminNav` (`features/admin/ui/admin-nav.tsx`), a labelled "Admin sections" navigation with `aria-current="page"` on the current section, plus the breadcrumb. |
 | A1 Keyboard operable | **Not verified**. |
 | A2 Visible focus ring | **Met**: shared `Button` styles. |
 | A3 Controls named and announced | **Met**: `list-states.tsx` uses `role="status"`; tables have `sr-only` captions. |

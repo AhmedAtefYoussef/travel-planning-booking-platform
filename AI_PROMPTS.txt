@@ -4204,3 +4204,12 @@ Extend the usability checklist in docs/frontend/usability.md, which only covers 
 How the output was used:
 Claude read the page components and feature components for each area and added one section per area to the checklist, with a Met, Not met or Not verified decision and the file that shows it for each of the 19 rules. Eight rules came out Not met (hotel policy times and the hotel search flow, an itinerary activity time, API error mapping and times on the two moderator dashboards, and admin section navigation), so the GEN-15 row stays Partial. Responsive rules were not run at phone widths and are marked Not verified.
 ================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: GEN-15
+Prompt:
+Fix every rule marked Not met in docs/frontend/usability.md: the hotel search summary and instant sort on phones, the time zones named on the hotel policies, the hotel dashboard policies and the itinerary activity time, API field errors on the airline and hotel dashboard forms, and the admin section navigation. Match how the flight pages already satisfy each rule, add tests, and update the checklist.
+How the output was used:
+Claude moved the flight SearchPanel into shared/ui and reused it for hotels with a new summary, made the hotel sort and rating apply at once like the flight toolbar, added a cached city time zone lookup (from the airports list) for the three time hints, added an aliases argument to useSave so API names such as priceMinor reach the right input, and added an AdminNav with aria-current. The checklist now has no Not met rule; GEN-15 stays Partial because phone-width checks and some per-page rules are still Not verified.
+================================================
