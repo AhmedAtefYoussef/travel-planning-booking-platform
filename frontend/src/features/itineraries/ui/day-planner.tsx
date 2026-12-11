@@ -82,7 +82,9 @@ import {
   itineraryHotelsHref,
 } from '../model/itinerary-search';
 import { DayForm } from './day-form';
+import { groupKey } from '../model/group-totals';
 import { CityGroupSection, DayCard } from './itinerary-days-view';
+import { useConvertedSubtotals } from './use-converted-subtotals';
 
 type DayPlannerProps = {
   itinerary: Itinerary;
@@ -117,6 +119,7 @@ export function DayPlanner({
   // A stable id keeps dnd-kit's accessibility ids equal on the server and the client (hydration).
   const dndId = useId();
   const [plan, setPlan] = useState(itinerary);
+  const converted = useConvertedSubtotals(plan);
   const [moving, setMoving] = useState(false);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<ItineraryDay | null>(null);
@@ -263,6 +266,7 @@ export function DayPlanner({
                   key={`${index}-${group.cityId}`}
                   group={group}
                   pending={moving}
+                  converted={converted?.get(groupKey(group))}
                   actions={
                     <Button asChild variant="outline" size="sm">
                       <Link
