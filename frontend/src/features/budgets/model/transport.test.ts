@@ -27,6 +27,7 @@ const cost: TransportCost = {
   toCityId: 'luxor',
   amountMinor: 45000,
   currency: 'EGP',
+  bookingId: null,
 };
 
 function errorsOf(values: Partial<TransportFormValues>) {
