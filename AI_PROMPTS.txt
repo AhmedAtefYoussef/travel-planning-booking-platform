@@ -4420,6 +4420,28 @@ Claude added GET /api/itineraries/:id/pdf (owner only; anyone else gets the same
 
 ================================================
 Date: 2026-12-11
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-26 (TRVL-122, bonus)
+Prompt:
+Start the HTL-26 bonus: let a hotel moderator reply to a review of their hotel, and show the reply to travellers.
+How the output was used:
+Claude added one reply per review, stored on the review (text up to 1000 characters, the moderator, and its dates). POST /api/reviews/{id}/reply writes or rewrites it and DELETE removes it, only for the moderator of that hotel: other moderators and travellers get 403, a deactivated hotel 403 (ACC-15), an unknown or hidden review 404 (GEN-10). Replying does not change the guest's review or its date. The hotel dashboard has a new Reviews tab to post, edit and remove replies (removing asks first), and the reply shows under the review on the hotel page and on the guest's own booking. I reviewed the design, and ran the unit, e2e and frontend tests and a check in the browser.
+================================================
+
+================================================
+Date: 2026-12-12
+Student: Sandra George
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: HTL-26 (TRVL-122, bonus)
+Prompt:
+#330 was merged before its traceability row cited it; open the follow-up that marks HTL-26 Done.
+How the output was used:
+Claude set the HTL-26 row of docs/requirements/traceability.md to cite #330 with status Done, as the PR governance check requires. Documentation only; I checked it with the traceability script.
+================================================
+
+================================================
+Date: 2026-12-11
 Student: Abdelrahman Aly
 Tool: Claude Code (Claude Opus)
 Related Requirement: BON-02 (TRVL-127)
