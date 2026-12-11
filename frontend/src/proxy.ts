@@ -56,6 +56,13 @@ export async function proxy(request: NextRequest) {
 const DETAIL_PAGES: readonly { page: RegExp; api: string }[] = [
   { page: /^\/flights\/([^/]+)\/?$/, api: '/api/flights/' },
   { page: /^\/hotels\/([^/]+)\/?$/, api: '/api/hotels/' },
+  // Public cached pages (ISR). "mine" and "tags" are other routes, not ids.
+  { page: /^\/blog\/(?!mine\/?$|tags\/)([^/]+)\/?$/, api: '/api/posts/' },
+  { page: /^\/authors\/([^/]+)\/?$/, api: '/api/authors/' },
+  {
+    page: /^\/itineraries\/(?!mine\/?$)([^/]+)\/?$/,
+    api: '/api/itineraries/public/',
+  },
   {
     page: /^\/bookings\/flights\/([^/]+)\/?$/,
     api: '/api/flight-bookings/',
@@ -160,6 +167,9 @@ export const config = {
     '/moderator/:path*',
     '/flights/:id',
     '/hotels/:id',
+    '/blog/:id',
+    '/authors/:id',
+    '/itineraries/:id',
     // Only multipart uploads are checked, so ordinary API calls never run the proxy.
     {
       source: '/api/:path*',
