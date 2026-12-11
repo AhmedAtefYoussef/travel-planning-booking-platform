@@ -7,6 +7,7 @@ import { useSave } from '@/shared/forms/use-save';
 import { Button } from '@/shared/ui/button';
 import { FormField } from '@/shared/ui/form-field';
 import { Input } from '@/shared/ui/input';
+import { formatMoney } from '@/shared/lib/format';
 import { Spinner } from '@/shared/ui/spinner';
 import type { Currency } from '../api/budgets.server';
 import { createTransport, updateTransport } from '../api/transport-api';
@@ -23,6 +24,7 @@ import {
   type TransportFormValues,
 } from '../model/transport';
 import { selectClass } from './entry-form';
+import { LinkedAmount } from './linked-badge';
 
 type TransportFormProps = {
   itineraryId: string;
@@ -168,32 +170,37 @@ export function TransportForm({
       </FormField>
       {cityPicker('fromCityId', 'From')}
       {cityPicker('toCityId', 'To')}
-      <FormField label="Amount" required error={errors.amount?.message}>
-        {(control) => (
-          <Input
-            {...control}
-            {...register('amount')}
-            inputMode="decimal"
-            placeholder="0.00"
-          />
-        )}
-      </FormField>
-      <FormField label="Currency" required error={errors.currency?.message}>
-        {(control) => (
-          <select
-            {...control}
-            {...register('currency')}
-            className={selectClass}
-          >
-            {options.map((currency) => (
-              <option key={currency.code} value={currency.code}>
-                {currency.code} · {currency.name}
-              </option>
-            ))}
-          </select>
-        )}
-      </FormField>
-
+      {cost?.bookingId ? (
+        <LinkedAmount amount={formatMoney(cost.amountMinor, cost.currency)} />
+      ) : (
+        <>
+          <FormField label="Amount" required error={errors.amount?.message}>
+            {(control) => (
+              <Input
+                {...control}
+                {...register('amount')}
+                inputMode="decimal"
+                placeholder="0.00"
+              />
+            )}
+          </FormField>
+          <FormField label="Currency" required error={errors.currency?.message}>
+            {(control) => (
+              <select
+                {...control}
+                {...register('currency')}
+                className={selectClass}
+              >
+                {options.map((currency) => (
+                  <option key={currency.code} value={currency.code}>
+                    {currency.code} · {currency.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </FormField>
+        </>
+      )}
       {alert ? (
         <p role="alert" className="text-sm text-destructive sm:col-span-2">
           {alert}

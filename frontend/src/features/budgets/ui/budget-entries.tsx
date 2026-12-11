@@ -14,6 +14,7 @@ import { deleteEntry } from '../api/entries-api';
 import { CATEGORY_LABELS } from '../model/categories';
 import type { BudgetEntry, DayOption } from '../model/entries';
 import { EntryForm } from './entry-form';
+import { LinkedBadge } from './linked-badge';
 
 type BudgetEntriesProps = {
   itineraryId: string;
@@ -96,11 +97,14 @@ export function BudgetEntries({
                 ) : (
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="grid gap-0.5">
-                      <p className="font-medium">
-                        {category} ·{' '}
-                        <span className="tabular-nums">
-                          {formatMoney(entry.amountMinor, entry.currency)}
+                      <p className="flex flex-wrap items-center gap-1.5 font-medium">
+                        <span>
+                          {category} ·{' '}
+                          <span className="tabular-nums">
+                            {formatMoney(entry.amountMinor, entry.currency)}
+                          </span>
                         </span>
+                        {entry.bookingId ? <LinkedBadge /> : null}
                       </p>
                       <p className="text-sm text-muted-foreground">{day}</p>
                       {entry.note ? (
@@ -129,7 +133,7 @@ export function BudgetEntries({
                           </Button>
                         }
                         title="Delete this entry?"
-                        description={`${category}, ${formatMoney(entry.amountMinor, entry.currency)} on ${day}. The totals are updated straight away.`}
+                        description={`${category}, ${formatMoney(entry.amountMinor, entry.currency)} on ${day}. The totals are updated straight away.${entry.bookingId ? ' This unlinks the booking; the booking itself is not cancelled.' : ''}`}
                         confirmLabel="Delete entry"
                         destructive
                         onConfirm={() => remove(entry)}

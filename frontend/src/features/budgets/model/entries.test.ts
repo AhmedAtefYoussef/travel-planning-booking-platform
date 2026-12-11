@@ -31,6 +31,7 @@ const entry: BudgetEntry = {
   amountMinor: 2550,
   currency: 'EGP',
   note: 'Dinner',
+  bookingId: null,
 };
 
 function amountError(values: Partial<EntryFormValues>) {
