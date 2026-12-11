@@ -46,13 +46,16 @@ test.describe('GEN-16 input errors on the hotel search', () => {
     await page.goto(
       '/hotels?city=cairo&checkIn=2020-01-10&checkOut=2020-01-01&guests=2&rooms=1',
     );
+    // While React streams the page, a hidden server copy of the form (`<div hidden id="S:0">`) can
+    // exist next to the client-rendered one for a moment, so look only inside the visible form.
+    const form = page.getByRole('form', { name: 'Search hotels' });
     await expect(
-      page.getByText('Check-in cannot be in the past'),
+      form.getByText('Check-in cannot be in the past'),
     ).toBeVisible();
     await expect(
-      page.getByText('Check-out must be after check-in'),
+      form.getByText('Check-out must be after check-in'),
     ).toBeVisible();
-    await expect(page.getByLabel(/check-out/i)).toHaveAttribute(
+    await expect(form.getByLabel(/check-out/i)).toHaveAttribute(
       'aria-invalid',
       'true',
     );
