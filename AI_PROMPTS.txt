@@ -4283,3 +4283,14 @@ Fix GEN-06: the admin bookings list shows flight times in UTC instead of airport
 How the output was used:
 The admin bookings API now returns startsAtTimeZone and endsAtTimeZone for flight rows (the zones of the first departure and last arrival airports, looked up once per distinct airport; absent for hotels or an unknown zone). The admin bookings page formats each end in that zone and falls back to UTC when it is absent. Two failing backend tests and two failing frontend tests were written first. docs/api/openapi.json was updated by hand to match the DTO because the generator cannot run on this machine. The result was checked live: the API returns the zones for a flight booking.
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, with Claude Opus 5.5 as advisor)
+Related Requirement: GEN-16
+Prompt:
+Investigate the intermittent CI failure in the hotel search e2e test and fix it.
+How the output was used:
+The failure was reproduced locally under CPU load with a Playwright trace. The DOM snapshot showed the second "Check-in cannot be in the past" alert inside React's hidden streaming container (div hidden id="S:0"), next to the client-rendered form, so users never see it, but the test's page-wide getByText counted it. The test now looks only inside the visible "Search hotels" form. No application code changed. Checked with 150 repeated runs under CPU load, all passing.
+================================================
