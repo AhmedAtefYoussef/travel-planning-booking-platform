@@ -4250,3 +4250,14 @@ Revert everything you did in this session.
 How the output was used:
 Claude reverted the five pull requests it had merged into develop during the audit session (#297, #299, #301, #296, #298), restoring every file to develop as of 6daa089. The AI_PROMPTS.txt entries for that work are kept because the log is append-only and records AI use even for reverted work. The open pull requests from the session were closed without merging.
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, with Claude Opus 5.5 as advisor)
+Related Requirement: ACC-12, GEN-06, ITN-18, HTL-08, FLT-11
+Prompt:
+Write up the full requirements re-audit as an addendum to the audit document, with the live checks and the findings tracked in Jira.
+How the output was used:
+The addendum in docs/requirements/audit-2026-12.md records the method, what was run, what was found and what was left unchanged. The findings were filed as TRVL-204 to TRVL-207. The audit's one code fix is in its own pull request (ACC-12).
+================================================
