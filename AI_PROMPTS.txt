@@ -4449,6 +4449,10 @@ Prompt:
 Work on the bonus TRVL-123: link booked flights and hotels to itinerary days so they feed the budget, backend and frontend.
 How the output was used:
 Claude added POST /api/itineraries/:id/bookings: it reads the owner's own booking through a new LINKABLE_BOOKINGS contract token and adds it to the budget as a normal row, so the summary, city and day totals count it with no other change. A Confirmed or Completed flight becomes a FLIGHT transport cost between its outbound airports' cities, a hotel an ACCOMMODATION entry, both at the booking's amount and currency. A booking links once per itinerary (409, with a partial unique index for races), a linked row's amount and currency are read-only (409), deleting the row unlinks it, and a cloned itinerary keeps the amount without the link. The budget page got a picker of the user's confirmed bookings, a Booked badge and a read-only amount on linked rows. Unit, e2e and component tests were added; I checked the flow in a browser against a throwaway in-memory database (never the shared one) and reviewed the diff. Known limit: a booking cancelled after linking stays in the budget until the row is deleted.
+================================================
+
+================================================
+Date: 2026-12-11
 Student: Joudy Hagar
 Tool: Claude Code (Claude Opus 5.5)
 Related Requirement: BLG-13 (TRVL-125, bonus)
