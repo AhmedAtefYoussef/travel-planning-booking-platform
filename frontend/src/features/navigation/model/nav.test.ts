@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { canAccess } from '@/features/auth';
-import { FOOTER_GROUPS, PUBLIC_LINKS, isActive, roleLinks } from './nav';
+import {
+  FOOTER_GROUPS,
+  PUBLIC_LINKS,
+  accountLinks,
+  isActive,
+  roleLinks,
+} from './nav';
 
 describe('navigation per role (GEN-14, ACC-11)', () => {
   it('shows guests no private links', () => {
@@ -15,6 +21,26 @@ describe('navigation per role (GEN-14, ACC-11)', () => {
       for (const { href } of links) expect(canAccess(href, role)).toBe(true);
     },
   );
+
+  it('adds Favourites to the traveller account menu only (BON-02)', () => {
+    expect(accountLinks('USER').map((l) => l.label)).toEqual([
+      'Profile',
+      'Notifications',
+      'Favourites',
+      'Change password',
+    ]);
+    for (const role of [
+      'ADMIN',
+      'AIRLINE_MODERATOR',
+      'HOTEL_MODERATOR',
+    ] as const)
+      expect(accountLinks(role).map((l) => l.label)).not.toContain(
+        'Favourites',
+      );
+    for (const { href } of accountLinks('USER'))
+      expect(canAccess(href, 'USER')).toBe(true);
+    expect(isActive('/account/favourites', '/account')).toBe(false);
+  });
 
   it('links a user to their own posts and drafts (BLG-03)', () => {
     expect(roleLinks('USER')).toContainEqual({

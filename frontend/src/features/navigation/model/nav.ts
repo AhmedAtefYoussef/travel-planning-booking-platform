@@ -19,7 +19,6 @@ const ROLE_LINKS: Readonly<Record<Role, readonly NavLink[]>> = {
   USER: [
     { href: ROUTES.bookings, label: 'My bookings' },
     { href: ROUTES.myItineraries, label: 'My itineraries' },
-    { href: ROUTES.favourites, label: 'Favourites' },
     { href: ROUTES.myPosts, label: 'My posts' },
     { href: ROUTES.newPost, label: 'Write a post' },
   ],
@@ -41,6 +40,22 @@ export const ACCOUNT_LINKS: readonly NavLink[] = [
   { href: ROUTES.changePassword, label: 'Change password' },
 ];
 
+/**
+ * Account menu entries only some roles may open, shown after Notifications. They live in the account
+ * menu rather than the header bar, which is already full for travellers at laptop widths.
+ */
+const ROLE_ACCOUNT_LINKS: Readonly<Partial<Record<Role, readonly NavLink[]>>> =
+  {
+    USER: [{ href: ROUTES.favourites, label: 'Favourites' }],
+  };
+
+/** The account menu for a role: Profile, Notifications, the role's own entries, Change password. */
+export function accountLinks(role: Role | null): readonly NavLink[] {
+  const extra = role ? (ROLE_ACCOUNT_LINKS[role] ?? []) : [];
+  const [profile, notifications, ...rest] = ACCOUNT_LINKS;
+  return [profile, notifications, ...extra, ...rest];
+}
+
 /** Whether `pathname` is `href` or a page below it (no false prefix matches like /bookingsx). */
 function matches(pathname: string, href: string): boolean {
   if (href === ROUTES.home) return pathname === href;
@@ -52,6 +67,7 @@ const MENU_HREFS: readonly string[] = [
   ...PUBLIC_LINKS,
   ...Object.values(ROLE_LINKS).flat(),
   ...ACCOUNT_LINKS,
+  ...Object.values(ROLE_ACCOUNT_LINKS).flat(),
 ].map((link) => link.href);
 
 /**

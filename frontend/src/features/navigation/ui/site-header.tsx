@@ -15,7 +15,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/shared/ui/sheet';
-import { ACCOUNT_LINKS, PUBLIC_LINKS, roleLinks } from '../model/nav';
+import { PUBLIC_LINKS, accountLinks, roleLinks } from '../model/nav';
 import { AccountMenu } from './account-menu';
 import { NavItem } from './nav-link';
 import { SignInLink } from './sign-in-link';
@@ -84,7 +84,7 @@ export function SiteHeader() {
                 <div className="my-2 border-t" />
                 {state.status === 'authenticated' ? (
                   <>
-                    {ACCOUNT_LINKS.map((link) => (
+                    {accountLinks(state.user.role).map((link) => (
                       <NavItem key={link.href} link={link} onNavigate={close} />
                     ))}
                     <Button
