@@ -28,6 +28,7 @@
  *   ITINERARY_BUDGETS (budgets)     ->  itineraries (ITN-07, ITN-09, ITN-21; optional until ITN-14)
  *   CONTENT_MODERATION (moderation) ->  posts, comments, reviews, itineraries register adapters (GEN-09, GEN-10)
  *   PUBLIC_ITINERARIES (itineraries) ->  blog (BLG-12 author page)
+ *   MAILER (mail)                   ->  notifications, users (GEN-01-B email via SMTP)
  *
  * Usage:  constructor(@Inject(AUDIT_SERVICE) private readonly audit: AuditService) {}
  * The providing module exports `{ provide: AUDIT_SERVICE, useExisting: AuditLogService }`.
@@ -59,3 +60,4 @@ export const PUBLIC_ITINERARIES = Symbol('PUBLIC_ITINERARIES');
 export const BOOKING_PROVIDERS = Symbol('BOOKING_PROVIDERS');
 export const PROVIDER_HOLDS = Symbol('PROVIDER_HOLDS');
 export const PAYMENT_INTENTS = Symbol('PAYMENT_INTENTS');
+export const MAILER = Symbol('MAILER');
