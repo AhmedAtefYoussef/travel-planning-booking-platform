@@ -4283,3 +4283,14 @@ Fix GEN-06: the admin bookings list shows flight times in UTC instead of airport
 How the output was used:
 The admin bookings API now returns startsAtTimeZone and endsAtTimeZone for flight rows (the zones of the first departure and last arrival airports, looked up once per distinct airport; absent for hotels or an unknown zone). The admin bookings page formats each end in that zone and falls back to UTC when it is absent. Two failing backend tests and two failing frontend tests were written first. docs/api/openapi.json was updated by hand to match the DTO because the generator cannot run on this machine. The result was checked live: the API returns the zones for a flight booking.
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, with Claude Opus 5.5 as advisor)
+Related Requirement: ACC-06
+Prompt:
+The 30-second notification poll keeps an idle visible tab signed in, because every authenticated request renews the 30-minute idle window. Fix it with the smallest change and tests first.
+How the output was used:
+The guard now passes a passive flag when a GET carries the header x-session-passive: 1; SessionsService.touch then checks the session is usable but does not write lastActivityAt. Only the bell's timer poll sends the header, so user-driven requests (and any POST/PATCH, which ignore the header) still renew the window. Unit tests for the service, validator and guard, and three e2e cases (passive poll does not renew, plain request does, marker ignored on a write) were written first and failed before the change.
+================================================

@@ -40,6 +40,20 @@ describe('SessionValidatorService (ACC-06, ACC-11)', () => {
     );
   });
 
+  it('forwards a passive touch to the sessions service (ACC-06)', async () => {
+    const { service, sessions } = setup(true, {
+      role: Role.User,
+      status: AccountStatus.Active,
+    });
+    await service.touch(SESSION, USER, { passive: true });
+    expect(sessions.touch).toHaveBeenCalledWith(
+      SESSION,
+      USER,
+      expect.any(Date),
+      { passive: true },
+    );
+  });
+
   it('includes a moderator provider as a string id, and reports the status as stored', async () => {
     const { service } = setup(true, {
       role: Role.HotelModerator,
