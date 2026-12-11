@@ -4338,3 +4338,14 @@ The 30-second notification poll keeps an idle visible tab signed in, because eve
 How the output was used:
 The guard now passes a passive flag when a GET carries the header x-session-passive: 1; SessionsService.touch then checks the session is usable but does not write lastActivityAt. Only the bell's timer poll sends the header, so user-driven requests (and any POST/PATCH, which ignore the header) still renew the window. Unit tests for the service, validator and guard, and three e2e cases were added with the change. Checked afterwards against develop's backend code: the unit tests and the e2e case "a passive poll does not renew idle time" fail there; the other two e2e cases (plain request still renews, marker ignored on a write) guard against regressions and pass either way.
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, with Claude Opus 5.5 as advisor)
+Related Requirement: ITN-18
+Prompt:
+City-group subtotals on the owner's itinerary page are shown per currency, unconverted. Show them in the user's preferred currency (ITN-18), falling back to the per-currency amounts when no rate is cached. Smallest change, tests first.
+How the output was used:
+The itinerary page now asks the existing budget summary endpoint (already converted, with the rate date) after each plan change, pairs its city groups with the page's groups by day range, and shows one amount with "rates of <date>". On any failure (for example 503 when no rate was ever cached), for a group the summary does not list, and until the answer for the current subtotals has arrived, the per-currency amounts stay. No API or OpenAPI change. Model, header and planner tests were written first and fail without the change; checked live with an EGP, USD and AED itinerary and a EUR preferred currency.
+================================================
