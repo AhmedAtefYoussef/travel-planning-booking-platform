@@ -4327,3 +4327,14 @@ The hotel moderator's room calendar shows the reservation reference only in a ho
 How the output was used:
 A vitest case asserting the reference is visible in the cell failed; room-calendar.tsx now prints the reference in small text under the B on booked nights (nights with no reference are unchanged). The tooltip and screen-reader text stay.
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, with Claude Opus 5.5 as advisor)
+Related Requirement: ACC-06
+Prompt:
+The 30-second notification poll keeps an idle visible tab signed in, because every authenticated request renews the 30-minute idle window. Fix it with the smallest change and tests first.
+How the output was used:
+The guard now passes a passive flag when a GET carries the header x-session-passive: 1; SessionsService.touch then checks the session is usable but does not write lastActivityAt. Only the bell's timer poll sends the header, so user-driven requests (and any POST/PATCH, which ignore the header) still renew the window. Unit tests for the service, validator and guard, and three e2e cases were added with the change. Checked afterwards against develop's backend code: the unit tests and the e2e case "a passive poll does not renew idle time" fail there; the other two e2e cases (plain request still renews, marker ignored on a write) guard against regressions and pass either way.
+================================================

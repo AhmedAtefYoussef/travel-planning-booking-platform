@@ -78,23 +78,29 @@ export class SessionsService {
     return { sessionId: session._id.toHexString(), refreshToken, expiresAt };
   }
 
-  /** ACC-06: called by the global AuthGuard on every cookie-authenticated request. */
+  /**
+   * ACC-06: called by the global AuthGuard on every cookie-authenticated request. A `passive` touch
+   * (a background poll that said so) only checks that the session is usable and writes nothing, so it
+   * can neither renew the idle window nor keep an abandoned session alive.
+   */
   async touch(
     sessionId: string,
     userId: string,
     now = new Date(),
+    options: { passive?: boolean } = {},
   ): Promise<boolean> {
     if (!Types.ObjectId.isValid(sessionId) || !Types.ObjectId.isValid(userId)) {
       return false;
     }
-    const res = await this.sessions.updateOne(
-      {
-        _id: new Types.ObjectId(sessionId),
-        userId: new Types.ObjectId(userId),
-        ...this.usableAt(now),
-      },
-      { $set: { lastActivityAt: now } },
-    );
+    const filter = {
+      _id: new Types.ObjectId(sessionId),
+      userId: new Types.ObjectId(userId),
+      ...this.usableAt(now),
+    };
+    if (options.passive) return (await this.sessions.exists(filter)) !== null;
+    const res = await this.sessions.updateOne(filter, {
+      $set: { lastActivityAt: now },
+    });
     return res.matchedCount === 1;
   }
 

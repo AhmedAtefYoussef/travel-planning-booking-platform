@@ -97,7 +97,13 @@ export class AuthGuard implements CanActivate {
     if (!fromToken) throw sessionExpired();
     const sessionId = (claims as { sid: string }).sid;
     // ACC-06: a logged-out or 30-minute-idle session ends now, even though the JWT is still valid.
-    const check = await this.sessions.touch(sessionId, fromToken.id);
+    // A background poll may mark a GET as passive so it does not renew the idle window. Only a GET
+    // can do this, and a client can only shorten its own session by sending it.
+    const passive =
+      req.method === 'GET' && req.headers['x-session-passive'] === '1';
+    const check = passive
+      ? await this.sessions.touch(sessionId, fromToken.id, { passive: true })
+      : await this.sessions.touch(sessionId, fromToken.id);
     if (!check.valid) throw sessionExpired();
     this.assertUsable(check.status, check.mustChangePassword, context);
     // Role and provider come from the database, not the token, so changes apply immediately.

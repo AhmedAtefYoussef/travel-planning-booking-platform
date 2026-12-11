@@ -26,14 +26,21 @@ const jwt = new JwtService({
 function contextWith(
   cookies: Record<string, string> = {},
   headers: Record<string, string> = {},
+  method = 'GET',
 ) {
   const req: {
     cookies: Record<string, string>;
     headers: Record<string, string>;
     socket: { remoteAddress: string };
+    method: string;
     user?: AuthUser;
     sessionId?: string;
-  } = { cookies, headers, socket: { remoteAddress: '127.0.0.1' } };
+  } = {
+    cookies,
+    headers,
+    socket: { remoteAddress: '127.0.0.1' },
+    method,
+  };
   const ctx = {
     getHandler: () => HANDLER,
     getClass: () => ({}),
@@ -207,6 +214,28 @@ describe('AuthGuard session checks (ACC-06)', () => {
     });
     await guard().canActivate(ctx);
     expect(sessions.touch).toHaveBeenCalledWith(SESSION, USER);
+  });
+
+  it('passes a passive marker on a GET to the validator, so a background poll does not renew idle time', async () => {
+    const access_token = token({ sub: USER, sid: SESSION, role: Role.User });
+    await guard().canActivate(
+      contextWith({ access_token }, { 'x-session-passive': '1' }).ctx,
+    );
+    expect(sessions.touch).toHaveBeenLastCalledWith(SESSION, USER, {
+      passive: true,
+    });
+  });
+
+  it('honours the passive marker only on a GET with the exact value 1', async () => {
+    const access_token = token({ sub: USER, sid: SESSION, role: Role.User });
+    await guard().canActivate(
+      contextWith({ access_token }, { 'x-session-passive': '1' }, 'POST').ctx,
+    );
+    await guard().canActivate(
+      contextWith({ access_token }, { 'x-session-passive': 'true' }).ctx,
+    );
+    expect(sessions.touch).toHaveBeenNthCalledWith(1, SESSION, USER);
+    expect(sessions.touch).toHaveBeenNthCalledWith(2, SESSION, USER);
   });
 
   it('rejects a valid token whose session was logged out or went idle', async () => {
