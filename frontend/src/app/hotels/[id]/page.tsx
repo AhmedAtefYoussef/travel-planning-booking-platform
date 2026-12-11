@@ -24,6 +24,7 @@ import {
   HotelProfile,
   HotelReviews,
 } from '@/features/hotels/server';
+import { FavouriteButton } from '@/features/favourites';
 import { publicEnv } from '@/shared/config/env';
 import { ROUTES } from '@/shared/config/routes';
 import { nightsBetween } from '@/shared/lib/dates';
@@ -99,9 +100,12 @@ async function HotelSection({
   const currency = publicEnv.NEXT_PUBLIC_PLATFORM_CURRENCY;
   return (
     <>
-      <BackLink href={search ? `${ROUTES.hotels}?${search}` : ROUTES.hotels}>
-        {search ? 'Back to results' : 'Search hotels'}
-      </BackLink>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <BackLink href={search ? `${ROUTES.hotels}?${search}` : ROUTES.hotels}>
+          {search ? 'Back to results' : 'Search hotels'}
+        </BackLink>
+        <FavouriteButton type="HOTEL" id={id} name={details.hotel.name} />
+      </div>
       <HotelProfile details={details} />
       <div className="grid gap-8 lg:grid-cols-[1fr_22rem] lg:items-start">
         <section aria-labelledby="rooms-heading" className="grid gap-4">
