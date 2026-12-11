@@ -4316,3 +4316,14 @@ The flight search empty state says "No flights match"; the requirement says to s
 How the output was used:
 The vitest assertion was changed to "No flights found" and failed; the title in search-results.tsx now reads "No flights found" (and "No outbound/return flights found" for round trips). Nothing else changed.
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, with Claude Opus 5.5 as advisor)
+Related Requirement: HTL-08
+Prompt:
+The hotel moderator's room calendar shows the reservation reference only in a hover tooltip and screen-reader text. Make it visible on the booked night, test first.
+How the output was used:
+A vitest case asserting the reference is visible in the cell failed; room-calendar.tsx now prints the reference in small text under the B on booked nights (nights with no reference are unchanged). The tooltip and screen-reader text stay.
+================================================
