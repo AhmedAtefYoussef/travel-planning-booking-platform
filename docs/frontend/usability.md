@@ -3,9 +3,9 @@
 GEN-15: *"The system shall provide an intuitive, easy-to-learn interface with clearly visible actions,
 understandable labels, and efficient workflows that minimize unnecessary steps and user effort."*
 
-This page lists the rules the flight search, results and details pages (FE-06) follow, and where each one
-lives in the code. Use it as a checklist when you build or review a page. Rows for the airline moderator
-dashboard (FE-07) are added with that page.
+This page lists the rules the flight search, results and details pages (FE-06) and the airline moderator
+dashboard (FE-07, section 6) follow, and where each one lives in the code. Use it as a checklist when you
+build or review a page.
 
 Related cross-cutting rules have their own owners: confirmations (GEN-03), empty states (GEN-04),
 navigation (GEN-14), feedback and responsive layout (GEN-16), design system (GEN-17,
@@ -54,6 +54,22 @@ navigation (GEN-14), feedback and responsive layout (GEN-16), design system (GEN
 - Passenger steppers are labelled groups that announce the count; the − button is disabled at the minimum.
 - **Edit search** says whether the form is open (`aria-expanded`) and which part it controls (`aria-controls`).
 - The results announce how many flights were found; loading areas are `role="status"` skeletons.
+
+## 6. Airline moderator dashboard (FE-07)
+
+| Rule | Where |
+| --- | --- |
+| One primary action per screen: the submit button of each form (for example **Save cabin**), **New flight** on the flights list. Secondary actions are `outline` or `ghost`; the one destructive action, **Cancel flight**, is red and always asks first (**Keep flight** / **Cancel flight**, GEN-03). | [`flight-form.tsx`](../../frontend/src/features/airline-dashboard/ui/flight-form.tsx), [`flights-table.tsx`](../../frontend/src/features/airline-dashboard/ui/flights-table.tsx), [`cancel-flight.tsx`](../../frontend/src/features/airline-dashboard/ui/cancel-flight.tsx) |
+| Plain labels with hints that give the rule or unit: "Flight number" (*2 to 8 letters or digits, e.g. MS777*), "Departure" (*Local time at the departure airport*), "Extra bags per passenger" (*0 means no extra bags are sold*). Fares are typed in normal units and sent in minor units. | `FlightForm`, [`policy-forms.tsx`](../../frontend/src/features/airline-dashboard/ui/policy-forms.tsx), [`forms.ts`](../../frontend/src/features/airline-dashboard/model/forms.ts) |
+| Errors sit next to the field they belong to, including the API's own field errors (a duplicate flight number, arrival before departure, a repeated refund threshold); other failures show one `FormAlert` with a plain message (GEN-02). | shared `useSave`, `FormAlert`, `describeApiError` |
+| Mistakes are caught before upload: the logo must be JPG or PNG and at most 5 MB, checked in the browser first (the server checks again). | `forms.ts` logo check, [`profile-form.tsx`](../../frontend/src/features/airline-dashboard/ui/profile-form.tsx) |
+| Fewer steps: the refund tier editor previews the refund live ("Try it: days left before departure") so the moderator sees the effect before saving. | `PolicyForms` |
+| Lists behave like the rest of the app: status filters, the shared `Pagination` (10 per page, GEN-05) and the shared `EmptyState` with a hint (GEN-04: an empty flights list says "Create your first flight, then add its cabins…", an empty bookings list "Bookings appear here once travellers pay."). | `FlightsTable`, [`flight-bookings.tsx`](../../frontend/src/features/airline-dashboard/ui/flight-bookings.tsx) |
+| Times name their zone: flight times are entered and shown in each airport's local time (GEN-06). | `FlightForm`, `FlightBookings` |
+| Icon buttons have names screen readers read ("Remove tier 2", "Edit Economy cabin"); icons are `aria-hidden`; the refund preview is announced as it changes (`aria-live`). | `PolicyForms`, [`cabins-editor.tsx`](../../frontend/src/features/airline-dashboard/ui/cabins-editor.tsx) |
+| The passenger list downloads with one click (**Export passengers (CSV)**). | `FlightBookings` |
+
+These flows run in CI end to end in [`airline-dashboard.spec.ts`](../../frontend/e2e/airline-dashboard.spec.ts): profile and flight list, a duplicate flight number and arrival-before-departure on their fields, baggage and refund tiers, and create flight → add and edit a cabin → bookings → cancel after confirming.
 
 ## Verified (6 December 2026)
 
