@@ -4272,3 +4272,14 @@ Write up the full requirements re-audit as an addendum to the audit document, wi
 How the output was used:
 The addendum in docs/requirements/audit-2026-12.md records the method, what was run, what was found and what was left unchanged. The findings were filed as TRVL-204 to TRVL-208. The audit's one code fix is in its own pull request (ACC-12, merged as #313).
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, with Claude Opus 5.5 as advisor)
+Related Requirement: GEN-06
+Prompt:
+Fix GEN-06: the admin bookings list shows flight times in UTC instead of airport-local time.
+How the output was used:
+The admin bookings API now returns startsAtTimeZone and endsAtTimeZone for flight rows (the zones of the first departure and last arrival airports, looked up once per distinct airport; absent for hotels or an unknown zone). The admin bookings page formats each end in that zone and falls back to UTC when it is absent. Two failing backend tests and two failing frontend tests were written first. docs/api/openapi.json was updated by hand to match the DTO because the generator cannot run on this machine. The result was checked live: the API returns the zones for a flight booking.
+================================================

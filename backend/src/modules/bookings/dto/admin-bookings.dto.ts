@@ -104,6 +104,18 @@ export class AdminBookingDto {
   startsAt!: Date;
   @ApiProperty({ description: 'Last arrival, or end of the check-out day' })
   endsAt!: Date;
+  @ApiPropertyOptional({
+    example: 'Africa/Cairo',
+    description:
+      "GEN-06: IANA time zone of the first departure airport, to show `startsAt` in local time. Absent for hotels and when the airport's zone is unknown",
+  })
+  startsAtTimeZone?: string;
+  @ApiPropertyOptional({
+    example: 'Asia/Dubai',
+    description:
+      "GEN-06: IANA time zone of the last arrival airport, to show `endsAt` in local time. Absent for hotels and when the airport's zone is unknown",
+  })
+  endsAtTimeZone?: string;
   @ApiProperty({
     nullable: true,
     type: String,

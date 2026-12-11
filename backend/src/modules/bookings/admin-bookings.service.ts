@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, type PipelineStage, Types } from 'mongoose';
 import { ProviderType } from '../../common/auth/auth.types';
@@ -6,7 +6,9 @@ import {
   AIRLINE_STATUS,
   BookingStatus,
   BookingType,
+  REFERENCE_SERVICE,
   type ProviderStatus,
+  type ReferenceService,
 } from '../../common/contracts';
 import { ValidationFailedException } from '../../common/errors/app.exception';
 import {
@@ -21,6 +23,7 @@ import type {
   AdminBookingDto,
   AdminBookingsQueryDto,
 } from './dto/admin-bookings.dto';
+import { airportZones } from './flight-local-times';
 import { FlightBooking } from './schemas/flight-booking.schema';
 import {
   HOTEL_RESERVATIONS_COLLECTION,
@@ -105,7 +108,10 @@ export class AdminBookingsService {
     private readonly hotels: Model<HotelReservation>,
     @Inject(AIRLINE_STATUS) private readonly airlines: ProviderStatus,
     private readonly users: UsersService,
+    @Inject(REFERENCE_SERVICE) private readonly reference: ReferenceService,
   ) {}
+
+  private readonly logger = new Logger(AdminBookingsService.name);
 
   async list(query: AdminBookingsQueryDto): Promise<Page<AdminBookingDto>> {
     if (query.from && query.to && query.to < query.from) {
@@ -151,12 +157,13 @@ export class AdminBookingsService {
         ? await this.hotels.aggregate<Facet>(pipeline).exec()
         : await this.flights.aggregate<Facet>(pipeline).exec();
     const rows = result?.items ?? [];
-    const [users, airlines] = await Promise.all([
+    const [users, airlines, zones] = await Promise.all([
       this.usersOf(rows),
       this.airlinesOf(rows),
+      airportZones(this.reference, endpointCodes(rows), this.logger),
     ]);
     return toPage(
-      rows.map((r) => toDto(r, users, airlines)),
+      rows.map((r) => toDto(r, users, airlines, zones)),
       result?.total[0]?.n ?? 0,
       query.page,
     );
@@ -208,15 +215,35 @@ function matchFor(query: AdminBookingsQueryDto): Record<string, unknown> {
   return match;
 }
 
+/** GEN-06: where a flight booking starts and ends: its first segment's origin and last segment's destination. */
+function flightEnds(r: BookingRow): { from: string; to: string } | null {
+  const segments = r.segments ?? [];
+  const first = segments[0];
+  const last = segments[segments.length - 1];
+  return first && last ? { from: first.from, to: last.to } : null;
+}
+
+/** The airport codes whose time zones the page needs. */
+function endpointCodes(rows: readonly BookingRow[]): string[] {
+  return rows.flatMap((r) => {
+    const ends = r.type === BookingType.Flight ? flightEnds(r) : null;
+    return ends ? [ends.from, ends.to] : [];
+  });
+}
+
 function toDto(
   r: BookingRow,
   users: ReadonlyMap<string, { name: string; email: string }>,
   airlines: ReadonlyMap<string, string>,
+  zones: ReadonlyMap<string, string>,
 ): AdminBookingDto {
   const userId = r.userId.toHexString();
   const providerId = r.providerId.toHexString();
   const user = users.get(userId);
   const flight = r.type === BookingType.Flight;
+  const ends = flight ? flightEnds(r) : null;
+  const startZone = ends && zones.get(ends.from);
+  const endZone = ends && zones.get(ends.to);
   return {
     id: r._id.toHexString(),
     type: r.type,
@@ -241,6 +268,8 @@ function toDto(
       : `${r.roomNumbers?.length ?? 0} room(s): ${(r.roomNumbers ?? []).join(', ')}`,
     startsAt: r.startsAt,
     endsAt: r.endsAt,
+    ...(startZone && { startsAtTimeZone: startZone }),
+    ...(endZone && { endsAtTimeZone: endZone }),
     checkIn: r.checkIn ?? null,
     checkOut: r.checkOut ?? null,
     totalMinor: r.totalMinor,
