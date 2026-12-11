@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/api/errors';
 import type { Schemas } from '@/shared/api/types';
@@ -6,7 +7,8 @@ import { addDays, optimisticMove } from '../model/day-plan';
 import type { Itinerary, ItineraryDay } from '../model/days';
 import { DayPlanner } from './day-planner';
 
-/** A plain function, not vi.fn: a spy that sees a rejected promise reports it as an unhandled error. */
+/** A plain function rather than vi.fn: a vi.fn that returned a rejection failed this test in this setup. */
+const { moveDay } = vi.hoisted(() => ({ moveDay: vi.fn() }));
 const budget = vi.hoisted(() => ({
   calls: [] as string[],
   answer: (): Promise<unknown> => Promise.resolve(null),
@@ -21,7 +23,7 @@ vi.mock('../api/group-totals-api', () => ({
 vi.mock('../api/itineraries-api', () => ({
   addDay: vi.fn(),
   deleteDay: vi.fn(),
-  moveDay: vi.fn(),
+  moveDay,
   updateDay: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -132,5 +134,32 @@ describe('DayPlanner group subtotals in the preferred currency (ITN-18)', () => 
     renderPlanner();
     await waitFor(() => expect(subtotalLines()[0]).toContain('€1,439.00'));
     expect(subtotalLines()[1]).toContain('EGP');
+  });
+
+  it('asks again after an edit: the old converted amount goes away and the new one shows', async () => {
+    const edited = itinerary();
+    edited.cityGroups[0].subtotals = [{ currency: 'EGP', amountMinor: 900000 }];
+    moveDay.mockResolvedValue(edited);
+    budget.answer = () => Promise.resolve(summary);
+    renderPlanner();
+    await waitFor(() => expect(subtotalLines()[0]).toContain('€1,439.00'));
+    expect(budget.calls).toHaveLength(1);
+
+    budget.answer = () =>
+      Promise.resolve({
+        ...summary,
+        byCityGroup: [
+          { fromDay: 1, toDay: 1, totalMinor: 215000 },
+          { fromDay: 2, toDay: 2, totalMinor: 56100 },
+        ],
+      });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Move Day 2 up' }),
+    );
+    await waitFor(() =>
+      expect(subtotalLines().join(' ')).toContain('€2,150.00'),
+    );
+    expect(subtotalLines().join(' ')).not.toContain('€1,439.00');
+    expect(budget.calls.length).toBeGreaterThan(1);
   });
 });
