@@ -4253,6 +4253,28 @@ Claude reverted the five pull requests it had merged into develop during the aud
 
 ================================================
 Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, with Claude Opus 5.5 as advisor)
+Related Requirement: ACC-12
+Prompt:
+Audit the repository against the requirements workbook, test the backend through Swagger and the frontend live, and fix what does not comply.
+How the output was used:
+The audit found that the deactivation notice on /account said reviews would be hidden, while the API keeps comments and reviews visible as "Deleted user" (ACC-12). I found it by tracing the code against the requirement, added a failing vitest, changed the notice to say what the API does, and then checked the new text live on /account. No API change. The other audit findings are reported and tracked in Jira, not changed.
+================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, with Claude Opus 5.5 as advisor)
+Related Requirement: ACC-12, GEN-06, ITN-18, HTL-08, FLT-11
+Prompt:
+Write up the full requirements re-audit as an addendum to the audit document, with the live checks and the findings tracked in Jira.
+How the output was used:
+The addendum in docs/requirements/audit-2026-12.md records the method, what was run, what was found and what was left unchanged. The findings were filed as TRVL-204 to TRVL-208. The audit's one code fix is in its own pull request (ACC-12, merged as #313).
+================================================
+
+================================================
+Date: 2026-12-11
 Student: Sarah Eldahaby
 Tool: Claude Code (Claude Opus 5.5)
 Related Requirement: GEN-04 (TRVL-99)
