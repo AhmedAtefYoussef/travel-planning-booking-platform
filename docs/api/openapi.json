@@ -22504,6 +22504,23 @@
           "name"
         ]
       },
+      "PostItineraryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "665f1c2b9b1e8a0012345678"
+          },
+          "title": {
+            "type": "string",
+            "example": "Four days in Cairo"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
       "PostDto": {
         "type": "object",
         "properties": {
@@ -22588,6 +22605,16 @@
             "format": "date-time",
             "type": "string",
             "example": "2026-11-15T10:15:30.000Z"
+          },
+          "itinerary": {
+            "nullable": true,
+            "description": "BLG-13: the author's itinerary attached to the post, shown only while it is public; null when none is attached or it is no longer public",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PostItineraryDto"
+              }
+            ]
           }
         },
         "required": [
@@ -22605,7 +22632,8 @@
           "isHidden",
           "body",
           "images",
-          "updatedAt"
+          "updatedAt",
+          "itinerary"
         ]
       },
       "UpdatePostDto": {
@@ -22653,10 +22681,10 @@
         "type": "object",
         "properties": {
           "itineraryId": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": "665f1c2b9b1e8a0012345678",
-            "description": "One of the author's own itineraries, or null to detach"
+            "description": "One of the author's own public itineraries, or null to detach"
           }
         },
         "required": [
