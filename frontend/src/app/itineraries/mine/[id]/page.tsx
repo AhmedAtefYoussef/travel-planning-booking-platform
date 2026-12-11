@@ -5,6 +5,7 @@ import { ArrowLeft, CalendarDays, MapPin, Wallet } from 'lucide-react';
 import { budgetPath } from '@/features/budgets';
 import {
   DayPlanner,
+  DownloadPdfLink,
   ItineraryActions,
   PrintButton,
   myItineraryPath,
@@ -89,6 +90,7 @@ export default async function MyItineraryPage({
             actions={
               <div className="flex flex-col items-start gap-3 sm:items-end">
                 <VisibilityBadge visibility={result.data.visibility} />
+                <DownloadPdfLink itineraryId={id} />
                 <PrintButton />
                 <Button asChild variant="outline" className="print:hidden">
                   <Link href={budgetPath(id) as Route}>

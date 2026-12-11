@@ -98,7 +98,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | HTL-22 | Mandatory | GET /api/hotels/:id/reservations | Karim | TRVL-64 | #109, #277 | Done |
 | HTL-23 | Mandatory | POST /api/hotel-bookings/:id/review; PATCH\|DELETE /api/reviews/:id | Karim | TRVL-65 | #112, #188 | Done |
 | HTL-24 | Mandatory | GET /api/hotels/:id/reviews | Karim | TRVL-66 | #112 | Done |
-| HTL-26 | Bonus | POST /api/reviews/:id/reply | Team | TRVL-122 | - | Not started |
+| HTL-26 | Bonus | POST /api/reviews/:id/reply; DELETE /api/reviews/:id/reply; frontend /moderator/hotel/reviews | Sandra | TRVL-122 | - | In progress |
 
 ## Payments & Policies
 
@@ -129,7 +129,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | ITN-25 | Mandatory | GET /api/itineraries/:id/hotels (brief maps it to ITN-09) | Sarah | TRVL-83 | #132, #254 | Done |
 | ITN-26 | Mandatory | GET /api/itineraries/:id/flights | Sarah | TRVL-84 | #132, #242, #255 | Done |
 | ITN-27 | Bonus | POST /api/itineraries/:id/bookings | Malak | TRVL-123 | #329 | Done |
-| ITN-28 | Bonus | GET /api/itineraries/:id/pdf | Sarah | TRVL-124 | #325 | Partial: print or save as PDF from the itinerary page (browser print dialog, print styles hide the site chrome and buttons); the GET /api/itineraries/:id/pdf endpoint is not built |
+| ITN-28 | Bonus | GET /api/itineraries/:id/pdf | Sarah | TRVL-124 | #325, #328 | Done |
 
 ## Blog
 
