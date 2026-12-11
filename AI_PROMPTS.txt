@@ -4305,3 +4305,14 @@ Investigate the intermittent CI failure in the hotel search e2e test and fix it.
 How the output was used:
 The failure was reproduced locally under CPU load with a Playwright trace. The DOM snapshot showed the second "Check-in cannot be in the past" alert inside React's hidden streaming container (div hidden id="S:0"), next to the client-rendered form, so users never see it, but the test's page-wide getByText counted it. The test now looks only inside the visible "Search hotels" form. No application code changed. Checked with 150 repeated runs under CPU load, all passing.
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, with Claude Opus 5.5 as advisor)
+Related Requirement: FLT-11
+Prompt:
+The flight search empty state says "No flights match"; the requirement says to show "no flights found". Fix the wording with the test first.
+How the output was used:
+The vitest assertion was changed to "No flights found" and failed; the title in search-results.tsx now reads "No flights found" (and "No outbound/return flights found" for round trips). Nothing else changed.
+================================================
