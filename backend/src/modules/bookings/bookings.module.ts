@@ -6,6 +6,7 @@ import {
   FLIGHT_BOOKINGS_LOOKUP,
   FLIGHT_PAYABLE_BOOKING,
   HOTEL_PAYABLE_BOOKING,
+  LINKABLE_BOOKINGS,
   PROVIDER_HOLDS,
   UPCOMING_BOOKINGS,
 } from '../../common/contracts';
@@ -53,7 +54,7 @@ import {
  *
  * Global so the contract tokens it provides reach the modules that inject them as optional:
  * UPCOMING_BOOKINGS (users, ACC-12), FLIGHT_BOOKINGS_LOOKUP (flights, FLT-05) and
- * FLIGHT_BOOKING_CANCELLATIONS (flights, FLT-06).
+ * FLIGHT_BOOKING_CANCELLATIONS (flights, FLT-06) and LINKABLE_BOOKINGS (budgets, ITN-27).
  */
 @Global()
 @Module({
@@ -94,6 +95,7 @@ import {
     { provide: UPCOMING_BOOKINGS, useExisting: BookingQueriesService },
     { provide: FLIGHT_BOOKINGS_LOOKUP, useExisting: BookingQueriesService },
     { provide: BOOKING_PROVIDERS, useExisting: BookingQueriesService },
+    { provide: LINKABLE_BOOKINGS, useExisting: BookingQueriesService },
     ProviderHoldsService,
     { provide: PROVIDER_HOLDS, useExisting: ProviderHoldsService },
     FlightCancellationsService,
@@ -104,6 +106,7 @@ import {
   ],
   exports: [
     BOOKING_PROVIDERS,
+    LINKABLE_BOOKINGS,
     PROVIDER_HOLDS,
     UPCOMING_BOOKINGS,
     FLIGHT_BOOKINGS_LOOKUP,

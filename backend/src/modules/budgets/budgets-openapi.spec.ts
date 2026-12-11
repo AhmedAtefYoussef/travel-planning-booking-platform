@@ -61,7 +61,7 @@ describe('Budgets OpenAPI document: ITN-21, ITN-18', () => {
     expect(
       checkOpenApi(
         doc as unknown as OpenApiLike,
-        new Set(['ITN-14', 'ITN-16', 'ITN-18', 'ITN-21']),
+        new Set(['ITN-14', 'ITN-16', 'ITN-18', 'ITN-21', 'ITN-27']),
       ),
     ).toEqual([]);
   });
