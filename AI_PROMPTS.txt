@@ -4259,5 +4259,5 @@ Related Requirement: ACC-12
 Prompt:
 Audit the repository against the requirements workbook, test the backend through Swagger and the frontend live, and fix what does not comply.
 How the output was used:
-The audit found that the deactivation notice on /account said reviews would be hidden, while the API keeps comments and reviews visible as "Deleted user" (ACC-12). I reproduced it live on /account, added a failing vitest, and changed the notice to say what the API does. No API change. The other audit findings are reported and tracked in Jira, not changed.
+The audit found that the deactivation notice on /account said reviews would be hidden, while the API keeps comments and reviews visible as "Deleted user" (ACC-12). I found it by tracing the code against the requirement, added a failing vitest, changed the notice to say what the API does, and then checked the new text live on /account. No API change. The other audit findings are reported and tracked in Jira, not changed.
 ================================================
