@@ -6,7 +6,12 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['eslint.config.mjs', '.dependency-cruiser.cjs', 'dist/**', 'coverage/**'],
+    ignores: [
+      'eslint.config.mjs',
+      '.dependency-cruiser.cjs',
+      'dist/**',
+      'coverage/**',
+    ],
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
@@ -31,6 +36,28 @@ export default tseslint.config(
       '@typescript-eslint/no-unsafe-argument': 'error',
       'no-console': ['error', { allow: ['warn', 'error'] }],
       'prettier/prettier': ['error', { endOfLine: 'lf' }],
+    },
+  },
+  {
+    // IsInt and Number.isInteger accept 1e20, which breaks $inc and money sums (PAY-04, ADR-0002): DTOs use
+    // IsWholeNumber and schemas use safeInteger from common/validation.
+    files: ['src/modules/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "Decorator > CallExpression[callee.name='IsInt']",
+          message:
+            'Use IsWholeNumber from common/validation: IsInt accepts 1e20.',
+        },
+        {
+          selector:
+            "CallExpression[callee.object.name='Number'][callee.property.name='isInteger']",
+          message:
+            'Use IsWholeNumber (DTOs) or safeInteger (schemas) from common/validation: Number.isInteger accepts 1e20.',
+        },
+      ],
     },
   },
   {

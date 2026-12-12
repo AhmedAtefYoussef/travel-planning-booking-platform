@@ -4636,3 +4636,14 @@ Decide what to do about the FLT-27 limits: no web screen, same airline only, one
 How the output was used:
 The advisor recommended keeping the API-only scope and the same-airline and one-change rules, and fixing the expiry case. I replaced the unique index with a partial one that counts only live changes and updated the test and docs.
 ================================================
+
+================================================
+Date: 2026-12-12
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, advisor Claude Opus 5.5)
+Related Requirement: GEN-13 (repository structure, brief 10.1)
+Prompt:
+Keep only the backend and frontend as the brief describes: remove everything else that is out of scope from the repository.
+How the output was used:
+Removed the git hooks, commit and staged-file linting, PR/issue templates and CODEOWNERS, the repo-level check scripts, CONTRIBUTING, SECURITY, the root package and the onboarding, process and setup docs. The Atlas setup moved into the README and the integer guard rail became a backend ESLint rule, which I checked rejects the bad pattern. Kept docs/requirements, docs/api, docs/architecture and docs/frontend because code comments and the matrix cite them.
+================================================
