@@ -94,4 +94,34 @@ describe('IntervalJob', () => {
     expect(job.tick).toHaveBeenCalledTimes(2);
     job.onApplicationShutdown();
   });
+
+  describe('runDueJobs (hosts that cannot keep timers alive)', () => {
+    it('runs only the jobs whose interval has passed, or every job when forced', async () => {
+      const job = new TestJob('development');
+      job.onApplicationBootstrap();
+      job.tick.mockClear();
+      const start = Date.now();
+
+      await IntervalJob.runDueJobs(false, start + INTERVAL - 1);
+      expect(job.tick).not.toHaveBeenCalled();
+
+      await IntervalJob.runDueJobs(false, start + INTERVAL);
+      expect(job.tick).toHaveBeenCalledTimes(1);
+
+      // The interval now counts from that run.
+      await IntervalJob.runDueJobs(false, start + INTERVAL + 10);
+      expect(job.tick).toHaveBeenCalledTimes(1);
+
+      await IntervalJob.runDueJobs(true, start + INTERVAL + 20);
+      expect(job.tick).toHaveBeenCalledTimes(2);
+      job.onApplicationShutdown();
+    });
+
+    it('forgets a job once it has shut down', async () => {
+      const job = new TestJob('test');
+      job.onApplicationShutdown();
+      await IntervalJob.runDueJobs(true);
+      expect(job.tick).not.toHaveBeenCalled();
+    });
+  });
 });

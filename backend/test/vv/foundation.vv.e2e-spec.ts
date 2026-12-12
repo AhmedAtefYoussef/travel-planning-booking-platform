@@ -988,6 +988,8 @@ describe('Backend enforcement and salted hashes (vv): GEN-13', () => {
     ).toEqual(
       [
         'GET /api/health',
+        // Vercel Cron: public to the guards, authenticated by the CRON_SECRET bearer inside the handler.
+        'GET /api/internal/jobs/run',
         'POST /api/auth/register',
         'POST /api/auth/login',
         'POST /api/auth/refresh',

@@ -82,20 +82,19 @@ export class LocalDiskUploadsService implements UploadsService {
     if (!spec) throw new Error(`Unknown upload entity ${target.entityType}`);
     const planned = this.check(files, target.existingCount, spec);
 
-    const dir = this.inside(spec.folder);
-    await mkdir(dir, { recursive: true });
-    // Every path this call may have created, recorded BEFORE its write: a write that fails midway can
-    // leave a partial (publicly servable) file, which must be removed too. remove() ignores ENOENT.
-    const written: string[] = [];
+    await this.prepare(spec.folder);
+    // Every file this call may have created, recorded BEFORE its write: a write that fails midway can
+    // leave a partial (publicly servable) file, which must be removed too. discard() ignores a missing one.
+    const written: { folder: string; file: string }[] = [];
     try {
       const stored: StoredImage[] = [];
       // One at a time, so that when a write fails every earlier one is known and can be removed.
       for (const { buffer, ext } of planned) {
         const imageId = randomUUID();
-        const path = this.inside(spec.folder, `${imageId}.${ext}`);
-        written.push(path);
+        const file = `${imageId}.${ext}`;
+        written.push({ folder: spec.folder, file });
         try {
-          await this.writeNew(path, buffer);
+          await this.put(spec.folder, file, buffer);
         } catch (err) {
           // EEXIST: `wx` refused because the file belongs to someone else; never delete it.
           if ((err as NodeJS.ErrnoException).code === 'EEXIST') written.pop();
@@ -108,7 +107,7 @@ export class LocalDiskUploadsService implements UploadsService {
       }
       return stored;
     } catch (err) {
-      await Promise.all(written.map((path) => this.remove(path)));
+      await Promise.all(written.map((w) => this.discard(w.folder, w.file)));
       throw err;
     }
   }
@@ -121,7 +120,24 @@ export class LocalDiskUploadsService implements UploadsService {
     const match = STORED_URL.exec(url);
     if (!match) return;
     const [, folder, id, ext] = match;
-    await this.remove(this.inside(folder, `${id}.${ext}`));
+    await this.discard(folder, `${id}.${ext}`);
+  }
+
+  /** Storage hooks: the disk here, another store in a subclass. */
+  protected async prepare(folder: string): Promise<void> {
+    await mkdir(this.inside(folder), { recursive: true });
+  }
+
+  protected async put(
+    folder: string,
+    file: string,
+    buffer: Buffer,
+  ): Promise<void> {
+    await this.writeNew(this.inside(folder, file), buffer);
+  }
+
+  protected async discard(folder: string, file: string): Promise<void> {
+    await this.remove(this.inside(folder, file));
   }
 
   /** Validates the batch; returns each file's bytes and extension, or throws 400 with every problem. */

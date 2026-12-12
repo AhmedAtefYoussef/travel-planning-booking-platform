@@ -13,6 +13,7 @@ import { DiagnosticsModule, diagnosticsEnabled } from './modules/diagnostics';
 import { FavouritesModule } from './modules/favourites';
 import { FlightsModule } from './modules/flights';
 import { HealthModule } from './modules/health';
+import { JobsModule } from './modules/jobs/jobs.module';
 import { HotelsModule } from './modules/hotels';
 import { ItinerariesModule } from './modules/itineraries';
 import { MailModule } from './modules/mail';
@@ -33,6 +34,7 @@ import { UsersModule } from './modules/users';
     DatabaseModule,
     CommonModule,
     HealthModule,
+    JobsModule,
     UsersModule,
     AuthModule,
     AuditModule,

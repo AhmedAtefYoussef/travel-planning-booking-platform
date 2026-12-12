@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { create, type Font } from 'fontkit';
-import PDFDocument from 'pdfkit';
+import type PDFKit from 'pdfkit';
 
 /**
  * Shared PDF text layout (FLT-23 e-ticket, ITN-28 itinerary export).
@@ -38,6 +38,19 @@ function loadFonts(): Record<keyof typeof FONT_FILES, LoadedFont> {
  */
 const SIMPLE_SCRIPT =
   /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Common}\p{Script=Inherited}]*$/u;
+
+/**
+ * pdfkit is loaded on first use, not at startup: its font dependency (fontkit) is an ES module, which
+ * serverless runtimes cannot require(), so loading it eagerly would stop the whole API from starting.
+ * import() reaches pdfkit's ES build; Jest's CommonJS sandbox has no import(), so tests use require().
+ */
+async function loadPdfKit(): Promise<typeof PDFKit> {
+  if (process.env.NODE_ENV === 'test') {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('pdfkit') as typeof PDFKit;
+  }
+  return (await import('pdfkit')).default;
+}
 
 /** True when both fonts have a glyph for every character and no shaping is needed (no control characters). */
 export function canPrint(text: string): boolean {
@@ -85,11 +98,12 @@ const STYLES: Record<
  * Lays styled text lines out as an A4 PDF, wrapping long lines and adding pages as needed. Pure apart
  * from reading the bundled fonts once: the lines in, the file out. Pass only text `canPrint` accepts.
  */
-export function renderTextPdf(
+export async function renderTextPdf(
   lines: readonly PdfLine[],
   info: PdfInfo,
 ): Promise<Buffer> {
   const { regular, bold } = loadFonts();
+  const PDFDocument = await loadPdfKit();
   return new Promise<Buffer>((resolve, reject) => {
     const doc = new PDFDocument({
       size: 'A4',

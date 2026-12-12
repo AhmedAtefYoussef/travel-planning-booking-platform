@@ -28,15 +28,41 @@ export interface JobTask {
 export abstract class IntervalJob
   implements OnApplicationBootstrap, OnApplicationShutdown
 {
+  /**
+   * Every job of this process. A host that cannot keep a timer alive between requests (serverless) calls
+   * runDueJobs() from a request or a cron instead of waiting for the timers.
+   */
+  private static readonly instances = new Set<IntervalJob>();
+
   protected readonly logger = new Logger(this.constructor.name);
   private timer?: NodeJS.Timeout;
+  private lastRunAt = 0;
 
   protected constructor(
     protected readonly config: ConfigService<EnvironmentVariables, true>,
     private readonly intervalMs: number,
     /** Prefix of a failure message, e.g. "Payment job" gives `Payment job "x" failed: ...`. */
     private readonly label: string,
-  ) {}
+  ) {
+    IntervalJob.instances.add(this);
+  }
+
+  /**
+   * Runs the tick of every job whose interval has passed since it last ran (all of them when `force`),
+   * and resolves when they are done. Never throws: a failing task is logged by its job.
+   */
+  static async runDueJobs(force = false, now = Date.now()): Promise<number> {
+    const due = [...IntervalJob.instances].filter(
+      (job) => force || now - job.lastRunAt >= job.intervalMs,
+    );
+    await Promise.all(due.map((job) => job.runTick(now)));
+    return due.length;
+  }
+
+  private runTick(now: number): Promise<unknown> {
+    this.lastRunAt = now;
+    return this.runAll(this.tasks());
+  }
 
   /** The tasks run on every tick, in parallel. */
   protected abstract tasks(): JobTask[];
@@ -53,15 +79,17 @@ export abstract class IntervalJob
 
   onApplicationBootstrap(): void {
     if (this.config.get('NODE_ENV', { infer: true }) === NodeEnv.Test) return;
+    this.lastRunAt = Date.now();
     void this.runAll(this.startupTasks());
     this.timer = setInterval(
-      () => void this.runAll(this.tasks()),
+      () => void this.runTick(Date.now()),
       this.intervalMs,
     );
     this.timer.unref();
   }
 
   onApplicationShutdown(): void {
+    IntervalJob.instances.delete(this);
     if (this.timer) clearInterval(this.timer);
   }
 
