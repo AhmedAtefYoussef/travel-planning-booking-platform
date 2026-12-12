@@ -37,6 +37,14 @@ export async function forgotPassword(email: string): Promise<string> {
   return result.message;
 }
 
+/** ACC-02: opens the emailed link's token; the link works once. */
+export async function verifyEmail(token: string): Promise<string> {
+  const result = await unwrap(
+    api.GET('/api/auth/verify-email', { params: { query: { token } } }),
+  );
+  return result.message;
+}
+
 export async function resetPassword(
   token: string,
   newPassword: string,

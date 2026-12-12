@@ -713,6 +713,142 @@
         "x-public": true
       }
     },
+    "/api/auth/verify-email": {
+      "get": {
+        "description": "The token from the verification email sent after registration (the link opens /verify-email, which calls this). It works once and for 24 hours; a newer link cancels the older one. A token that is unknown, used, replaced or expired returns 400 with a `token` field error. Until the email is verified the account can search and plan but cannot create a flight or hotel booking (403 EMAIL_NOT_VERIFIED). Registrations while SMTP (GEN-01-B) is not configured are not flagged, so a deployment without a mail server never blocks anyone.",
+        "operationId": "AuthController_verifyEmail",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "query",
+            "description": "The token from the verification link",
+            "schema": {
+              "example": "q3J1c2V0LXRva2VuLWZyb20tdGhlLWVtYWlsLWxpbms",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyEmailResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or malformed request (body contains fieldErrors, GEN-02)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (the per-IP rate limit, or simultaneous requests for one resource); retry after the Retry-After seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "ACC-02 (bonus) Verify my email with the emailed link",
+        "tags": [
+          "Auth"
+        ],
+        "x-public": true
+      }
+    },
+    "/api/auth/resend-verification": {
+      "post": {
+        "description": "For a logged-in account that has not verified its email: emails a new link and cancels the older one. Already verified: 409. SMTP not configured: 503. One IP may call this at most 10 times a minute (429).",
+        "operationId": "AuthController_resendVerification",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyEmailResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated or session expired\n\nNot authenticated or session expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not allowed (role, ownership or provider scope)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with current state (duplicate, inventory or lifecycle rule)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (the per-IP rate limit, or simultaneous requests for one resource); retry after the Retry-After seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access_token": []
+          },
+          {
+            "dev-user": []
+          }
+        ],
+        "summary": "ACC-02 (bonus) Send me a new verification link",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "description": "Works for users, admins and moderators. On success it sets two httpOnly, SameSite=Lax cookies (Secure when COOKIE_SECURE=true): `access_token` (JWT, JWT_ACCESS_TTL, path /) and `refresh_token` (random, stored hashed, JWT_REFRESH_TTL, path /api/auth). No token is ever returned in the body (ACC-19); the body has the profile and `homePath`, the role's home page. Unknown email or wrong password: 401 INVALID_CREDENTIALS \"Invalid email or password\". Suspended account (correct password): 403 ACCOUNT_SUSPENDED. ACC-05: the 5th consecutive wrong password locks the account for 15 minutes and returns 403 ACCOUNT_LOCKED with the minutes left; during the lock even the right password is refused. A successful login resets the counter. At most 5 logins of one account are checked at the same instant; extra simultaneous requests get 429 TOO_MANY_REQUESTS (no lock). One IP may call login and register at most 10 times a minute each (429 with Retry-After). In Swagger, after logging in, every \"Try it out\" call sends the cookie automatically.",
@@ -17567,6 +17703,7 @@
               "CANCELLATION_WINDOW_CLOSED",
               "CONTENT_ALREADY_HIDDEN",
               "EMAIL_ALREADY_REGISTERED",
+              "EMAIL_NOT_VERIFIED",
               "INVALID_CREDENTIALS",
               "SEAT_TAKEN",
               "PAYMENT_IN_PROGRESS",
@@ -17687,6 +17824,11 @@
             "example": false,
             "description": "True after an admin reset (ACC-07a) or for a new moderator (ACC-13)"
           },
+          "emailVerified": {
+            "type": "boolean",
+            "example": true,
+            "description": "ACC-02: false while the account must verify its email and has not yet (booking is blocked until it does). Always true for accounts that never had to verify."
+          },
           "assignedProvider": {
             "$ref": "#/components/schemas/AssignedProviderDto"
           },
@@ -17702,6 +17844,7 @@
           "role",
           "status",
           "mustChangePassword",
+          "emailVerified",
           "createdAt"
         ]
       },
@@ -17899,6 +18042,18 @@
           "email",
           "password",
           "acceptTerms"
+        ]
+      },
+      "VerifyEmailResponseDto": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Your email is verified. You can now book."
+          }
+        },
+        "required": [
+          "message"
         ]
       },
       "LoginDto": {

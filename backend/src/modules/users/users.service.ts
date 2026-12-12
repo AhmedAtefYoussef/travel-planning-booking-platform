@@ -59,6 +59,51 @@ export class UsersService {
     }
   }
 
+  /** ACC-02: from now on this account must verify its email before booking (a link was just emailed). */
+  async requireEmailVerification(userId: string): Promise<void> {
+    await this.users
+      .updateOne(
+        { _id: new Types.ObjectId(userId), emailVerifiedAt: null },
+        { $set: { emailVerificationRequired: true } },
+      )
+      .exec();
+  }
+
+  /**
+   * ACC-02: stamps the verification time once. Returns false when the account is gone or was already
+   * verified, so a link opened twice is harmless.
+   */
+  async markEmailVerified(userId: string, now: Date): Promise<boolean> {
+    const result = await this.users
+      .updateOne(
+        {
+          _id: new Types.ObjectId(userId),
+          emailVerifiedAt: { $exists: false },
+        },
+        { $set: { emailVerifiedAt: now } },
+      )
+      .exec();
+    return result.modifiedCount === 1;
+  }
+
+  /** ACC-02: what the resend endpoint needs about an account. */
+  async findVerificationState(userId: string): Promise<{
+    email: string;
+    name: string;
+    verified: boolean;
+  } | null> {
+    const user = await this.users
+      .findById(userId)
+      .select('email name emailVerificationRequired emailVerifiedAt')
+      .lean();
+    if (!user) return null;
+    return {
+      email: user.email,
+      name: user.name,
+      verified: !user.emailVerificationRequired || !!user.emailVerifiedAt,
+    };
+  }
+
   /** ACC-04: looks an account up by email (case-insensitive, emails are stored lowercased). */
   async findForLogin(email: string): Promise<LoginCandidate | null> {
     const user = await this.users

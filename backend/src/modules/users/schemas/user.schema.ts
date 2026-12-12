@@ -78,6 +78,18 @@ export class User {
   @Prop({ type: Date })
   termsAcceptedAt?: Date;
 
+  /**
+   * ACC-02: set when registration emailed a verification link (SMTP configured). Accounts without it
+   * (seeded admins and moderators, accounts made before ACC-02, registrations while SMTP is off) are
+   * never blocked.
+   */
+  @Prop({ type: Boolean, default: false })
+  emailVerificationRequired?: boolean;
+
+  /** ACC-02: when the user opened the emailed link. Booking needs this while verification is required. */
+  @Prop({ type: Date })
+  emailVerifiedAt?: Date;
+
   @Prop({
     type: String,
     enum: Object.values(Role),

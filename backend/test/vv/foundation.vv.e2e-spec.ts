@@ -990,6 +990,8 @@ describe('Backend enforcement and salted hashes (vv): GEN-13', () => {
         // ACC-07: a user who forgot the password is not logged in.
         'POST /api/auth/forgot-password',
         'POST /api/auth/reset-password',
+        // ACC-02: the emailed verification link is opened before login.
+        'GET /api/auth/verify-email',
         'GET /api/countries',
         'GET /api/cities',
         'GET /api/airports',
