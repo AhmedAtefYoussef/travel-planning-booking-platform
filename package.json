@@ -8,8 +8,7 @@
   },
   "scripts": {
     "prepare": "husky",
-    "commitlint": "commitlint",
-    "pr:open": "node .github/scripts/open-pr.mjs"
+    "commitlint": "commitlint"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

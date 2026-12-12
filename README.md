@@ -16,7 +16,7 @@ backend/            NestJS API (Milestone 1)
   src/common/       shared infrastructure: validation, errors, pagination, auth decorators, utils, contracts
   src/modules/      one folder per feature module: auth, users, flights, hotels, bookings, payments, reference,
                     audit, health and a development-only diagnostics module
-  scripts/          seed, db:check, OpenAPI generation and the Swagger contract checks used by CI
+  scripts/          seed, db:check, OpenAPI generation and the Swagger contract checks
 frontend/           Next.js app (Milestone 2)
 docs/requirements/  requirements.json (from the official workbook) and traceability.md
 docs/architecture/  ERD and architecture decision records (ADRs)
@@ -173,11 +173,11 @@ shows what is still open.
 
 ## Quality gate
 
-Run this in `backend/` before opening a pull request. CI runs the same checks:
+Run this in `backend/` before opening a pull request. These are the project's quality checks:
 
 ```bash
 npm run verify    # prettier, eslint (0 warnings), tsc, unit + e2e tests, build, Swagger contract, architecture rules
-npm run openapi:export   # after an endpoint or DTO change: CI fails when docs/api/openapi.json is stale
+npm run openapi:export   # after an endpoint or DTO change: keeps docs/api/openapi.json in step with the code
 ```
 
 And in `frontend/`:

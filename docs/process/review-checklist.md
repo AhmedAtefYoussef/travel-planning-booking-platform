@@ -5,7 +5,7 @@ The team leader (@AhmedAtefYoussef) is the only reviewer and the only person who
 ## 1. Shape of the PR
 1. **One requirement or one task.** Under about 800 changed lines, excluding `package-lock.json`.
 2. **Based on the latest `develop` and targeting `develop`.** It isn't stacked on another feature branch, and it doesn't repeat commits that belong to another open PR.
-3. **All 13 required checks are green** (including `fullstack-e2e`). Don't review a red PR; ask the author to fix CI first.
+3. **The author ran the local gate** (`npm run verify` in `backend/`; lint, typecheck, tests and build in `frontend/`) and it passed. Don't review a PR whose checks fail.
 4. **The PR updates its own bookkeeping:**
    - the template is filled in
    - `AI_PROMPTS.txt` has the entry, appended at the bottom
@@ -30,7 +30,7 @@ The team leader (@AhmedAtefYoussef) is the only reviewer and the only person who
 12. **The schema matches `docs/architecture/erd.md`,** or the PR updates the ERD.
 
 ## 4. Access control (ACC-11)
-13. **Guest routes are explicitly `@Public()`.** Everything else is protected. The CI job summary lists every public route; confirm each one.
+13. **Guest routes are explicitly `@Public()`.** Everything else is protected. Check the public-route list in `backend/test/vv/foundation.vv.e2e-spec.ts` and confirm each one.
 14. **Ownership and provider scope are checked in the service after loading the resource** (`assertOwner`, `assertProviderScope`). Check: another user, or another provider's moderator, gets 403.
 15. **Provider ids are never taken from the request body.** They come from `@CurrentUser().assignedProvider`.
 

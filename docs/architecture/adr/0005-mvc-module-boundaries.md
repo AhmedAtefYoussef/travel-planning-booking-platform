@@ -1,4 +1,4 @@
-# ADR-0005: MVC layering and feature-module boundaries enforced in CI
+# ADR-0005: MVC layering and feature-module boundaries enforced by `npm run arch:check`
 
 - Status: Accepted (Sprint 0).
 - Requirements: brief section 1.1 (MVC, feature-based NestJS modules), GEN-13.
@@ -10,7 +10,7 @@
 - Cross-cutting behaviour is global and registered once in `CommonModule`: validation pipe, error filter, auth and role guards, and the GEN-05 page-size middleware.
 
 ## Enforcement
-`backend/.dependency-cruiser.cjs` runs in the `architecture` CI job. It forbids:
+`backend/.dependency-cruiser.cjs` runs through `npm run arch:check`. It forbids:
 - controller to schema or Mongoose imports
 - reaching into another module's internals
 - `common` to `modules` imports

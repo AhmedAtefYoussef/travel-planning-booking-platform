@@ -4,7 +4,7 @@ The team leader created the shared Atlas cluster (a replica set, so transactions
 
 ## Every member
 1. Copy the template: `cp .env.example backend/.env`, then put your own `MONGODB_URI` and the shared secrets into `backend/.env`.
-   - `backend/.env` is gitignored, and CI fails any PR that contains an `.env` file.
+   - `backend/.env` is gitignored; never commit an `.env` file.
    - Never paste the URI into GitHub, group chats or AI tools (brief section 11.2d).
 2. From `backend/`, run `npm run db:check`. The expected output is:
    ```

@@ -9,4 +9,4 @@
   - [0004 Money and time zones](adr/0004-money-and-time-zones.md)
   - [0005 MVC module boundaries](adr/0005-mvc-module-boundaries.md)
 
-Module boundaries are enforced in CI by `backend/.dependency-cruiser.cjs` (see ADR-0005).
+Module boundaries are enforced by `npm run arch:check` with `backend/.dependency-cruiser.cjs` (see ADR-0005).
