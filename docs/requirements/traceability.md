@@ -38,7 +38,7 @@ Status values: `Not started`, `In progress`, `In review`, `Done`, `Partial: ...`
 | ACC-16 | Mandatory | PATCH /api/admin/accounts/:id/suspend\|reactivate (registered users) | Ahmed | TRVL-26 | #84 | Done |
 | ACC-17 | Mandatory | GET /api/admin/bookings | Karim | TRVL-27 | #110 | Done |
 | ACC-18 | Mandatory | admin seed script (npm run seed) | Abdelrahman | TRVL-108 | #41 | Done |
-| ACC-02 | Bonus | GET /api/auth/verify-email (single-use link, 24 h, hashed token); POST /api/auth/resend-verification; booking refused with 403 EMAIL_NOT_VERIFIED until verified; /verify-email page | Abdelrahman | TRVL-117 | #336 | Done |
+| ACC-02 | Bonus | GET /api/auth/verify-email (single-use link, 24 h, hashed token); POST /api/auth/resend-verification; booking refused with 403 EMAIL_NOT_VERIFIED until verified; /verify-email page | Ahmed | TRVL-117 | #336 | Done |
 | ACC-07 | Bonus | POST /api/auth/forgot-password (emailed single-use link, 30 min, hashed token, same answer for every email); POST /api/auth/reset-password (signs out every device); /forgot-password and /reset-password pages | Sarah | TRVL-118 | #334 | Done |
 | BON-01 | Bonus | GET /api/admin/analytics | Sarah | TRVL-126 | #327 | Done |
 
@@ -67,7 +67,7 @@ Status values: `Not started`, `In progress`, `In review`, `Done`, `Partial: ...`
 | FLT-29 | Mandatory | GET /api/flights/:id/bookings; GET /api/flights/:id/passengers/export | Karim | TRVL-46 | #109, #259 | Done |
 | FLT-30 | Mandatory | flight status lifecycle (scheduled job + FLT-06) | Joudy | TRVL-107 | #14 | Done |
 | FLT-27 | Bonus | PATCH /api/flight-bookings/:id/change-flight | Team | TRVL-120 | - | Not started |
-| FLT-28 | Bonus | GET /api/flight-bookings/:id/seats (seat map); PATCH /api/flight-bookings/:id/seat (409 SEAT_TAKEN; unique indexes make it race-safe) | Abdelrahman | TRVL-121 | #337 | Partial: backend only, no frontend seat picker yet |
+| FLT-28 | Bonus | GET /api/flight-bookings/:id/seats (seat map); PATCH /api/flight-bookings/:id/seat (409 SEAT_TAKEN; unique indexes make it race-safe) | Ahmed | TRVL-121 | #337 | Partial: backend only, no frontend seat picker yet |
 
 ## Hotels
 

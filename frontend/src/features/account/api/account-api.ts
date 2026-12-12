@@ -37,6 +37,12 @@ export async function forgotPassword(email: string): Promise<string> {
   return result.message;
 }
 
+/** ACC-02: asks for a new verification link; the older one stops working. */
+export async function resendVerification(): Promise<string> {
+  const result = await unwrap(api.POST('/api/auth/resend-verification'));
+  return result.message;
+}
+
 /** ACC-02: opens the emailed link's token; the link works once. */
 export async function verifyEmail(token: string): Promise<string> {
   const result = await unwrap(
