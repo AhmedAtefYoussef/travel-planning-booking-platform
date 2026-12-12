@@ -11,6 +11,4 @@ evaluated through Swagger).
 
 `openapi.json` is the committed contract, and the frontend generates its typed API client from it (`npm run api:types`).
 Refresh it with `npm run openapi:export` (in `backend/`) in the same PR that changes an endpoint or DTO: the
-`openapi-contract` CI job generates the document from the code (`npm run openapi:generate`), checks it
-(`npm run openapi:check`) and **fails when this file differs from it**, listing the operations that changed. The
-generated document is also published as the `openapi` workflow artifact.
+`npm run openapi:generate` builds the document from the code and `npm run openapi:check` verifies its contract rules; `npm run openapi:export` writes it to `openapi.json` here, so keep it committed whenever an endpoint or DTO changes.

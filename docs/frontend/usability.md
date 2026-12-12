@@ -69,7 +69,7 @@ navigation (GEN-14), feedback and responsive layout (GEN-16), design system (GEN
 | Icon buttons have names screen readers read ("Remove tier 2", "Edit Economy cabin"); icons are `aria-hidden`; the refund preview is announced as it changes (`aria-live`). | `PolicyForms`, [`cabins-editor.tsx`](../../frontend/src/features/airline-dashboard/ui/cabins-editor.tsx) |
 | The passenger list downloads with one click (**Export passengers (CSV)**). | `FlightBookings` |
 
-These flows run in CI end to end in [`airline-dashboard.spec.ts`](../../frontend/e2e/airline-dashboard.spec.ts): profile and flight list, a duplicate flight number and arrival-before-departure on their fields, baggage and refund tiers, and create flight → add and edit a cabin → bookings → cancel after confirming.
+These flows run end to end (Playwright) in [`airline-dashboard.spec.ts`](../../frontend/e2e/airline-dashboard.spec.ts): profile and flight list, a duplicate flight number and arrival-before-departure on their fields, baggage and refund tiers, and create flight → add and edit a cabin → bookings → cancel after confirming.
 
 ## Verified (6 December 2026)
 

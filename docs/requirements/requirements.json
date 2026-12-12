@@ -1,6 +1,6 @@
 {
   "source": "Technical Requirements.xlsx (official workbook, Software Project I Winter 2026)",
-  "note": "Generated from the authoritative workbook. Do not hand-edit: regenerate if the workbook changes. Used by CI to validate requirement IDs cited in PRs and Swagger summaries.",
+  "note": "Generated from the authoritative workbook. Do not hand-edit: regenerate if the workbook changes. Used to validate requirement IDs cited in PRs and Swagger summaries.",
   "counts": {
     "mandatory": 104,
     "bonus": 11
