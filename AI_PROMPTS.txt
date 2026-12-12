@@ -4647,3 +4647,14 @@ Keep only the backend and frontend as the brief describes: remove everything els
 How the output was used:
 Removed the git hooks, commit and staged-file linting, PR/issue templates and CODEOWNERS, the repo-level check scripts, CONTRIBUTING, SECURITY, the root package and the onboarding, process and setup docs. The Atlas setup moved into the README and the integer guard rail became a backend ESLint rule, which I checked rejects the bad pattern. Kept docs/requirements, docs/api, docs/architecture and docs/frontend because code comments and the matrix cite them.
 ================================================
+
+================================================
+Date: 2026-12-12
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, advisor Claude Opus 5.5)
+Related Requirement: All endpoints (live verification)
+Prompt:
+Run the application live, in the browser and over HTTP, and check that every API endpoint meets the requirements. Then remove the test data.
+How the output was used:
+I exercised the running backend and frontend against Atlas and Stripe test mode (card payment, webhook, change flight, refund) and recorded each check in docs/requirements/live-run-2026-12.md. Eight checks that failed because of mistakes in my test script were rerun with the right input and the report says so. I listed what could not be verified live (hotel reviews, email links, admin screens, diagnostics routes) instead of simulating it. All ZZLIVE test records, their uploads and sessions were then deleted from Atlas.
+================================================
