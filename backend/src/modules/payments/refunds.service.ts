@@ -160,6 +160,9 @@ export class RefundsServiceImpl
     // Several refunds can share one PaymentIntent (FLT-27: a fare refund, then a cancellation), but
     // together, unless one failed, they never exceed what was paid.
     {
+      // Sum what the payment has already been refunded in OTHER slots (a FAILED refund returned nothing,
+      // so it does not count). This request's own slot is excluded: a repeat of the same request finds its
+      // existing refund through the upsert below and must not count against itself.
       const [others] = await this.refunds
         .aggregate<{ total: number }>([
           {
@@ -178,6 +181,8 @@ export class RefundsServiceImpl
         ])
         .session(session ?? null)
         .exec();
+      // Read in the caller's transaction, so the total and the write below share one snapshot. Each
+      // cancellation takes its slot on its own booking, which is the only one that can refund it.
       if ((others?.total ?? 0) + quote.amountMinor > payment.amountMinor) {
         throw new Error(
           `The refund for ${what} would take the refunds of payment ${payment.id} above the ${payment.amountMinor} paid`,

@@ -357,6 +357,8 @@ export class PaymentsService implements PaymentIntents {
         'Invalid Stripe signature',
       );
     }
+    // Only a body whose HMAC matched is parsed; from here the event is trusted, and every handler below
+    // records its event id in the same transaction so a redelivery is a no-op (EventReplay).
     const event = parseEvent(rawBody);
     try {
       switch (event.type) {
@@ -388,6 +390,7 @@ export class PaymentsService implements PaymentIntents {
           return await this.inTransaction(event, () => Promise.resolve());
       }
     } catch (e) {
+      // An already-processed event is answered 200 so Stripe stops retrying it.
       if (e instanceof EventReplay) return;
       this.logger.error(
         `Stripe event ${event.id} (${event.type}) failed; Stripe will redeliver it`,

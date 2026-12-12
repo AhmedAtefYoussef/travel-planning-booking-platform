@@ -304,6 +304,7 @@ export class FlightBookingsService implements PayableBooking {
     for (const { _id } of due) {
       const id = _id.toHexString();
       try {
+        // One transaction per booking: the status change and the seat release commit together or not at all.
         const moved = await runInTransaction(
           this.connection,
           async (session) => {
@@ -312,8 +313,11 @@ export class FlightBookingsService implements PayableBooking {
               id,
               BookingStatus.PendingPayment,
               BookingStatus.Expired,
+              // Re-checked inside the update: a payment that confirmed this booking since the read above
+              // has already left PENDING_PAYMENT, so this matches nothing and the seats stay sold.
               { where: { holdExpiresAt: { $lte: now } }, session },
             );
+            // Only the run that won the transition releases seats; a concurrent run gets false and skips.
             if (done) await this.releaseAll(id, session);
             return done;
           },

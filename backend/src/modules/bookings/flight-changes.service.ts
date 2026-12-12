@@ -445,6 +445,7 @@ export class FlightChangesService implements PayableBooking {
         'The booking is no longer confirmed on the flight it was changed from',
       );
     }
+    // Replace only the changed leg; a round trip keeps its other leg untouched.
     const segments = booking.segments.map((s, i) =>
       i === change.segmentIndex ? change.newSegment : s,
     );
@@ -461,6 +462,9 @@ export class FlightChangesService implements PayableBooking {
       endsAt: segments[segments.length - 1].arrivalUtc,
     };
     if (airlines) set['policySnapshot.airlines'] = airlines;
+    // The swap is one conditional update: it only matches while the booking is still Confirmed and still on
+    // the old flight, so a cancellation or a second change racing this one leaves exactly one winner and the
+    // booking is never half changed.
     const swapped = await this.bookings
       .updateOne(
         {
