@@ -15,16 +15,17 @@ Function). MongoDB stays on Atlas and payments on Stripe test mode.
   `GET /api/internal/jobs/run` as a backstop (Hobby allows one run a day). With no traffic nothing runs: an
   expired hold is cleared by the next visitor's request, not on the minute. `CRON_SECRET` must be set, or the
   endpoint answers 401.
-- **Rate limits** count visitors by `X-Forwarded-For`. Vercel's rewrite is one hop in front of the API's own
-  Vercel edge, so `TRUST_PROXY=2` is used. A caller that reaches the API URL directly can put a forged address
-  first and dodge its own per-IP limit; logins and data access still need credentials.
+- **Rate limits** count visitors by `X-Forwarded-For`. Vercel replaces that header with the address it saw, so
+  `TRUST_PROXY=1` is used. Measured on the live deployment: requests with different forged `X-Forwarded-For`
+  values shared one counter, and the counter was the same whether the request came straight to the API or
+  through the frontend's `/api` rewrite, so a forged header cannot dodge a limit.
 
 ## Order
 
 1. Create both projects (`backend` and `frontend` as root directories, no Git connection needed) and note
    their production URLs.
 2. API environment (production): `NODE_ENV=production`, `COOKIE_SECURE=true`, `AUTH_STUB=false`,
-   `UPLOAD_STORAGE=mongo`, `UPLOAD_DIR=/tmp/uploads`, `TRUST_PROXY=2`, `PLATFORM_CURRENCY=USD`,
+   `UPLOAD_STORAGE=mongo`, `UPLOAD_DIR=/tmp/uploads`, `TRUST_PROXY=1`, `PLATFORM_CURRENCY=USD`,
    `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL`, `SESSION_IDLE_MINUTES`, `FX_API_BASE_URL`, `CORS_ORIGINS` and `APP_URL`
    (the frontend origin), and the secrets `MONGODB_URI`, `JWT_SECRET`, `CRON_SECRET`, `STRIPE_SECRET_KEY`,
    `STRIPE_WEBHOOK_SECRET`, `FX_API_KEY`, `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD`.
