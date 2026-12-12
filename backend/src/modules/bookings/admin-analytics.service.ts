@@ -45,6 +45,8 @@ const rowOf = (type: ProviderType, providerId: unknown, name: unknown) => ({
   status: 1,
   totalMinor: 1,
   refundId: 1,
+  // FLT-27: the refund of a separately paid fare difference (flights only; missing on hotels).
+  extraRefundId: 1,
 });
 
 /**
@@ -108,6 +110,14 @@ export class AdminAnalyticsService {
         },
       },
       {
+        $lookup: {
+          from: REFUNDS_COLLECTION,
+          localField: 'extraRefundId',
+          foreignField: '_id',
+          as: 'extraRefund',
+        },
+      },
+      {
         $group: {
           _id: { type: '$type', id: '$providerId' },
           name: { $first: '$name' },
@@ -124,7 +134,7 @@ export class AdminAnalyticsService {
                 $map: {
                   input: {
                     $filter: {
-                      input: '$refund',
+                      input: { $concatArrays: ['$refund', '$extraRefund'] },
                       cond: { $ne: ['$$this.status', RefundStatus.Failed] },
                     },
                   },

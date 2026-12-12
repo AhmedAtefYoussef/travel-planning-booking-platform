@@ -114,11 +114,21 @@ export async function cancelConfirmedBooking(
       session,
     );
     if (p.extraRefund) {
-      // Same reason and transaction; the booking's refund block shows the main refund only.
-      await deps.refunds.refundFor(
+      // Same reason and transaction. `refundId` keeps the main refund; the extra one is linked beside it so
+      // the booking's totals (details, analytics) can add the two.
+      const extra = await deps.refunds.refundFor(
         { ...p.extraRefund, userId: p.userId, reason: p.reason },
         session,
       );
+      if (extra) {
+        await deps.model
+          .updateOne(
+            { _id: p.bookingId },
+            { $set: { extraRefundId: new Types.ObjectId(extra.refundId) } },
+            { session },
+          )
+          .exec();
+      }
     }
     if (refund) {
       await deps.model

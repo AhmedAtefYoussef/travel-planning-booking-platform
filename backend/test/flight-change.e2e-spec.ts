@@ -283,6 +283,22 @@ describe('Flight change (e2e): FLT-27', () => {
     ]);
     expect(extra.map((r) => r.amountMinor)).toEqual([15_000]);
     expect(await seatsLeft(dearer.flightId)).toBe(dearBefore);
+
+    // BON-01: revenue counts both payments and both refunds: paid 130000, refunded 65000.
+    const admin = await loginAs(app, Role.Admin);
+    const day = new Date().toISOString().slice(0, 10);
+    const report = await http()
+      .get(`/api/admin/analytics?from=${day}&to=${day}`)
+      .set('Cookie', admin.cookie)
+      .expect(200);
+    const row = (
+      report.body.providers as {
+        id: string;
+        grossMinor: number;
+        refundedMinor: number;
+      }[]
+    ).find((p) => p.id === airlineId);
+    expect(row).toMatchObject({ grossMinor: 130_000, refundedMinor: 65_000 });
   });
 
   it('a lower fare swaps at once and refunds the difference to the original payment; cancelling later stays within what was paid', async () => {
@@ -424,5 +440,28 @@ describe('Flight change (e2e): FLT-27', () => {
     );
     const late = await refundsOf(payment._id);
     expect(late.map((r) => r.amountMinor)).toEqual([30_000]);
+    // Known limit, stated in the demo script: the expired attempt used up the booking's one change.
+    const retry = await change(owner, id, cheaper).expect(409);
+    expect((retry.body as { code: string }).code).toBe('CHANGE_ALREADY_USED');
+  });
+
+  it('when the airline cancels the new flight after a paid change, both payments are refunded in full (FLT-06)', async () => {
+    const newer = await flightOf('KG406', '26', 130_000);
+    const booking = await confirmed(owner);
+    const id = booking._id.toHexString();
+    const res = await change(owner, id, newer).expect(200);
+    const extra = await pay(owner, 'FLIGHT_CHANGE', res.body.id as string);
+    await http()
+      .post(`/api/flights/${newer.flightId}/cancel`)
+      .set('x-dev-user', mod)
+      .expect(200);
+    const after = (await bookings.findById(id).lean())!;
+    expect(after.status).toBe(BookingStatus.Cancelled);
+    expect(
+      (await refundsOf(after.paymentId!)).map((r) => r.amountMinor),
+    ).toEqual([BASE_FARE]);
+    expect((await refundsOf(extra._id)).map((r) => r.amountMinor)).toEqual([
+      30_000,
+    ]);
   });
 });
