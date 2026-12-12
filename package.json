@@ -8,7 +8,8 @@
   },
   "scripts": {
     "prepare": "husky",
-    "commitlint": "commitlint"
+    "commitlint": "commitlint",
+    "check:guardrails": "node scripts/check-guardrails.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

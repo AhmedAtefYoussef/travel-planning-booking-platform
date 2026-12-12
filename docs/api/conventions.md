@@ -33,7 +33,7 @@ These rules came out of the flights review (PRs #11 and #18). Each one fixed a r
 | `validate: safeInteger('<field>')` in a `@Prop` | `Number.isInteger`, a local `integer()` helper | The same rule on the schema side. |
 | `runValidators: true` on every `findOneAndUpdate` / `updateOne` | the default | Schema validators are skipped on updates without it. They never run on `$inc`, so also guard the value in the filter (`{ seatsAvailable: { $gte: n } }`). |
 
-`npm run arch:check` and ESLint flag `@IsInt(` or `Number.isInteger(` under `backend/src/modules/` (rule `no-unsafe-integer-check`).
+`npm run check:guardrails` (repository root) flags `@IsInt(` or `Number.isInteger(` under `backend/src/modules/` (rule `no-unsafe-integer-check`).
 
 ## Lists (GEN-05)
 - Query DTOs extend `PaginationQueryDto`, which accepts `page` only (digits only). The page size is fixed at 10. A global middleware returns 400 for `limit`, `pageSize` or `perPage` (any casing or snake_case) on any route.

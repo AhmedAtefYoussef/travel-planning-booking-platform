@@ -141,6 +141,9 @@ export class FlightSeatsService {
         [{ field: 'seat', message: 'this seat does not exist in the cabin' }],
       );
     }
+    // The index comes from the stored passenger list, not from the request, so no request value
+    // reaches the query unchecked (CodeQL js/sql-injection).
+    const passengerIndex = booking.passengers.indexOf(passenger);
     await this.releaseStale(segment.flightId, segment.cabinId, now);
     try {
       await this.seats
@@ -148,7 +151,7 @@ export class FlightSeatsService {
           {
             bookingId: booking._id,
             flightId: segment.flightId,
-            passengerIndex: dto.passengerIndex,
+            passengerIndex,
           },
           { $set: { cabinId: segment.cabinId, seat: dto.seat } },
           { upsert: true },
