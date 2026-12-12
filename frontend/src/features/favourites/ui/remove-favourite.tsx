@@ -2,15 +2,14 @@
 
 import { HeartOff } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
 import { toast } from 'sonner';
 import { describeApiError } from '@/shared/api/describe-error';
 import { Button } from '@/shared/ui/button';
-import { Spinner } from '@/shared/ui/spinner';
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { removeFavourite } from '../api/favourites-api';
 import type { FavouriteType } from '../model/favourites';
 
-/** BON-02: takes one item off the favourites page, then re-renders the list. */
+/** BON-02: takes one item off the favourites page after a confirmation (GEN-03), then re-renders the list. */
 export function RemoveFavourite({
   type,
   id,
@@ -21,31 +20,34 @@ export function RemoveFavourite({
   name: string;
 }) {
   const router = useRouter();
-  const [pending, setPending] = useState(false);
-
   async function remove() {
-    setPending(true);
     try {
       await removeFavourite(type, id);
       toast.success('Removed from your favourites.');
       router.refresh();
     } catch (error) {
       toast.error(describeApiError(error).message);
-      setPending(false);
     }
   }
 
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      onClick={remove}
-      disabled={pending}
-      aria-label={`Remove ${name} from favourites`}
-    >
-      {pending ? <Spinner label="Removing" /> : <HeartOff aria-hidden="true" />}
-      Remove
-    </Button>
+    <ConfirmDialog
+      title="Remove from favourites?"
+      description={`${name} will be taken off your favourites list. You can add it again later.`}
+      confirmLabel="Remove"
+      destructive
+      onConfirm={remove}
+      trigger={
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={`Remove ${name} from favourites`}
+        >
+          <HeartOff aria-hidden="true" />
+          Remove
+        </Button>
+      }
+    />
   );
 }

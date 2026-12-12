@@ -85,7 +85,7 @@ export function HotelReviews({ reviews, hrefFor }: HotelReviewsProps) {
                     aria-hidden="true"
                     className={
                       n <= review.rating
-                        ? 'size-4 fill-current text-amber-500'
+                        ? 'size-4 fill-current text-warning'
                         : 'size-4 text-muted-foreground'
                     }
                   />
