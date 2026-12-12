@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/api/errors';
@@ -165,6 +165,11 @@ describe('RemoveFavourite (BON-02)', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Remove Nile View from favourites' }),
     );
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Remove',
+      }),
+    );
     expect(apiMocks.removeFavourite).toHaveBeenCalledWith('HOTEL', HOTEL);
     await waitFor(() => expect(refresh).toHaveBeenCalled());
   });
@@ -177,10 +182,28 @@ describe('RemoveFavourite (BON-02)', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Remove Nile View from favourites' }),
     );
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Remove',
+      }),
+    );
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(refresh).not.toHaveBeenCalled();
     expect(
       screen.getByRole('button', { name: 'Remove Nile View from favourites' }),
     ).toBeEnabled();
+  });
+
+  it('asks first and removes nothing when the user cancels (GEN-03)', async () => {
+    render(<RemoveFavourite type="HOTEL" id={HOTEL} name="Nile View" />);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Remove Nile View from favourites' }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Cancel',
+      }),
+    );
+    expect(apiMocks.removeFavourite).not.toHaveBeenCalled();
   });
 });

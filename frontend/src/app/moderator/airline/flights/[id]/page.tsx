@@ -22,6 +22,7 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { PageHeader } from '@/shared/ui/page-header';
+import { BackLink } from '@/shared/ui/back-link';
 
 export const metadata: Metadata = {
   title: 'Manage flight',
@@ -48,6 +49,7 @@ export default async function ManageFlightPage({
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8">
+      <BackLink href={base}>Back to flights</BackLink>
       <PageHeader
         title={`Flight ${flight.flightNumber}`}
         description={`${flight.departure.airport} → ${flight.arrival.airport} · departs ${formatInZone(flight.departure.utc, flight.departure.timeZone)}`}

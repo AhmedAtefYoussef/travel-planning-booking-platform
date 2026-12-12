@@ -97,7 +97,7 @@ export function FavouriteButton({
     >
       <Heart
         aria-hidden="true"
-        className={cn(saved && 'fill-current text-red-600')}
+        className={cn(saved && 'fill-current text-destructive')}
       />
       {saved ? 'Saved' : 'Save'}
     </Button>
