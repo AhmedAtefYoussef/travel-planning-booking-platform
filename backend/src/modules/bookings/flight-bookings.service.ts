@@ -23,6 +23,7 @@ import {
   type PayableSnapshot,
   REFUNDS_SERVICE,
   RefundReason,
+  RefundStatus,
   type RefundQuote,
   type RefundRecord,
   type RefundsService,
@@ -243,9 +244,44 @@ export class FlightBookingsService implements PayableBooking {
     // PAY-03: the refund block, read through REFUNDS_SERVICE (never the payments module).
     return toDto(
       booking,
-      await this.refunds.summaryFor(BookingType.Flight, booking.id),
+      await this.refundBlock(booking),
       await this.zonesOf(booking.segments),
     );
+  }
+
+  /**
+   * PAY-03, FLT-27: the booking's cancellation refund. A fare difference paid for a change has its own
+   * payment and refund (its own slot), so after a cancellation the block adds the two, matching the
+   * refund-quote the user accepted. A change that was refunded (lower fare) is not part of this block.
+   */
+  private async refundBlock(booking: FlightBookingDocument) {
+    const main = await this.refunds.summaryFor(BookingType.Flight, booking.id);
+    if (!main || booking.status !== BookingStatus.Cancelled) return main;
+    const change = await this.changes
+      .findOne({
+        bookingId: booking._id,
+        status: BookingStatus.Confirmed,
+        differenceMinor: { $gt: 0 },
+      })
+      .lean()
+      .exec();
+    const extra = change
+      ? await this.refunds.summaryFor(
+          BookingType.FlightChange,
+          change._id.toHexString(),
+        )
+      : null;
+    if (!extra) return main;
+    const statuses = [main.status, extra.status];
+    return {
+      ...main,
+      amountMinor: main.amountMinor + extra.amountMinor,
+      status: statuses.includes(RefundStatus.Failed)
+        ? RefundStatus.Failed
+        : statuses.includes(RefundStatus.Pending)
+          ? RefundStatus.Pending
+          : RefundStatus.Refunded,
+    };
   }
 
   /**

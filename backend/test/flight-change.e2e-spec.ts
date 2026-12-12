@@ -5,12 +5,13 @@ import { Model, Types } from 'mongoose';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { Role } from '../src/common/auth/auth.types';
-import { BookingStatus } from '../src/common/contracts';
+import { BookingStatus, NotificationType } from '../src/common/contracts';
 import { FlightBooking } from '../src/modules/bookings';
 import { FlightChangesService } from '../src/modules/bookings/flight-changes.service';
 import { FlightChange } from '../src/modules/bookings/schemas/flight-change.schema';
 import { SeatAssignment } from '../src/modules/bookings/schemas/seat-assignment.schema';
 import { Flight } from '../src/modules/flights';
+import { Notification } from '../src/modules/notifications';
 import { Payment, Refund } from '../src/modules/payments';
 import { STRIPE_GATEWAY } from '../src/modules/payments/stripe-gateway';
 import { signStripePayload } from '../src/modules/payments/stripe-signature';
@@ -42,6 +43,7 @@ describe('Flight change (e2e): FLT-27', () => {
   let changes: Model<FlightChange>;
   let seatDocs: Model<SeatAssignment>;
   let flights: Model<Flight>;
+  let notifications: Model<Notification>;
   let owner: LoggedIn;
   let stranger: LoggedIn;
   let mod: string;
@@ -179,6 +181,7 @@ describe('Flight change (e2e): FLT-27', () => {
     changes = app.get(getModelToken(FlightChange.name));
     seatDocs = app.get(getModelToken(SeatAssignment.name));
     flights = app.get(getModelToken(Flight.name));
+    notifications = app.get(getModelToken(Notification.name));
     await app.get(ReferenceSeedService).seed(loadReferenceDataset(DATA_DIR));
     owner = await loginAs(app, Role.User);
     stranger = await loginAs(app, Role.User);
@@ -262,10 +265,17 @@ describe('Flight change (e2e): FLT-27', () => {
     expect((again.body as { code: string }).code).toBe('CHANGE_ALREADY_USED');
 
     // Cancelling now refunds each payment in its own slot (50% tier), never more than was paid.
-    await http()
+    const quoted = await http()
+      .get(`/api/flight-bookings/${id}/refund-quote`)
+      .set('Cookie', owner.cookie)
+      .expect(200);
+    expect(quoted.body.amountMinor).toBe(65_000);
+    const cancelled = await http()
       .post(`/api/flight-bookings/${id}/cancel`)
       .set('Cookie', owner.cookie)
       .expect(200);
+    // The refund shown on the booking is the sum of the two, as quoted.
+    expect(cancelled.body.refund.amountMinor).toBe(quoted.body.amountMinor);
     const original = (await payments.findById(after.paymentId).lean())!;
     const extra = await refunds.find({ paymentId: payment._id }).lean();
     expect((await refundsOf(original._id)).map((r) => r.amountMinor)).toEqual([
@@ -291,6 +301,15 @@ describe('Flight change (e2e): FLT-27', () => {
     expect(after.totalMinor).toBe(90_000);
     const fare = (await refundsOf(after.paymentId!)).map((r) => r.amountMinor);
     expect(fare).toEqual([10_000]);
+    // The notice for a change refund points at the bookings list, not at a page for the change id.
+    const notice = await notifications
+      .findOne({
+        userId: new Types.ObjectId(owner.userId),
+        type: NotificationType.RefundIssued,
+      })
+      .sort({ createdAt: -1 })
+      .lean();
+    expect(notice?.link).toBe('/bookings');
 
     await http()
       .post(`/api/flight-bookings/${id}/cancel`)

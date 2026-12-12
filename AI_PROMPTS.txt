@@ -4592,3 +4592,14 @@ Build the flight change feature without changing any database index: higher fare
 How the output was used:
 Claude designed the change as its own payable with its own payment and refund slot, added a refund cap per payment and per-payment refunds on cancellation, and wrote unit and e2e tests (higher, lower, equal fare, refusals, race, expiry and late payment). I reviewed the diff; the live Stripe test-mode run is reported separately.
 ================================================
+
+================================================
+Date: 2026-12-12
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, advisor Claude Opus 5.5)
+Related Requirement: FLT-27, PAY-03
+Prompt:
+After the live Stripe run, review FLT-27 for gaps: refund totals, notice links, demo steps.
+How the output was used:
+The advisor spotted that the booking's refund block disagreed with the quote after a paid change, and that change refunds would link to a page that does not exist. I fixed both, added e2e checks, and wrote the demo steps.
+================================================

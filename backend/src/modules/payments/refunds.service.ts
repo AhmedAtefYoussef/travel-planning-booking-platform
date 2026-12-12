@@ -622,16 +622,25 @@ function fromStripe(status: string | undefined): RefundStatus {
 }
 
 function what(refund: RefundDocument): string {
-  return refund.bookingType === BookingType.Flight
-    ? 'flight booking'
-    : 'hotel reservation';
+  return refund.bookingType === BookingType.Hotel
+    ? 'hotel reservation'
+    : 'flight booking';
 }
 
+/**
+ * Where the notice points. A flight change (FLT-27) has no page of its own (its id is not a booking id), so
+ * its refunds link to the user's bookings list instead of a 404.
+ */
 function link(refund: RefundDocument): string {
   const id = refund.bookingId.toHexString();
-  return refund.bookingType === BookingType.Flight
-    ? `/bookings/flights/${id}`
-    : `/bookings/hotels/${id}`;
+  switch (refund.bookingType) {
+    case BookingType.Flight:
+      return `/bookings/flights/${id}`;
+    case BookingType.FlightChange:
+      return '/bookings';
+    default:
+      return `/bookings/hotels/${id}`;
+  }
 }
 
 function money(refund: RefundDocument): string {

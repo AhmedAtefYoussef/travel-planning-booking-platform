@@ -139,6 +139,28 @@ hold expires on its own and the seats return to the inventory.
 Error cases: a hold for more seats than are left gives 409; a missing field
 gives 400 `VALIDATION_FAILED` with one `fieldErrors` entry per field.
 
+### Change a confirmed flight (FLT-27, bonus)
+
+Run this after step 14, before any cancellation, with a second flight of the same airline, route and cabin on another
+day (`{flight2Id}`, `{cabin2Id}`; create it as the airline moderator with `POST /api/flights` and
+`POST /api/flights/{id}/cabins`). There is no screen for this in the web app: use Swagger and the Stripe CLI.
+Rules: one change per booking; same route, cabin class and airline; the new flight must not have departed; the
+fare difference is priced at today's fares for the same passengers.
+
+| # | Call | Body or query | Expect |
+|---|---|---|---|
+| 1 | `PATCH /api/flight-bookings/{bookingId}/change-flight` | `{"flightId":"{flight2Id}","cabinId":"{cabin2Id}"}` | 200. A dearer flight: `PENDING_PAYMENT`, `differenceMinor` > 0, the new seats held 10 minutes; keep `id` as `{changeId}`. A cheaper or equal flight: `CONFIRMED` at once, and a cheaper one also returns a `refundId` (PAY-03) |
+| 2 | `POST /api/payments` | `{"bookingType":"FLIGHT_CHANGE","bookingId":"{changeId}"}` | 201, a `paymentIntentId` for the difference only (dearer flight only) |
+| 3 | Terminal: `stripe payment_intents confirm <paymentIntentId> --payment-method pm_card_visa` | | the webhook swaps the booking onto the new flight, frees the old seats and sends the booking-confirmed notice |
+| 4 | `GET /api/flight-bookings/{bookingId}` | | 200, the new segment and the new `totalMinor` |
+| 5 | `PATCH /api/flight-bookings/{bookingId}/change-flight` again | any valid body | 409 `CHANGE_ALREADY_USED` |
+| 6 | `GET /api/flight-bookings/{bookingId}/refund-quote`, then `POST /api/flight-bookings/{bookingId}/cancel` | | the quote and the booking's `refund.amountMinor` agree: each payment is refunded at the cancellation tier, never above what it paid |
+
+Error cases: another airline, route or cabin class gives 409 `CHANGE_NOT_ALLOWED`; a booking that is not Confirmed
+gives 409 `BOOKING_NOT_CONFIRMED`; a flight with no seats left gives 409 `INSUFFICIENT_INVENTORY`; someone else's
+booking gives 404. An unpaid change expires after 10 minutes and the new seats return; a payment that arrives after
+that is refunded in full.
+
 ## 5. Suspensions and provider deactivation (ACC-15, ACC-16)
 
 Run this after Part 4, so the traveller has a Confirmed booking. Keep the traveller logged in in a private window to
