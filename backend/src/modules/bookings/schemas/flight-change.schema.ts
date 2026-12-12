@@ -74,12 +74,24 @@ export class FlightChange {
 
   @Prop({ type: Date })
   confirmedAt?: Date;
+
+  /**
+   * True while this change counts as the booking's one change: pending or confirmed. An expired attempt is
+   * set to false in the same update, so a declined card does not use the change up.
+   */
+  @Prop({ type: Boolean, default: true })
+  live!: boolean;
 }
 
 export type FlightChangeDocument = HydratedDocument<FlightChange>;
 export const FlightChangeSchema = SchemaFactory.createForClass(FlightChange);
+// One live change per booking (FLT-27); expired attempts stay as history and do not count.
 FlightChangeSchema.index(
   { bookingId: 1 },
-  { unique: true, name: 'one_change_per_booking' },
+  {
+    unique: true,
+    name: 'one_live_change_per_booking',
+    partialFilterExpression: { live: true },
+  },
 );
 FlightChangeSchema.index({ status: 1, holdExpiresAt: 1 });

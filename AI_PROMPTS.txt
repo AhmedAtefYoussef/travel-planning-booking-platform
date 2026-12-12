@@ -4625,3 +4625,14 @@ Check what a paid flight change does to airline cancellation, expired holds and 
 How the output was used:
 The advisor asked for these three checks. The airline-cancellation path already refunded both payments (now covered by a test). Revenue missed the fare-difference refund, so I linked it to the booking and summed it in analytics. The expiry limit is documented.
 ================================================
+
+================================================
+Date: 2026-12-12
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, advisor Claude Opus 5.5)
+Related Requirement: FLT-27
+Prompt:
+Decide what to do about the FLT-27 limits: no web screen, same airline only, one change per booking, and an expired attempt using the change up.
+How the output was used:
+The advisor recommended keeping the API-only scope and the same-airline and one-change rules, and fixing the expiry case. I replaced the unique index with a partial one that counts only live changes and updated the test and docs.
+================================================

@@ -440,9 +440,10 @@ describe('Flight change (e2e): FLT-27', () => {
     );
     const late = await refundsOf(payment._id);
     expect(late.map((r) => r.amountMinor)).toEqual([30_000]);
-    // Known limit, stated in the demo script: the expired attempt used up the booking's one change.
-    const retry = await change(owner, id, cheaper).expect(409);
-    expect((retry.body as { code: string }).code).toBe('CHANGE_ALREADY_USED');
+    // The expired attempt does not use up the booking's one change: a new one is accepted.
+    const retry = await change(owner, id, cheaper).expect(200);
+    expect(retry.body.status).toBe('CONFIRMED');
+    expect(await changes.countDocuments({ bookingId: booking._id })).toBe(2);
   });
 
   it('when the airline cancels the new flight after a paid change, both payments are refunded in full (FLT-06)', async () => {
