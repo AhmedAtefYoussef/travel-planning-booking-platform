@@ -8,7 +8,9 @@ GIU Software Project I (Winter 2026). One web platform for flight and hotel book
 | Controller | NestJS REST controllers, documented in Swagger | `backend/src/modules/*` |
 | View | Next.js (App Router, TypeScript), Milestone 2 | `frontend/` |
 
-**Live:** https://travel-planning-booking-platform-six.vercel.app (API: https://travel-platform-api-one.vercel.app, Swagger is off in production). Hosted on Vercel's free plan against the shared Atlas database; see [`docs/deployment/README.md`](docs/deployment/README.md).
+**Live:** https://travel-planning-booking-platform-six.vercel.app (API: https://travel-platform-api-one.vercel.app, Swagger UI at `/api/docs`). Hosted on Vercel's free plan against the shared Atlas database; see [`docs/deployment/README.md`](docs/deployment/README.md).
+
+**Final evaluation data:** `npm run eval:reset`, `npm run seed`, `npm run seed:eval -- --date YYYY-MM-DD` and `npm run eval:check` rebuild and verify the Seed List of the final evaluation; see [`docs/evaluation/seed.md`](docs/evaluation/seed.md).
 
 ## Repository layout
 

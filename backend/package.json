@@ -30,6 +30,11 @@
     "db:indexes": "ts-node --transpile-only scripts/check-indexes.ts",
     "seed": "ts-node --transpile-only scripts/seed.ts",
     "seed:demo": "ts-node --transpile-only scripts/seed-demo.ts",
+    "eval:reset": "ts-node --transpile-only scripts/eval-reset.ts",
+    "eval:media": "ts-node --transpile-only scripts/eval-media.ts",
+    "seed:eval": "ts-node --transpile-only scripts/eval-seed.ts",
+    "eval:check": "ts-node --transpile-only scripts/eval-check.ts",
+    "eval:scenarios": "ts-node --transpile-only scripts/eval-scenarios.ts",
     "e2e:server": "ts-node --transpile-only scripts/start-e2e-server.ts"
   },
   "dependencies": {
