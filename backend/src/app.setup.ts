@@ -3,7 +3,17 @@ import { ConfigService } from '@nestjs/config';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
+import type { NextFunction, Request, Response } from 'express';
 import { resolve } from 'node:path';
+import { waitUntil } from '@vercel/functions';
+import { getConnectionToken } from '@nestjs/mongoose';
+import type { Connection } from 'mongoose';
+import { IntervalJob } from './common/utils/interval-job';
+import {
+  storedBytes,
+  UPLOADED_IMAGES_COLLECTION,
+  type StoredImageDoc,
+} from './modules/uploads/mongo-uploads.service';
 
 export const API_PREFIX = 'api';
 
@@ -65,6 +75,7 @@ export function configureApp(app: INestApplication): INestApplication {
     credentials: true,
   });
   serveUploads(app);
+  runJobsWithRequests(app);
   app.enableShutdownHooks();
   return app;
 }
@@ -77,7 +88,12 @@ export function configureApp(app: INestApplication): INestApplication {
  * anything if it is ever opened as a document.
  */
 function serveUploads(app: INestApplication): void {
-  const dir = app.get(ConfigService).get<string>('UPLOAD_DIR');
+  const config = app.get(ConfigService);
+  if (config.get<string>('UPLOAD_STORAGE') === 'mongo') {
+    serveStoredImages(app);
+    return;
+  }
+  const dir = config.get<string>('UPLOAD_DIR');
   if (!dir) return;
   (app as NestExpressApplication).useStaticAssets?.(resolve(dir), {
     prefix: '/uploads/',
@@ -89,6 +105,64 @@ function serveUploads(app: INestApplication): void {
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     },
+  });
+}
+
+const STORED_IMAGE_PATH =
+  /^\/(posts|activities|hotels|airlines)\/([0-9a-f-]{36})\.(jpg|png)$/;
+
+/**
+ * UPLOAD_STORAGE=mongo: the same /uploads/<folder>/<uuid>.<ext> URLs, answered from the stored image
+ * documents. Names are random UUIDs that are never reused, so a response may be cached for good.
+ */
+function serveStoredImages(app: INestApplication): void {
+  const connection = app.get<Connection>(getConnectionToken());
+  app.use(
+    '/uploads',
+    (req: Request, res: Response, next: NextFunction): void => {
+      const match = STORED_IMAGE_PATH.exec(req.path);
+      if ((req.method !== 'GET' && req.method !== 'HEAD') || !match) {
+        next();
+        return;
+      }
+      const [, folder, id, ext] = match;
+      connection
+        .collection<StoredImageDoc>(UPLOADED_IMAGES_COLLECTION)
+        .findOne({ folder, file: `${id}.${ext}` })
+        .then((doc) => {
+          if (!doc) {
+            next();
+            return;
+          }
+          res.setHeader('Content-Type', doc.contentType);
+          res.setHeader('X-Content-Type-Options', 'nosniff');
+          res.setHeader(
+            'Content-Security-Policy',
+            "default-src 'none'; sandbox",
+          );
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          res.end(req.method === 'HEAD' ? undefined : storedBytes(doc));
+        })
+        .catch(next);
+    },
+  );
+}
+
+/**
+ * On a host that does not keep the process running between requests (Vercel sets VERCEL), the periodic
+ * jobs cannot rely on their timers. Each request starts the jobs that are due, at most every 10 seconds
+ * per instance, after the response has been sent (waitUntil keeps the function alive until they finish).
+ */
+function runJobsWithRequests(app: INestApplication): void {
+  if (!process.env.VERCEL) return;
+  let lastCheck = 0;
+  app.use((_req: Request, _res: Response, next: NextFunction): void => {
+    const now = Date.now();
+    if (now - lastCheck >= 10_000) {
+      lastCheck = now;
+      waitUntil(IntervalJob.runDueJobs(false, now));
+    }
+    next();
   });
 }
 

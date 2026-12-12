@@ -82,6 +82,8 @@ required variable, naming it. The file holds placeholders only.
 | `MAIL_FROM` | no | Sender of every email, e.g. `Travel Platform <no-reply@travel.local>` |
 | `APP_URL` | no (first CORS origin) | Frontend URL used for links in emails, e.g. `http://localhost:3001` |
 | `UPLOAD_DIR` | yes | Where uploaded images are stored, e.g. `./uploads` |
+| `UPLOAD_STORAGE` | no | `disk` (default) or `mongo`: keep images in MongoDB when there is no persistent disk (Vercel) |
+| `CRON_SECRET` | no | Bearer secret of `GET /api/internal/jobs/run`, called by Vercel Cron; unset means that endpoint answers 401 (see `docs/deployment/README.md`) |
 | `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD` | yes | The administrator `npm run seed` creates |
 | `DEMO_PASSWORD` | only for `seed:demo` | The password of the demo moderators and traveller |
 

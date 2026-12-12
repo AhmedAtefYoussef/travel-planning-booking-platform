@@ -167,6 +167,17 @@ export class EnvironmentVariables {
   @IsNotEmpty()
   UPLOAD_DIR!: string;
 
+  /** Where uploaded images live: `disk` (UPLOAD_DIR, the default) or `mongo` (no persistent disk needed). */
+  @IsOptional()
+  @IsIn(['disk', 'mongo'])
+  UPLOAD_STORAGE?: 'disk' | 'mongo';
+
+  /** Bearer secret of the scheduler that calls GET /api/internal/jobs/run (Vercel Cron). Unset: refused. */
+  @IsOptional()
+  @IsString()
+  @MinLength(16)
+  CRON_SECRET?: string;
+
   @IsEmail()
   ADMIN_SEED_EMAIL!: string;
 
