@@ -117,7 +117,7 @@ export class FlightChangesService implements PayableBooking {
         'That flight has already departed, so it can no longer be changed',
       );
     }
-    if (await this.changes.exists({ bookingId: booking._id })) {
+    if (await this.changes.exists({ bookingId: booking._id, live: true })) {
       throw new AppException(
         HttpStatus.CONFLICT,
         ErrorCode.CHANGE_ALREADY_USED,
@@ -395,7 +395,7 @@ export class FlightChangesService implements PayableBooking {
     const change = await this.changes
       .findOneAndUpdate(
         { ...where, _id: id, status: BookingStatus.PendingPayment },
-        { $set: { status: BookingStatus.Expired } },
+        { $set: { status: BookingStatus.Expired, live: false } },
         { returnDocument: 'before', session },
       )
       .lean()

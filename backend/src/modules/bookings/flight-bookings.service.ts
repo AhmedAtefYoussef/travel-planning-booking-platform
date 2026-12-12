@@ -838,7 +838,7 @@ export class FlightBookingsService implements PayableBooking {
           bookingId: new Types.ObjectId(bookingId),
           status: BookingStatus.PendingPayment,
         },
-        { $set: { status: BookingStatus.Expired } },
+        { $set: { status: BookingStatus.Expired, live: false } },
         { returnDocument: 'before', session },
       )
       .lean()
