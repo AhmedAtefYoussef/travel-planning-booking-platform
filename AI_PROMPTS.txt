@@ -4537,3 +4537,14 @@ Implement FLT-28 seat selection for flight bookings without touching the booking
 How the output was used:
 Claude derived a seat map (rows of A-F) from the cabin capacity, stored picks in flight_seat_assignments with unique indexes on (flight, cabin, seat) and (booking, flight, passenger) so two bookings can never share a seat, and released seats of expired or cancelled bookings lazily. It added GET /api/flight-bookings/:id/seats and PATCH /api/flight-bookings/:id/seat with unit and e2e tests, including a simultaneous-request race. I reviewed the rules (infants have no seat, owner-only 404) and ran the tests.
 ================================================
+
+================================================
+Date: 2026-12-12
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, advisor Claude Opus 5.5)
+Related Requirement: GEN-06 (audit), ACC-02, FLT-28, BON-02
+Prompt:
+Audit the repository against the project description and requirements workbook, resolve the open pull requests, remove CI/CD and tooling outside the brief, close the remaining bonus requirements, exercise the live API, and sync Jira.
+How the output was used:
+Claude merged the four open bonus PRs (resolving conflicts in the AI log and traceability matrix and adding /api/favourites to the GEN-05 paged-routes spec), built ACC-02 and FLT-28, removed the GitHub Actions workflows and related scripts and rewrote the docs that cited them (#338), added the resend-verification button (#339), ran a live sweep of all 167 operations plus 30 authenticated checks, and updated Jira. I reviewed each change; FLT-27 was deliberately not built (open design question) and the FLT-28 frontend picker is still missing. The advisor caught two checks that had failed before an admin merge (unsafe @IsInt and a CodeQL taint), which are fixed here.
+================================================
