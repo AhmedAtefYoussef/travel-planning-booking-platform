@@ -659,6 +659,11 @@ describe('Fixed page size of 10 on every list (vv): GEN-05', () => {
    * page check: ITN-25 hands `page` to HTL-11's HOTELS_SEARCH (/api/hotels/search above).
    */
   const DELEGATED_TO_ANOTHER_SEARCH = ['/api/itineraries/{id}/hotels'];
+  /**
+   * Lists whose two-page behaviour (10 per page, GEN-05) is asserted in their own module's e2e spec
+   * because they need per-user data: BON-02 /api/favourites (test/favourites.e2e-spec.ts).
+   */
+  const PAGED_IN_OWN_SPEC = ['/api/favourites'];
 
   const get = (url: string, headers: Record<string, string> = {}) =>
     http().get(url).set(headers);
@@ -787,6 +792,7 @@ describe('Fixed page size of 10 on every list (vv): GEN-05', () => {
       [
         ...LISTS.map((l) => l.docPath ?? l.url.split('?')[0]),
         ...DELEGATED_TO_ANOTHER_SEARCH,
+        ...PAGED_IN_OWN_SPEC,
       ].sort(),
     );
   });
