@@ -12,7 +12,9 @@ Stripe CLI: replace it afterwards with the signing secret of the endpoint you ad
 $ErrorActionPreference = 'Stop'
 # The Vercel CLI lives in npm's global folder, which a terminal opened before the install may not have on PATH.
 $vercel = (Get-Command vercel -ErrorAction SilentlyContinue).Source
-if (-not $vercel) { $vercel = Join-Path (npm prefix -g) 'vercel.cmd' }
+if (-not $vercel) {
+  $vercel = @("$env:APPDATA\npm\vercel.cmd", "$env:ProgramFiles\nodejs\vercel.cmd") | Where-Object { Test-Path $_ } | Select-Object -First 1
+}
 if (-not (Test-Path $vercel)) { throw 'Vercel CLI not found. Run: npm i -g vercel' }
 $envFile = Join-Path $PSScriptRoot '..\..\backend\.env'
 $vars = @{}
