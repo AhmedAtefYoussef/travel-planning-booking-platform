@@ -49,7 +49,7 @@ export class DeactivationService {
         HttpStatus.BAD_REQUEST,
         ErrorCode.VALIDATION_FAILED,
         'Validation failed',
-        [{ field: 'password', message: 'password is incorrect' }],
+        [{ field: 'password', message: 'Password is incorrect' }],
       );
     }
 

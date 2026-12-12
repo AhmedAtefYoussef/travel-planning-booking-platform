@@ -4713,3 +4713,14 @@ Confirm the system meets all the mandatory requirements and the bonus tasks, re-
 How the output was used:
 I split each requirement's workbook text into clauses and ran every clause against the running backend with five roles, Stripe test mode and the webhook (boundary values, refusals, other users' data, concurrency, expiry and completion by moving dates in Atlas). 729 checks passed; the 38 failed rows were mistakes in my own test scripts and were rerun correctly. No application code changed. The results, the behaviour worth knowing and what was not covered are in docs/requirements/live-run-2026-12.md (Pass 4). The test data was deleted afterwards.
 ================================================
+
+================================================
+Date: 2026-12-12
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: ACC-12, ACC-19, GEN-02, GEN-13, GEN-16, HTL-23
+Prompt:
+Check the three items pass 4 left open (inline validation messages in the browser, the "Deleted user" label for hotel reviews, the Secure cookie flag), and look at the shared per-IP rate-limit bucket behind the Next.js server with the advisor.
+How the output was used:
+I checked each live: raw Set-Cookie headers from a backend with COOKIE_SECURE=true, two completed and reviewed stays with one guest deactivated, and the forms in a fresh headless browser. I read the headers the API receives from Next.js, found that private page loads sent no client address, made serverApi and proxy.ts forward X-Forwarded-For, let TRUST_PROXY take a list of trusted sources (safer than a count), and verified per-client buckets live. Two raw field-name messages were reworded. I corrected the Pass 4 section of live-run-2026-12.md where it overstated the rerun results. Test data was deleted afterwards.
+================================================

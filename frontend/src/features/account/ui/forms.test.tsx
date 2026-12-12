@@ -285,14 +285,14 @@ describe('ChangePasswordForm (ACC-08, ACC-07a)', () => {
   it('shows a wrong current password next to its field', async () => {
     apiMocks.changePassword.mockRejectedValue(
       err(400, 'VALIDATION_FAILED', 'Validation failed', {
-        currentPassword: 'currentPassword is incorrect',
+        currentPassword: 'Current password is incorrect',
       }),
     );
     const u = userEvent.setup();
     render(<ChangePasswordForm forced={false} role="USER" />);
     await fill(u, 'Wrong2026', 'Journey2027');
     expect(
-      await screen.findByText('currentPassword is incorrect'),
+      await screen.findByText('Current password is incorrect'),
     ).toBeVisible();
   });
 

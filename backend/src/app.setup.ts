@@ -35,7 +35,7 @@ export function configureApp(app: INestApplication): INestApplication {
     }),
   );
   // Behind a reverse proxy, trust its X-Forwarded-For so req.ip (and so the rate limit, ADR-0007) is the client's.
-  const proxies = app.get(ConfigService).get<number>('TRUST_PROXY');
+  const proxies = app.get(ConfigService).get<number | string>('TRUST_PROXY');
   if (proxies) {
     (
       app.getHttpAdapter().getInstance() as {

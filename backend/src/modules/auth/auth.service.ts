@@ -283,7 +283,12 @@ export class AuthService {
         HttpStatus.BAD_REQUEST,
         ErrorCode.VALIDATION_FAILED,
         'Validation failed',
-        [{ field: 'currentPassword', message: 'currentPassword is incorrect' }],
+        [
+          {
+            field: 'currentPassword',
+            message: 'Current password is incorrect',
+          },
+        ],
       );
     }
     // ACC-07a, ACC-13: "changing" a temporary password to itself would skip the forced change.

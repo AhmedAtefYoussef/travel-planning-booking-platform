@@ -71,7 +71,7 @@ describe('Change password (e2e): ACC-08', () => {
       newPassword: NEW,
     }).expect(400);
     expect(res.body.fieldErrors).toEqual([
-      { field: 'currentPassword', message: 'currentPassword is incorrect' },
+      { field: 'currentPassword', message: 'Current password is incorrect' },
     ]);
     await login(me.email, CURRENT).expect(200);
   });

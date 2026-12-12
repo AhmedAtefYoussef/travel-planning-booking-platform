@@ -9,6 +9,7 @@ import { landingAfterLogin } from '@/features/account';
 import { readServerEnv } from '@/shared/config/env';
 import { MAX_PROXY_BODY_BYTES } from '@/shared/config/upload-limits';
 import type { UserProfile } from '@/shared/api/types';
+import { forwardedFor } from '@/shared/api/forwarded-for';
 
 /**
  * Route protection that runs before rendering, so the browser gets real HTTP statuses: a 307 to sign
@@ -102,7 +103,10 @@ async function missingResource(request: NextRequest) {
     if (!MONGO_ID.test(id)) return notFoundResponse(request);
     try {
       const res = await fetch(`${readServerEnv().BACKEND_URL}${api}${id}`, {
-        headers: { cookie: request.headers.get('cookie') ?? '' },
+        headers: {
+          cookie: request.headers.get('cookie') ?? '',
+          ...forwardedFor(request.headers.get('x-forwarded-for')),
+        },
         cache: 'no-store',
         // A slow API must not hold up the page: on timeout the page renders as before.
         signal: AbortSignal.timeout(PRECHECK_TIMEOUT_MS),
@@ -157,7 +161,10 @@ async function currentUser(
 ): Promise<UserProfile | 'unauthenticated' | 'unavailable'> {
   try {
     const res = await fetch(`${readServerEnv().BACKEND_URL}/api/auth/me`, {
-      headers: { cookie: request.headers.get('cookie') ?? '' },
+      headers: {
+        cookie: request.headers.get('cookie') ?? '',
+        ...forwardedFor(request.headers.get('x-forwarded-for')),
+      },
       cache: 'no-store',
     });
     if (res.status === 401 || res.status === 403) return 'unauthenticated';

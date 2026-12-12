@@ -75,6 +75,19 @@ describe('ACC-10 proxy authentication', () => {
     expect(url).toBe('http://localhost:3000/api/auth/me');
     expect((init.headers as Record<string, string>).cookie).toBe(COOKIE);
   });
+
+  it("passes the visitor's X-Forwarded-For on to /me so the API counts the visitor (ADR-0007)", async () => {
+    const fetchMock = stubMe({ role: 'USER', mustChangePassword: false });
+    await proxy(
+      new NextRequest('http://localhost:3001/bookings', {
+        headers: { cookie: COOKIE, 'x-forwarded-for': '203.0.113.7' },
+      }),
+    );
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect((init.headers as Record<string, string>)['x-forwarded-for']).toBe(
+      '203.0.113.7',
+    );
+  });
 });
 
 describe('ACC-11 proxy authorisation', () => {

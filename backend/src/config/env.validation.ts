@@ -13,8 +13,12 @@ import {
   Max,
   Min,
   MinLength,
+  Validate,
+  ValidatorConstraint,
+  ValidatorConstraintInterface,
   validateSync,
 } from 'class-validator';
+import { parseTrustProxy } from '../common/security/trust-proxy';
 
 export enum NodeEnv {
   Development = 'development',
@@ -25,6 +29,17 @@ export enum NodeEnv {
 const toBoolean = ({ value }: { value: unknown }): unknown =>
   value === 'true' ? true : value === 'false' ? false : value;
 const DURATION = /^\d+(ms|s|m|h|d)$/;
+
+@ValidatorConstraint({ name: 'isTrustProxy' })
+class IsTrustProxy implements ValidatorConstraintInterface {
+  validate(value: unknown): boolean {
+    return parseTrustProxy(value) !== null;
+  }
+
+  defaultMessage(): string {
+    return 'TRUST_PROXY must be a number of proxies (0, 1, ...) or a list of addresses: loopback, linklocal, uniquelocal, an IP or a CIDR range, separated by commas';
+  }
+}
 
 /**
  * Every variable listed in .env.example. The app refuses to start when one is missing or malformed
@@ -114,14 +129,16 @@ export class EnvironmentVariables {
   RATE_LIMIT_ENABLED?: boolean;
 
   /**
-   * Number of reverse proxies in front of the API (Express "trust proxy"), so the rate limit sees the
-   * client's IP instead of the proxy's. Unset or 0 when the API is reached directly.
+   * Which sources may report the client's IP in X-Forwarded-For (Express "trust proxy"), so the rate limit
+   * sees the client instead of the proxy: a number of proxies, or a list such as `loopback,10.0.0.0/8`
+   * (safer, see trust-proxy.ts). Unset or 0 when the API is reached directly.
    */
   @IsOptional()
-  @Transform(({ value }) => Number(value))
-  @IsInt()
-  @Min(0)
-  TRUST_PROXY?: number;
+  @Transform(
+    ({ value }: { value: unknown }): unknown => parseTrustProxy(value) ?? value,
+  )
+  @Validate(IsTrustProxy)
+  TRUST_PROXY?: number | string;
 
   @IsIn(PLATFORM_CURRENCIES, {
     message: `PLATFORM_CURRENCY must be one of the seeded currencies: ${PLATFORM_CURRENCIES.join(', ')} (PAY-04)`,
