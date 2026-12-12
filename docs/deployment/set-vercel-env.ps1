@@ -10,12 +10,9 @@ JWT_SECRET and CRON_SECRET are generated here. STRIPE_WEBHOOK_SECRET in backend/
 Stripe CLI: replace it afterwards with the signing secret of the endpoint you add in the Stripe dashboard.
 #>
 $ErrorActionPreference = 'Stop'
-# The Vercel CLI lives in npm's global folder, which a terminal opened before the install may not have on PATH.
-$vercel = (Get-Command vercel -ErrorAction SilentlyContinue).Source
-if (-not $vercel) {
-  $vercel = @("$env:APPDATA\npm\vercel.cmd", "$env:ProgramFiles\nodejs\vercel.cmd") | Where-Object { Test-Path $_ } | Select-Object -First 1
-}
-if (-not (Test-Path $vercel)) { throw 'Vercel CLI not found. Run: npm i -g vercel' }
+# Needs the Vercel CLI (npm i -g vercel) and `vercel login` done in THIS terminal.
+if (-not (Get-Command vercel -ErrorAction SilentlyContinue)) { throw 'Vercel CLI not found. Run: npm i -g vercel   then: vercel login' }
+$vercel = 'vercel'
 $envFile = Join-Path $PSScriptRoot '..\..\backend\.env'
 $vars = @{}
 Get-Content $envFile | ForEach-Object {
