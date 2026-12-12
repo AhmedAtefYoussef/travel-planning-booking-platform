@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Full-stack smoke tests (CI job "fullstack-e2e"): the real NestJS API on an in-memory, seeded MongoDB
+ * Full-stack smoke tests (full-stack e2e): the real NestJS API on an in-memory, seeded MongoDB
  * (backend/scripts/start-e2e-server.ts) behind the built Next.js app, which proxies /api exactly as in
  * production. Run `npm run build` first, then `npm run test:e2e`.
  */
