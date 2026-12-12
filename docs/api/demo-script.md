@@ -159,7 +159,9 @@ fare difference is priced at today's fares for the same passengers.
 Error cases: another airline, route or cabin class gives 409 `CHANGE_NOT_ALLOWED`; a booking that is not Confirmed
 gives 409 `BOOKING_NOT_CONFIRMED`; a flight with no seats left gives 409 `INSUFFICIENT_INVENTORY`; someone else's
 booking gives 404. An unpaid change expires after 10 minutes and the new seats return; a payment that arrives after
-that is refunded in full.
+that is refunded in full. Limit: the expired attempt still counts as the booking's one change, so a second
+attempt gives 409 `CHANGE_ALREADY_USED`; pay the first one in time (or a declined card can be retried with
+`POST /api/payments/{id}/retry` until the hold ends).
 
 ## 5. Suspensions and provider deactivation (ACC-15, ACC-16)
 

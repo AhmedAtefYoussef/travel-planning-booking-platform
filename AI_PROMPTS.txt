@@ -4614,3 +4614,14 @@ Add short inline comments at the non-obvious steps of the core flows: hold expir
 How the output was used:
 Comment-only change (no logic edits); I read each comment against the code and corrected one claim about transactions that was too strong. Unit tests and lint pass.
 ================================================
+
+================================================
+Date: 2026-12-12
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, advisor Claude Opus 5.5)
+Related Requirement: FLT-27, FLT-06, BON-01
+Prompt:
+Check what a paid flight change does to airline cancellation, expired holds and the admin revenue figures.
+How the output was used:
+The advisor asked for these three checks. The airline-cancellation path already refunded both payments (now covered by a test). Revenue missed the fare-difference refund, so I linked it to the booking and summed it in analytics. The expiry limit is documented.
+================================================
