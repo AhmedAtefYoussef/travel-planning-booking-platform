@@ -4518,7 +4518,7 @@ Added backend/src/modules/favourites (schema with a unique index per user and it
 
 ================================================
 Date: 2026-12-12
-Student: Abdelrahman Aly
+Student: Ahmed Youssef
 Tool: Claude Code (Claude Sonnet 5.5, advisor Claude Opus 5.5)
 Related Requirement: ACC-02 (TRVL-117, bonus)
 Prompt:
@@ -4529,7 +4529,7 @@ Claude added the email_verifications collection (hashed single-use token, 24 h),
 
 ================================================
 Date: 2026-12-12
-Student: Abdelrahman Aly
+Student: Ahmed Youssef
 Tool: Claude Code (Claude Sonnet 5.5, advisor Claude Opus 5.5)
 Related Requirement: FLT-28 (TRVL-121, bonus)
 Prompt:
