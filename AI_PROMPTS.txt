@@ -4658,3 +4658,14 @@ Run the application live, in the browser and over HTTP, and check that every API
 How the output was used:
 I exercised the running backend and frontend against Atlas and Stripe test mode (card payment, webhook, change flight, refund) and recorded each check in docs/requirements/live-run-2026-12.md. Eight checks that failed because of mistakes in my test script were rerun with the right input and the report says so. I listed what could not be verified live (hotel reviews, email links, admin screens, diagnostics routes) instead of simulating it. All ZZLIVE test records, their uploads and sessions were then deleted from Atlas.
 ================================================
+
+================================================
+Date: 2026-12-12
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, advisor Claude Opus 5.5)
+Related Requirement: All endpoints (second live pass: roles, email, reviews, diagnostics, screenshots)
+Prompt:
+Verify the items you could not check live (hotel reviews, email links, admin screens, diagnostics routes), test the live application as admin, moderator and traveller, check every mandatory and bonus requirement, and capture screenshots of the running application and of Swagger UI for every endpoint.
+How the output was used:
+I ran a second pass against the running backend and frontend with a local SMTP server: email verification and password reset, hotel reviews (the stay dates were moved into the past in the database so the real lifecycle job completed the reservation; the report says so), the diagnostics routes, and a 790-call role matrix over 158 operations. A requirement audit found all 115 IDs in the matrix with status Done. The first screenshot sweeps failed because Swagger UI only renders the operations near the scroll position; I fixed the script and reran it. The admin screens in the browser were not verified, because the admin password was not typed into the browser; the report lists that as not verified. I corrected requirement IDs in the earlier report that did not exist in the workbook. All ZZLIVE test records and uploads were deleted from Atlas afterwards.
+================================================
