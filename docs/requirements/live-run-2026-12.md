@@ -8,6 +8,7 @@ Two passes on the same running application. Both are listed in full below.
 
 - **Pass 1** (browser and HTTP): 198 of 198 checks passed; 158 of 168 operations in the OpenAPI document were called.
 - **Pass 2** (five roles, email, reviews, diagnostics): 84 checks passed, plus a 790-call role matrix over 158 operations. Together with pass 1, all 168 operations were called. 27 further rows in the pass 2 log failed because of mistakes in my test script (wrong field names, a missing session, a rate limit hit by the script); each was fixed and rerun, and only the passing reruns are listed.
+- **Pass 3** (line-by-line check of the 24 IDs that had no live row of their own): 23 of 24 verified against the workbook text with live backend calls and browser runs; GEN-15 (easy to learn) is a judgement, not a measurable rule, and is covered by the Playwright suite and `docs/frontend/usability.md` only. Details below.
 - **Requirement audit**: all 115 workbook IDs (104 mandatory, 11 bonus) have a traceability row with status Done, every endpoint a row cites exists in `openapi.json`, and every ID is cited by at least one backend or frontend test.
 
 ## Not verified live
@@ -30,6 +31,44 @@ Two passes on the same running application. Both are listed in full below.
 ## Checks that were corrected and rerun
 
 Eight checks in the first pass failed because of mistakes in the test script, not in the application, and were rerun with the right input (the rerun is in the table): list cities (the script read the wrong field), airline flights list (needs the moderator session; guests get 401), reading a payment (the booking has no payment id; the id comes from the payment call), itinerary flights and hotels (both need `origin` or `group` and `guests`), admin password reset (the body field is `temporaryPassword`), account deactivation (a temporary password must be replaced first; the application answered 403 PASSWORD_CHANGE_REQUIRED, which is the designed behaviour), and admin delete of a comment (moderation goes through the admin content routes; the author deletes their own comment). Favourites use the lower-case segments `hotel` and `itinerary`.
+
+## Pass 3: the 24 requirements that had no live row
+
+Each requirement's workbook text was read and checked against the running application (backend on :3000, Next.js build on :3001, Atlas, Stripe test mode, local SMTP sink). Fixtures: flight departure moved 1 hour into the past in Atlas so the real status job marks it Departed (FLT-30); lock expiry simulated by moving `lockedUntil` into the past (ACC-05). Test data was removed afterwards.
+
+| ID | What was checked | Result |
+|---|---|---|
+| ACC-05 | 4 wrong passwords then the right one logs in; 4 more wrong after that still do not lock (counter reset); the 5th consecutive wrong password gives 403 `ACCOUNT_LOCKED` with the minutes left; the right password is refused while locked; `lockedUntil` is 15 minutes out; after expiry the right password logs in and the counter is 0 | pass |
+| ACC-10 | A guest who tries to book a flight, write a post, open a booking page or save a hotel is sent to `/login?next=...` and lands on the same page after signing in | pass |
+| ACC-18 | `role` in the register body is rejected (400); `POST /admin/moderators` cannot create an ADMIN; the admin exists from the seed script | pass |
+| ACC-19 | access and refresh tokens are httpOnly, SameSite=Lax cookies; `localStorage`, `sessionStorage` and `document.cookie` hold no token; the frontend gets the user from `GET /auth/me`. `Secure` follows `COOKIE_SECURE`: off in the local `.env` (plain http), and the backend refuses to start in production unless it is true (unit tests pass) | pass; `Secure` is only verified by those unit tests, not live |
+| FLT-02 | airport list (IATA code, name, city id, country code, IANA time zone); POST, PUT, PATCH and DELETE on airports return 404; an unknown airport is refused on flight creation and on search (400) | pass |
+| FLT-17 | flight details: airline, flight number, airports, local times, duration (330 min), each cabin with price, seats left, free bags and kg, extra-bag rule, cancellation tiers | pass |
+| FLT-19 | missing name, date of birth or ID number gives 400; more extra bags than the airline maximum (2) gives 400; extra-bag weight above bags x kg per bag gives 400; 3 passengers with 3 extra bags total 3 x 100000 + 3 x 5000 = 315000 | pass |
+| FLT-30 | the status job marks a flight Departed after its departure time passed; it is no longer searchable; edit, hold and cancel return 409; the moderator list still shows it as DEPARTED | pass |
+| GEN-06 | CAI +03:00, LHR +01:00 in flight details and search; duration is computed from UTC | pass |
+| GEN-08 | JPG and PNG accepted; a 6th image is refused for hotel, post and activity; a 9.3 MB image, a PDF, a text file renamed `.png` and a wrong field name are refused; one airline logo, replaced by a new upload with the old file deleted from the server; images are served by URL | pass |
+| HTL-09 | the moderator sets 15:30 and 11:15; the hotel page and the confirmed reservation show them. A reservation still waiting for payment returns null times from the API (the checkout screen reads them from the hotel) | pass |
+| HTL-17 | after the Stripe webhook the reservation is CONFIRMED with a unique `HT-...` reference and an in-app notification | pass |
+| ITN-09 | a day without a city is rejected; cairo, cairo, dubai, cairo gives 3 groups with day counts 2, 1, 1 and subtotals 3000, 500, 700 | pass |
+| ITN-20 | a Public itinerary is in the shared search and read-only to others (edit, add day, delete refused); Private removes it from search at once and its public page gives 404 | pass |
+| BLG-09 | search matches title, tags and author name, not the body or drafts; order is likes plus comments descending, newest first on ties; no match returns an empty list | pass |
+| BLG-12 | author page shows name, join date, published posts and public itineraries; no drafts, private itineraries or email | pass |
+| GEN-03 | cancelling a reservation and deleting a post open a confirmation dialog, send nothing until confirmed, and dismissing keeps the data. By code, every other delete, cancel, suspend and deactivate action uses the same dialog; the heart toggle that un-saves a favourite does not (it is reversible) | pass |
+| GEN-04 | friendly empty states on flight search, hotel search, blog search, public itinerary search, bookings, posts, itineraries, favourites and notifications | pass |
+| GEN-14 | breadcrumbs, back links and "keep or discard typed data" checks in the Playwright suite (44 of 44 passed in the gate); live: the return-to-action flow of ACC-10 | pass (partly judgement) |
+| GEN-15 | easy to learn, clear actions: not a measurable rule. Playwright flows and `docs/frontend/usability.md` | not independently verifiable |
+| GEN-16 | 16 pages at 375, 768 and 1280 px: no horizontal overflow, one h1, a menu button on mobile. The 5 signed-in pages first showed the error page at 1280 px because the test hit the rate limit (`GET /auth/me` answered 429); they were rerun more slowly and are clean | pass |
+| GEN-17 | one font family, one page background and text colour on every page; heading sizes follow a scale (48 px home hero, 36 px article, 30 px page title, 24 px sign-in card); buttons use 10 px or 8 px radius (the smaller radius is on the small buttons) | pass (partly judgement) |
+| GEN-01-B | bonus: the booking confirmation notification also arrived by SMTP | pass |
+| BLG-13 | bonus: attach to the author's own post; others get 403; a private itinerary is refused (400) | pass |
+
+### Observations from pass 3 (not fixed)
+
+- A 429 from `GET /auth/me` shows the generic "Something went wrong" page; a signed-in user can hit it by clicking fast on a shared IP.
+- A signed-in user who opens `/login` is redirected to the home page, and the old "Log in" heading stays in the page for several seconds (a second h1) until it is reloaded.
+- A hold that is waiting for payment returns null `checkInTime` and `checkOutTime` from `POST /hotel-bookings`; they appear on the reservation once the policies are accepted and it is confirmed.
+- Airports return `cityId` and `countryCode`, not names; names come from `/cities` and `/countries`.
 
 ## Checks, pass 1
 
