@@ -12,10 +12,10 @@ Two passes on the same running application. Both are listed in full below.
 
 ## Not verified live
 
-- Admin screens in the browser: the admin password was not typed into the browser and no admin session was injected into it, so the admin operations were called over HTTP (pass 1 and the role matrix) and the browser shows the admin routes only as a traveller or guest sees them (blocked). The admin pages have frontend component tests and Playwright coverage, not live screenshots.
+- Admin write actions (suspend, reset password, hide, create moderator) were exercised over HTTP, not by clicking in the browser. The admin password was never entered by me: the admin signed in to the browser pane, and the seven admin pages were then viewed and captured (see Evidence).
 - Uploads: the browser tool cannot choose a file, so images were uploaded over HTTP (multipart); the hotel page in the browser then rendered them.
 - FLT-27 (change flight) has no web screen, by design; it was exercised through the API, with the real Stripe payment and webhook.
-- Swagger screenshots of admin-only operations show the guest response (401), because there is no admin browser session.
+- Swagger screenshots of admin-only operations show the guest response (401), because the Swagger UI browser contexts were not signed in as admin.
 
 ## Fixtures used in pass 2
 
@@ -330,6 +330,7 @@ Requirement IDs are the workbook IDs in `requirements.json` / `traceability.md`.
 Screenshots taken from the running application (shared Atlas database, test data prefixed ZZLIVE, removed afterwards).
 
 - `evidence/ui/`: 30 pages of the Next.js app as a guest (9), traveller (9, including the forbidden-page checks: a traveller on `/admin` sees "Page not found", a guest is redirected to `/login?next=...`), hotel moderator (7) and airline moderator (5).
+- `evidence/ui/admin-*.jpg`: the seven admin pages (console, accounts, providers, reports, bookings, analytics, audit log) with the admin signed in through the browser by the admin themselves. They show only `example.com` test accounts and ZZLIVE or demo data. The audit log still lists the ZZLIVE rows of both passes, because audit rows are deliberately never deleted.
 - `evidence/swagger/`: one screenshot per operation of Swagger UI at `/api/docs` (168 files, `NNN-VERB-path.png`). Each shows the operation, the request that Swagger UI sent (curl and URL), the live server response with headers, and the documented responses. 162 operations were executed from Swagger UI as the role that is allowed to call them (guest, traveller, airline moderator or hotel moderator): 38 returned 200, 4 returned 201, 1 each 202 and 204, and the rest are the expected error answers for the dummy ids used on write operations (73 x 404, 20 x 401, 11 x 403, 10 x 400, 4 x 409). Admin-only operations were executed as a guest, so they show 401. Six operations are shown with their documentation only, not executed, because executing them would end the session used for the run or change the account: register, login, logout, change password, delete my account, and the Stripe webhook (which needs a signature; it was called for real with the Stripe CLI in the checks above).
 
 ### Observation

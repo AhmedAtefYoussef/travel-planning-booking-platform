@@ -4669,3 +4669,14 @@ Verify the items you could not check live (hotel reviews, email links, admin scr
 How the output was used:
 I ran a second pass against the running backend and frontend with a local SMTP server: email verification and password reset, hotel reviews (the stay dates were moved into the past in the database so the real lifecycle job completed the reservation; the report says so), the diagnostics routes, and a 790-call role matrix over 158 operations. A requirement audit found all 115 IDs in the matrix with status Done. The first screenshot sweeps failed because Swagger UI only renders the operations near the scroll position; I fixed the script and reran it. The admin screens in the browser were not verified, because the admin password was not typed into the browser; the report lists that as not verified. I corrected requirement IDs in the earlier report that did not exist in the workbook. All ZZLIVE test records and uploads were deleted from Atlas afterwards.
 ================================================
+
+================================================
+Date: 2026-12-12
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: ACC-14 to ACC-17, GEN-07, GEN-10, BON-01 (admin screens)
+Prompt:
+Capture the admin pages in the browser.
+How the output was used:
+I started the app and opened the login page; the admin signed in themselves, because I do not type the admin password into a browser. I then captured the seven admin pages (console, accounts, providers, reports, bookings, analytics, audit log) and added them to the evidence folder and the live run report. Two pages first showed the generic error page because my rapid navigation hit the rate limit; I waited and retook them.
+================================================
