@@ -4489,6 +4489,24 @@ Claude added POST /api/auth/forgot-password and POST /api/auth/reset-password. A
 
 ================================================
 Date: 2026-12-12
+Student: Joudy Hagar
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: BLG-13 (TRVL-125, bonus)
+Prompt:
+Finish BLG-13 after #324: let the author pick one of their public itineraries in the post editor and show it on the
+post page, following Malak's notes (picker under Tags, card between the text and the footer, public only, part of the
+unsaved-changes check, refresh the cached post page).
+How the output was used:
+Claude changed the itineraries contract to publicOfOwner, so attaching refuses private or hidden itineraries and posts
+return the attached itinerary only while it is public (an itinerary made private later drops out instead of leading
+readers to a "not found" page). It fixed the itineraryId type in the OpenAPI docs (it showed as an object), added the
+picker to post-form.tsx (attached after a new post is created, or alone on an edit, then refreshPublicPost), and the
+card to post-article.tsx. I checked the rules against Malak's notes and the tests for create, edit, detach, refusal and
+the unsaved-changes warning.
+================================================
+
+================================================
+Date: 2026-12-12
 Student: Abdelrahman Aly
 Tool: Claude Code (Claude Sonnet 5.5, advisor Claude Opus 5.5)
 Related Requirement: ACC-02 (TRVL-117, bonus)
