@@ -25,6 +25,28 @@ describe('validateEnv (fail fast, TRVL-130)', () => {
     expect(env.PORT).toBe(3000);
   });
 
+  it.each([
+    [undefined, undefined],
+    ['0', 0],
+    ['2', 2],
+    ['loopback', 'loopback'],
+    ['loopback, 10.0.0.0/8', 'loopback,10.0.0.0/8'],
+  ])('reads TRUST_PROXY=%j as %j (ADR-0007)', (value, expected) => {
+    const env = validateEnv(
+      value === undefined ? base : { ...base, TRUST_PROXY: value },
+    );
+    expect(env.TRUST_PROXY).toBe(expected);
+  });
+
+  it.each(['-1', '1.5', 'yes', '10.0.0.0/40', 'loopback,bogus'])(
+    'refuses TRUST_PROXY=%j with a message that names the accepted forms',
+    (value) => {
+      expect(() => validateEnv({ ...base, TRUST_PROXY: value })).toThrow(
+        /TRUST_PROXY must be a number of proxies/,
+      );
+    },
+  );
+
   it('requires NODE_ENV explicitly', () => {
     const rest: Record<string, string> = { ...base };
     delete rest.NODE_ENV;

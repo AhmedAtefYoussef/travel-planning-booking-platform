@@ -216,7 +216,7 @@ describe('DeactivateAccount (ACC-12, GEN-03)', () => {
         status: 400,
         code: 'VALIDATION_FAILED',
         message: 'Validation failed',
-        fieldErrors: { password: 'password is incorrect' },
+        fieldErrors: { password: 'Password is incorrect' },
       }),
     );
     const u = userEvent.setup();
@@ -225,7 +225,7 @@ describe('DeactivateAccount (ACC-12, GEN-03)', () => {
     await u.type(within(dialog).getByLabelText(/^Password/), 'Wrong2026');
     await u.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
     expect(
-      await within(dialog).findByText('password is incorrect'),
+      await within(dialog).findByText('Password is incorrect'),
     ).toBeVisible();
   });
 });

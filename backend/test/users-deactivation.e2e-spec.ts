@@ -113,7 +113,7 @@ describe('Self-deactivation (e2e): ACC-12', () => {
       password: 'WrongPass1',
     }).expect(400);
     expect(wrong.body.fieldErrors).toEqual([
-      { field: 'password', message: 'password is incorrect' },
+      { field: 'password', message: 'Password is incorrect' },
     ]);
     const missing = await deactivate(me.cookie, {}).expect(400);
     expect(

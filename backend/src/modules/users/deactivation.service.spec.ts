@@ -91,7 +91,7 @@ describe('DeactivationService (ACC-12)', () => {
     const e = await failure(service.deactivate(caller, 'WrongPass1', NOW));
     expect(e.getStatus()).toBe(400);
     expect(e.fieldErrors).toEqual([
-      { field: 'password', message: 'password is incorrect' },
+      { field: 'password', message: 'Password is incorrect' },
     ]);
     expect(bookings.countUpcomingConfirmed).not.toHaveBeenCalled();
     expect(users.updateOne).not.toHaveBeenCalled();
