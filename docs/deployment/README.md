@@ -25,8 +25,8 @@ Order matters because each side needs the other's URL.
 
 ## Settings worth knowing
 
-- `NODE_ENV=production` makes the API refuse to start with `COOKIE_SECURE=false`, `AUTH_STUB=true` or a weak
-  `JWT_SECRET`. Swagger is off unless `SWAGGER_ENABLED=true`.
+- `NODE_ENV=production` makes the API refuse to start with `COOKIE_SECURE=false`, `AUTH_STUB=true` or a `JWT_SECRET` under 32
+  characters. Swagger is off unless `SWAGGER_ENABLED=true`.
 - `TRUST_PROXY=2` counts Render's load balancer and Vercel's rewrite. A count is the only option here because
   Vercel's outgoing addresses are not fixed. The cost: a client that calls the Render URL directly can put a
   forged address first in `X-Forwarded-For` and dodge its own per-IP limit. Cookies and all data access still
@@ -36,5 +36,5 @@ Order matters because each side needs the other's URL.
   `SMTP_*` values and `MAIL_FROM` to enable it.
 - The database is the shared Atlas cluster the team uses; a public site writes to it. Use a separate database
   or cluster for a real deployment.
-- A first deployment against an empty database needs the reference data and admin seed that `npm run
-  seed:demo` and the startup seed create; see the README.
+- A new, empty database needs `npm run seed` once (reference data and the admin account), run from a checkout with
+  `MONGODB_URI` pointing at it. The shared Atlas cluster is already seeded.
