@@ -10,6 +10,7 @@ import { BookingsModule } from './modules/bookings';
 import { BudgetsModule } from './modules/budgets';
 import { CurrencyModule } from './modules/currency';
 import { DiagnosticsModule, diagnosticsEnabled } from './modules/diagnostics';
+import { FavouritesModule } from './modules/favourites';
 import { FlightsModule } from './modules/flights';
 import { HealthModule } from './modules/health';
 import { HotelsModule } from './modules/hotels';
@@ -49,6 +50,7 @@ import { UsersModule } from './modules/users';
     BlogModule,
     BudgetsModule,
     ModerationModule,
+    FavouritesModule,
     // Dev-only Swagger demos; evaluated after AppConfigModule has loaded .env into process.env.
     ...(diagnosticsEnabled(process.env.NODE_ENV) ? [DiagnosticsModule] : []),
   ],

@@ -61,6 +61,7 @@ export class FlightInventoryService implements FlightInventory {
       cabinClass: cabin.class,
       fareMinor: cabin.priceMinor,
       seatsAvailable: cabin.seatsAvailable,
+      totalSeats: cabin.totalSeats,
       extraBaggage: extra
         ? {
             pricePerBagMinor: extra.pricePerBagMinor,

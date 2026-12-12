@@ -9,6 +9,8 @@ export const ROUTES = {
   // ACC-07
   forgotPassword: '/forgot-password',
   resetPassword: '/reset-password',
+  // ACC-02
+  verifyEmail: '/verify-email',
   sessionRefresh: '/session/refresh',
 
   flights: '/flights',
@@ -19,6 +21,8 @@ export const ROUTES = {
   account: '/account',
   changePassword: '/account/change-password',
   notifications: '/account/notifications',
+  // BON-02
+  favourites: '/account/favourites',
 
   bookings: '/bookings',
   myItineraries: '/itineraries/mine',

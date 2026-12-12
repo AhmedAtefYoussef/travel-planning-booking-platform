@@ -54,6 +54,7 @@ const user = (overrides: Partial<UserProfile> = {}): UserProfile => ({
   role: 'USER',
   status: 'ACTIVE',
   mustChangePassword: false,
+  emailVerified: true,
   createdAt: '2026-11-11T10:00:00.000Z',
   ...overrides,
 });

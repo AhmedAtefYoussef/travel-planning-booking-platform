@@ -2,6 +2,7 @@
 export {
   ACCOUNT_LINKS,
   PUBLIC_LINKS,
+  accountLinks,
   isActive,
   roleLinks,
   type NavLink,
