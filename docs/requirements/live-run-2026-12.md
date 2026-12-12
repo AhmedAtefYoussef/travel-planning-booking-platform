@@ -327,7 +327,7 @@ Requirement IDs are the workbook IDs in `requirements.json` / `traceability.md`.
 
 ## Evidence
 
-Screenshots taken from the running application (shared Atlas database, test data prefixed ZZLIVE, removed afterwards).
+Screenshots taken from the running application (shared Atlas database, test data prefixed ZZLIVE, removed afterwards). The image files are kept on the branch `docs/milestone-2-evidence` under `docs/requirements/evidence/`, not on `develop`; the paths below are relative to that folder on that branch.
 
 - `evidence/ui/`: 30 pages of the Next.js app as a guest (9), traveller (9, including the forbidden-page checks: a traveller on `/admin` sees "Page not found", a guest is redirected to `/login?next=...`), hotel moderator (7) and airline moderator (5).
 - `evidence/ui/admin-*.jpg`: the seven admin pages (console, accounts, providers, reports, bookings, analytics, audit log) with the admin signed in through the browser by the admin themselves. They show only `example.com` test accounts and ZZLIVE or demo data. The audit log still lists the ZZLIVE rows of both passes, because audit rows are deliberately never deleted.
