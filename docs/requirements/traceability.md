@@ -146,7 +146,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | BLG-09 | Mandatory | GET /api/posts?q= | Malak | TRVL-93 | #124, #242 | Done |
 | BLG-10 | Mandatory | POST /api/posts/:id/images; DELETE /api/posts/:id/images/:imageId | Malak | TRVL-94 | #100 | Done |
 | BLG-12 | Mandatory | GET /api/authors/:id (posts; public itineraries through PUBLIC_ITINERARIES) | Malak | TRVL-95 | #101 | Done |
-| BLG-13 | Bonus | PATCH /api/posts/:id/itinerary | Joudy | TRVL-125 | #324 | Partial: backend endpoint and unit tests; no frontend yet |
+| BLG-13 | Bonus | PATCH /api/posts/:id/itinerary | Joudy | TRVL-125 | #324, #335 | Done |
 
 ## Cross-cutting
 
@@ -171,4 +171,4 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | GEN-16 | Mandatory | (frontend, Milestone 2) frontend/src/shared (describe-error, use-save, form-alert, route-error, date-range-fields, lib/dates) | Sandra | TRVL-115 | #183, #185, #186, #209, #210, #212, #214, #274, #277, #278, #279, #315 | Done |
 | GEN-17 | Mandatory | (frontend, Milestone 2) frontend/src/shared/ui, /design-system | Ahmed | TRVL-116 | #165 | Partial: design tokens (light and dark), shared UI kit and /design-system showcase; pages adopt it as they land |
 | GEN-01-B | Bonus | MAILER (SMTP via nodemailer); every GEN-01 notification also emailed through an outbox job; moderator invitation email on POST /api/admin/moderators | Sarah | TRVL-119 | #332 | Done |
-| BON-02 | Bonus | favourites (bonus) | Team | TRVL-127 | - | Not started |
+| BON-02 | Bonus | PUT/DELETE /api/favourites/{type}/{id}, GET /api/favourites, GET /api/favourites/saved | Abdelrahman | TRVL-127 | #333 | In review |

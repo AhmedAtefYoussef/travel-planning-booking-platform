@@ -14,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import { Skeleton } from '@/shared/ui/skeleton';
-import { ACCOUNT_LINKS } from '../model/nav';
+import { accountLinks } from '../model/nav';
 import { SignInLink } from './sign-in-link';
 
 /** Right side of the header: sign-in buttons for guests, the account menu for signed-in users. */
@@ -56,7 +56,7 @@ export function AccountMenu() {
           {user.email}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {ACCOUNT_LINKS.map((link) => (
+        {accountLinks(user.role).map((link) => (
           <DropdownMenuItem key={link.href} asChild>
             <Link href={link.href as Route}>{link.label}</Link>
           </DropdownMenuItem>

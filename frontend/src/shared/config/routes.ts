@@ -19,6 +19,8 @@ export const ROUTES = {
   account: '/account',
   changePassword: '/account/change-password',
   notifications: '/account/notifications',
+  // BON-02
+  favourites: '/account/favourites',
 
   bookings: '/bookings',
   myItineraries: '/itineraries/mine',

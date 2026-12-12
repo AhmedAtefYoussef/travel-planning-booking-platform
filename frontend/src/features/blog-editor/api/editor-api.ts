@@ -57,6 +57,22 @@ export function updatePost(
   );
 }
 
+/**
+ * BLG-13: attaches one of the author's public itineraries to the post, or detaches it with null. A
+ * private or unknown itinerary is a 400 on itineraryId.
+ */
+export function attachItinerary(
+  id: string,
+  itineraryId: string | null,
+): Promise<MyPost> {
+  return unwrap(
+    api.PATCH('/api/posts/{id}/itinerary', {
+      params: { path: { id } },
+      body: { itineraryId },
+    }),
+  );
+}
+
 /** BLG-04: deletes the post with its comments, likes and photos. */
 export async function deletePost(id: string): Promise<void> {
   await unwrap(api.DELETE('/api/posts/{id}', { params: { path: { id } } }));
