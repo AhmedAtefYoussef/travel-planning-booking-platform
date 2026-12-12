@@ -19887,13 +19887,13 @@
             "type": "string",
             "nullable": true,
             "example": "14:00",
-            "description": "HTL-09: check-in time (HH:mm, hotel local) from the policies accepted at booking; null when the booking has no policy snapshot"
+            "description": "HTL-09: check-in time (HH:mm, hotel local) from the policies accepted at booking, or the times the hotel had when the hold was made until then; null only when the hotel has none"
           },
           "checkOutTime": {
             "type": "string",
             "nullable": true,
             "example": "12:00",
-            "description": "HTL-09: check-out time (HH:mm, hotel local) from the policies accepted at booking; null when the booking has no policy snapshot"
+            "description": "HTL-09: check-out time (HH:mm, hotel local) from the policies accepted at booking, or the times the hotel had when the hold was made until then; null only when the hotel has none"
           },
           "rooms": {
             "type": "array",
@@ -22380,6 +22380,18 @@
             "type": "string",
             "example": "EG"
           },
+          "cityName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Cairo",
+            "description": "Name of the city `cityId` refers to, so clients need no second call"
+          },
+          "countryName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Egypt",
+            "description": "Name of the country `countryCode` refers to"
+          },
           "timeZone": {
             "type": "string",
             "example": "Africa/Cairo",
@@ -22391,6 +22403,8 @@
           "name",
           "cityId",
           "countryCode",
+          "cityName",
+          "countryName",
           "timeZone"
         ]
       },

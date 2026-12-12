@@ -4691,3 +4691,14 @@ Check the 24 requirement IDs that had no live check of their own against the wor
 How the output was used:
 I read each requirement's text and tested it against the running backend and frontend (lockout, uploads, flight lifecycle, search ordering, visibility, empty states, responsive layout, style consistency). The results, two fixtures (flight departure and lock expiry moved in Atlas), the one item that is a judgement (GEN-15) and four small observations are in docs/requirements/live-run-2026-12.md. The test data was deleted afterwards. No application code changed.
 ================================================
+
+================================================
+Date: 2026-12-12
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: FLT-02, HTL-09, ACC-04, ACC-10, GEN-16
+Prompt:
+Fix the four small issues found in pass 3 of the live run: the generic error page on a 429 from GET /auth/me, the stale "Log in" heading for a signed-in visitor, the null check-in/out times on a pending hotel hold, and airports without city and country names.
+How the output was used:
+I reviewed the plan with the advisor first. Changes: a /busy page for a rate-limited session lookup (private pages only), a proxy redirect that sends a signed-in visitor away from /login and /register, check-in/out times stored at hold time and returned from the first response, and cityName/countryName added to GET /api/airports. I added unit, e2e and Playwright tests, regenerated docs/api/openapi.json, and checked the login redirect and the /busy page live. Sharing the 429 limit across all server-side page loads needs a TRUST_PROXY decision and was left to the team.
+================================================

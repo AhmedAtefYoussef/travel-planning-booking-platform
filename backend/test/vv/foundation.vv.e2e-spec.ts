@@ -276,7 +276,12 @@ describe('Reference data equals the official records (vv): GEN-12', () => {
   it('GET /api/airports returns exactly the 8 official airports with their IANA zones', async () => {
     const res = await http().get('/api/airports').expect(200);
     expect(res.body).toEqual({
-      items: [...AIRPORTS].sort(byKey('iataCode')),
+      // The official columns are unchanged; cityName and countryName are the names of cityId / countryCode.
+      items: [...AIRPORTS].sort(byKey('iataCode')).map((a) => ({
+        ...a,
+        cityName: CITIES.find((c) => c.cityId === a.cityId)!.name,
+        countryName: COUNTRIES.find((c) => c.code === a.countryCode)!.name,
+      })),
       page: 1,
       limit: 10,
       total: 8,

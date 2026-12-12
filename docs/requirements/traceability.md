@@ -29,7 +29,7 @@ Status values: `Not started`, `In progress`, `In review`, `Done`, `Partial: ...`
 | ACC-07a | Mandatory | POST /api/admin/users/:id/reset-password; forced change in the global AuthGuard | Abdelrahman | TRVL-17 | #52, #231 | Done |
 | ACC-08 | Mandatory | PATCH /api/auth/change-password | Abdelrahman | TRVL-18 | #47, #231 | Done |
 | ACC-09 | Mandatory | GET /api/users/me; PATCH /api/users/me | Abdelrahman | TRVL-19 | #48, #231 | Done |
-| ACC-10 | Mandatory | (frontend, Milestone 2) proxy.ts redirect to /session/refresh and /login with next; login returns to next; header sign-in links; useRequireSignIn for restricted actions | Abdelrahman | TRVL-20 | #231 | Done |
+| ACC-10 | Mandatory | (frontend, Milestone 2) proxy.ts (also sends a signed-in visitor from /login and /register on to their page) redirect to /session/refresh and /login with next; login returns to next; header sign-in links; useRequireSignIn for restricted actions | Abdelrahman | TRVL-20 | #231 | Done |
 | ACC-11 | Mandatory | GET /api/auth/me; GET /api/users/me; global guards | Abdelrahman | TRVL-21 | #3, #46, #64 | Done |
 | ACC-12 | Mandatory | DELETE /api/users/me | Abdelrahman | TRVL-22 | #49, #55, #57, #133, #178, #225, #231, #313 | Done |
 | ACC-13 | Mandatory | POST /api/admin/moderators | Abdelrahman | TRVL-23 | #53, #55, #187, #231 | Done |
@@ -47,7 +47,7 @@ Status values: `Not started`, `In progress`, `In review`, `Done`, `Partial: ...`
 | ID | Type | Endpoint(s) | Owner | Jira | PR | Status |
 |---|---|---|---|---|---|---|
 | FLT-01 | Mandatory | POST /api/airlines; GET\|PATCH /api/airlines/:id | Joudy | TRVL-28 | #9, #259 | Done |
-| FLT-02 | Mandatory | GET /api/airports | Joudy | TRVL-29 | #7 | Done |
+| FLT-02 | Mandatory | GET /api/airports (also returns cityName, countryName) | Joudy | TRVL-29 | #7 | Done |
 | FLT-03 | Mandatory | POST /api/flights; GET /api/airports; GET /api/airlines/:id/flights (FE-07 list) | Joudy | TRVL-30 | #10, #55, #177, #259, #268 | Done |
 | FLT-04 | Mandatory | POST /api/flights/:id/cabins; PATCH /api/flights/:id/cabins/:cabinId; PUT /api/airlines/:id/baggage-policy | Joudy | TRVL-31 | #11, #12, #259 | Done |
 | FLT-05 | Mandatory | PATCH /api/flights/:id; PATCH /api/flights/:id/cabins/:cabinId | Joudy | TRVL-32 | #18, #57, #65, #224, #242, #259 | Done |
@@ -80,7 +80,7 @@ Status values: `Not started`, `In progress`, `In review`, `Done`, `Partial: ...`
 | HTL-05 | Mandatory | PATCH /api/hotels/:id/rooms/:roomId; PATCH .../availability; GET /api/hotels/:id/rooms/:roomId | Sandra | TRVL-51 | #54, #55, #279 | Done |
 | HTL-06 | Mandatory | POST\|DELETE /api/hotels/:id/rooms/:roomId/blocks; PATCH /api/hotels/:id/rooms/:roomId (isActive); DELETE /api/hotels/:id/rooms/:roomId | Sandra | TRVL-52 | #87, #102, #279 | Done |
 | HTL-08 | Mandatory | GET /api/hotels/:id/availability | Sandra | TRVL-53 | #122, #277, #319 | Done |
-| HTL-09 | Mandatory | PUT /api/hotels/:id/policies (brief maps it to HTL-08); check-in/out times in GET /api/hotel-bookings/:id | Ahmed | TRVL-54 | #86, #89, #240, #243 | Done |
+| HTL-09 | Mandatory | PUT /api/hotels/:id/policies (brief maps it to HTL-08); check-in/out times in POST and GET /api/hotel-bookings (from the hold on) | Ahmed | TRVL-54 | #86, #89, #240, #243 | Done |
 | HTL-10 | Mandatory | PUT /api/hotels/:id/policies | Ahmed | TRVL-55 | #4, #86 | Done |
 | HTL-11 | Mandatory | GET /api/hotels/search | Sandra | TRVL-56 | #102, #242 | Done |
 | HTL-12 | Mandatory | GET /api/hotels/search; cheapestRoomPerNight (filter/sort on the cheapest qualifying room) | Sandra | TRVL-57 | #115, #243 | Done |
@@ -163,7 +163,7 @@ Status values: `Not started`, `In progress`, `In review`, `Done`, `Partial: ...`
 | ACC-19 | Mandatory | auth cookies; GET /api/auth/me | Abdelrahman | TRVL-112 | #43, #154, #244, #316 | Done |
 | GEN-14 | Mandatory | (frontend, Milestone 2) frontend/src/features/navigation (nav model, footer site map), frontend/src/shared/ui (breadcrumbs, back-link), frontend/src/shared/forms (use-unsaved-changes, discard-changes-link) | Malak | TRVL-113 | #258, #342 | Done |
 | GEN-15 | Mandatory | (frontend, Milestone 2) docs/frontend/usability.md, frontend/src/features/flights, frontend/src/features/airline-dashboard | Joudy | TRVL-114 | #234, #326 | Done |
-| GEN-16 | Mandatory | (frontend, Milestone 2) frontend/src/shared (describe-error, use-save, form-alert, route-error, date-range-fields, lib/dates) | Sandra | TRVL-115 | #183, #185, #186, #209, #210, #212, #214, #274, #277, #278, #279, #315 | Done |
+| GEN-16 | Mandatory | (frontend, Milestone 2) frontend/src/shared (describe-error, use-save, form-alert, route-error, app/busy + features/auth/session.ts (429 on the session lookup), date-range-fields, lib/dates) | Sandra | TRVL-115 | #183, #185, #186, #209, #210, #212, #214, #274, #277, #278, #279, #315 | Done |
 | GEN-17 | Mandatory | (frontend, Milestone 2) frontend/src/shared/ui, /design-system | Ahmed | TRVL-116 | #165, #342 | Done |
 | GEN-01-B | Bonus | MAILER (SMTP via nodemailer); every GEN-01 notification also emailed through an outbox job; moderator invitation email on POST /api/admin/moderators | Sarah | TRVL-119 | #332 | Done |
 | BON-02 | Bonus | PUT/DELETE /api/favourites/{type}/{id}, GET /api/favourites, GET /api/favourites/saved | Abdelrahman | TRVL-127 | #333 | Done |

@@ -8,7 +8,7 @@ Two passes on the same running application. Both are listed in full below.
 
 - **Pass 1** (browser and HTTP): 198 of 198 checks passed; 158 of 168 operations in the OpenAPI document were called.
 - **Pass 2** (five roles, email, reviews, diagnostics): 84 checks passed, plus a 790-call role matrix over 158 operations. Together with pass 1, all 168 operations were called. 27 further rows in the pass 2 log failed because of mistakes in my test script (wrong field names, a missing session, a rate limit hit by the script); each was fixed and rerun, and only the passing reruns are listed.
-- **Pass 3** (line-by-line check of the 24 IDs that had no live row of their own): 23 of 24 verified against the workbook text with live backend calls and browser runs; GEN-15 (easy to learn) is a judgement, not a measurable rule, and is covered by the Playwright suite and `docs/frontend/usability.md` only. Details below.
+- **Pass 3** (line-by-line check of the 24 IDs that had no live row of their own): 23 of 24 verified against the workbook text with live backend calls and browser runs; GEN-15 (easy to learn) is a judgement, not a measurable rule, and is covered by the Playwright suite and `docs/frontend/usability.md` only. Four small observations from the pass were then fixed (429 page, stale login heading, pending-hold times, airport names); the 429 fix covers private pages that check the session, not every server fetch. Details below.
 - **Requirement audit**: all 115 workbook IDs (104 mandatory, 11 bonus) have a traceability row with status Done, every endpoint a row cites exists in `openapi.json`, and every ID is cited by at least one backend or frontend test.
 
 ## Not verified live
@@ -48,7 +48,7 @@ Each requirement's workbook text was read and checked against the running applic
 | FLT-30 | the status job marks a flight Departed after its departure time passed; it is no longer searchable; edit, hold and cancel return 409; the moderator list still shows it as DEPARTED | pass |
 | GEN-06 | CAI +03:00, LHR +01:00 in flight details and search; duration is computed from UTC | pass |
 | GEN-08 | JPG and PNG accepted; a 6th image is refused for hotel, post and activity; a 9.3 MB image, a PDF, a text file renamed `.png` and a wrong field name are refused; one airline logo, replaced by a new upload with the old file deleted from the server; images are served by URL | pass |
-| HTL-09 | the moderator sets 15:30 and 11:15; the hotel page and the confirmed reservation show them. A reservation still waiting for payment returns null times from the API (the checkout screen reads them from the hotel) | pass |
+| HTL-09 | the moderator sets 15:30 and 11:15; the hotel page and the confirmed reservation show them. A reservation still waiting for payment returned null times at the time of this pass; fixed afterwards, see the observations below | pass |
 | HTL-17 | after the Stripe webhook the reservation is CONFIRMED with a unique `HT-...` reference and an in-app notification | pass |
 | ITN-09 | a day without a city is rejected; cairo, cairo, dubai, cairo gives 3 groups with day counts 2, 1, 1 and subtotals 3000, 500, 700 | pass |
 | ITN-20 | a Public itinerary is in the shared search and read-only to others (edit, add day, delete refused); Private removes it from search at once and its public page gives 404 | pass |
@@ -58,17 +58,17 @@ Each requirement's workbook text was read and checked against the running applic
 | GEN-04 | friendly empty states on flight search, hotel search, blog search, public itinerary search, bookings, posts, itineraries, favourites and notifications | pass |
 | GEN-14 | breadcrumbs, back links and "keep or discard typed data" checks in the Playwright suite (44 of 44 passed in the gate); live: the return-to-action flow of ACC-10 | pass (partly judgement) |
 | GEN-15 | easy to learn, clear actions: not a measurable rule. Playwright flows and `docs/frontend/usability.md` | not independently verifiable |
-| GEN-16 | 16 pages at 375, 768 and 1280 px: no horizontal overflow, one h1, a menu button on mobile. The 5 signed-in pages first showed the error page at 1280 px because the test hit the rate limit (`GET /auth/me` answered 429); they were rerun more slowly and are clean | pass |
+| GEN-16 | 16 pages at 375, 768 and 1280 px: no horizontal overflow, one h1, a menu button on mobile. The 5 signed-in pages first showed the error page at 1280 px because the test hit the rate limit (`GET /auth/me` answered 429); they were rerun more slowly and are clean. A rate-limited session lookup on a private page now shows `/busy`, see the observations below | pass |
 | GEN-17 | one font family, one page background and text colour on every page; heading sizes follow a scale (48 px home hero, 36 px article, 30 px page title, 24 px sign-in card); buttons use 10 px or 8 px radius (the smaller radius is on the small buttons) | pass (partly judgement) |
 | GEN-01-B | bonus: the booking confirmation notification also arrived by SMTP | pass |
 | BLG-13 | bonus: attach to the author's own post; others get 403; a private itinerary is refused (400) | pass |
 
-### Observations from pass 3 (not fixed)
+### Observations from pass 3 and what was done about them
 
-- A 429 from `GET /auth/me` shows the generic "Something went wrong" page; a signed-in user can hit it by clicking fast on a shared IP.
-- A signed-in user who opens `/login` is redirected to the home page, and the old "Log in" heading stays in the page for several seconds (a second h1) until it is reloaded.
-- A hold that is waiting for payment returns null `checkInTime` and `checkOutTime` from `POST /hotel-bookings`; they appear on the reservation once the policies are accepted and it is confirmed.
-- Airports return `cityId` and `countryCode`, not names; names come from `/cities` and `/countries`.
+- **429 on `GET /auth/me`** showed the generic "Something went wrong" page. A private page whose session lookup is rate limited now sends the visitor to `/busy` ("Too many requests", still signed in, a Try again link back to that section) and never to the refresh page, which could sign them out. Scope: this covers private pages that check the session; other server fetchers (dashboards, blog post, flight details) still show the generic page on a 429, and the header can show a signed-out state on `/busy` because the client `/auth/me` call is limited too. Cause not fixed: the limit counts per route and IP, and every visitor's server-side `GET /auth/me` (the proxy check plus `requireUser`, and now the `/login` and `/register` check) arrives from the Next server's one IP, so they share a single 120 per minute bucket. Fixing that means forwarding the visitor's address and setting `TRUST_PROXY`, a deployment and security decision left to the team (ADR-0007).
+- **Stale "Log in" heading:** `proxy.ts` now sends a signed-in visitor from `/login` and `/register` to `?next=` or their home page before the page renders (checked live at 375, 768 and 1280 px). The client check in the form stays as a fallback.
+- **Null check-in/out times on a pending hold:** the hold now stores the hotel's times when it is made and returns them from `POST /hotel-bookings` and `GET /hotel-bookings/:id`; once the policies are accepted the stored snapshot wins.
+- **Airports without names:** `GET /airports` keeps `cityId` and `countryCode` and adds `cityName` and `countryName` (null if the reference row is missing).
 
 ## Checks, pass 1
 

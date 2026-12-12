@@ -12,6 +12,7 @@ export const ROUTES = {
   // ACC-02
   verifyEmail: '/verify-email',
   sessionRefresh: '/session/refresh',
+  busy: '/busy',
 
   flights: '/flights',
   hotels: '/hotels',
