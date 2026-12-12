@@ -41,3 +41,7 @@ Thumbs.db
 
 # Vercel CLI project links
 .vercel
+
+# Final evaluation seed: generated test files and the ids the seed script remembers
+backend/eval-media/
+backend/.eval-state.json
