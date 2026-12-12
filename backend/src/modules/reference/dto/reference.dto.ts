@@ -42,6 +42,23 @@ export class AirportDto {
   countryCode!: string;
 
   @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Cairo',
+    description:
+      'Name of the city `cityId` refers to, so clients need no second call',
+  })
+  cityName!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Egypt',
+    description: 'Name of the country `countryCode` refers to',
+  })
+  countryName!: string | null;
+
+  @ApiProperty({
     example: 'Africa/Cairo',
     description:
       'IANA time zone used to enter and display flight times (FLT-03, GEN-06)',

@@ -63,6 +63,8 @@ const REFERENCE_ATTEMPTS = 3;
 interface Plan {
   stay: BookableStay & { timeZone: string };
   nights: string[];
+  /** HTL-09: the hotel's check-in/out times as they are when the hold is made (null if no policy). */
+  times: { checkInTime: string | null; checkOutTime: string | null };
 }
 
 /**
@@ -103,7 +105,7 @@ export class HotelBookingsService implements PayableBooking {
       hotelId: dto.hotelId.toLowerCase(),
       rooms: dto.rooms.map((r) => ({ ...r, roomId: r.roomId.toLowerCase() })),
     };
-    const { stay, nights } = await this.plan(dto, now);
+    const { stay, nights, times } = await this.plan(dto, now);
     const roomIds = dto.rooms.map((r) => r.roomId);
     const created = await runInTransaction(this.connection, async (session) => {
       // Re-read the clock on every attempt: a transaction retry must not judge holds by a stale time,
@@ -151,6 +153,8 @@ export class HotelBookingsService implements PayableBooking {
             checkOut: dto.checkOut,
             nights: nights.length,
             timeZone: stay.timeZone,
+            checkInTime: times.checkInTime,
+            checkOutTime: times.checkOutTime,
             rooms,
             totalMinor: sumMinor(rooms.map((r) => r.subtotalMinor)),
             currency: this.config.get('PLATFORM_CURRENCY', { infer: true }),
@@ -713,7 +717,14 @@ export class HotelBookingsService implements PayableBooking {
         `${closed.unavailableReason!}. Nothing was held`,
       );
     }
-    return { stay: { ...stay, timeZone }, nights };
+    return {
+      stay: { ...stay, timeZone },
+      nights,
+      times: {
+        checkInTime: policy?.checkInTime ?? null,
+        checkOutTime: policy?.checkOutTime ?? null,
+      },
+    };
   }
 }
 
@@ -793,8 +804,10 @@ function toDto(
     checkOut: r.checkOut,
     nights: r.nights,
     timeZone: r.timeZone,
-    checkInTime: r.policySnapshot?.hotel?.checkInTime ?? null,
-    checkOutTime: r.policySnapshot?.hotel?.checkOutTime ?? null,
+    // Accepted policies win; before acceptance the times seen when the hold was made are shown (HTL-09).
+    checkInTime: r.policySnapshot?.hotel?.checkInTime ?? r.checkInTime ?? null,
+    checkOutTime:
+      r.policySnapshot?.hotel?.checkOutTime ?? r.checkOutTime ?? null,
     rooms: r.rooms.map((room) => ({
       roomId: room.roomId.toHexString(),
       roomNumber: room.roomNumber,

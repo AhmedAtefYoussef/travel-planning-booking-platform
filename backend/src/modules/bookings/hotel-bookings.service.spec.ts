@@ -176,6 +176,20 @@ describe('HotelBookingsService.hold (HTL-16, HTL-18)', () => {
     expect(created.endsAt.toISOString()).toBe('2027-12-13T22:00:00.000Z');
   });
 
+  it('HTL-09: the hold already shows the hotel check-in and check-out times, and stores them', async () => {
+    const s = stay();
+    const { service, model } = setup(s);
+    const dto = await service.hold(user, request(s), NOW);
+    expect(dto.checkInTime).toBe('14:00');
+    expect(dto.checkOutTime).toBe('12:00');
+    const created = (model.create.mock.calls[0] as unknown[][])[0][0] as {
+      checkInTime: string;
+      checkOutTime: string;
+    };
+    expect(created.checkInTime).toBe('14:00');
+    expect(created.checkOutTime).toBe('12:00');
+  });
+
   it('re-checks occupancy against the room read inside the transaction', async () => {
     const s = stay();
     const { service, inventory, model } = setup(s);

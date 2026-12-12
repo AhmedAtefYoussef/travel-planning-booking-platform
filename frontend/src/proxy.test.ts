@@ -117,3 +117,43 @@ describe('ACC-07a proxy forced password change', () => {
     );
   });
 });
+
+describe('ACC-04 / ACC-10 proxy: a signed-in visitor on the sign-in pages', () => {
+  const me = { role: 'USER', mustChangePassword: false };
+
+  it('sends a signed-in user from /login to their home page before it renders', async () => {
+    stubMe(me);
+    const res = await proxy(req('/login', COOKIE));
+    expect(res.status).toBe(307);
+    expect(locationOf(res).pathname).toBe('/');
+  });
+
+  it('keeps the wanted page from ?next= and refuses an auth page or outside link as target', async () => {
+    stubMe(me);
+    const wanted = await proxy(req('/login?next=%2Fbookings', COOKIE));
+    expect(locationOf(wanted).pathname).toBe('/bookings');
+    const loop = await proxy(req('/register?next=%2Flogin', COOKIE));
+    expect(locationOf(loop).pathname).toBe('/');
+    const outside = await proxy(
+      req('/login?next=https%3A%2F%2Fevil.test', COOKIE),
+    );
+    expect(locationOf(outside).origin).toBe('http://localhost:3001');
+  });
+
+  it('sends a user with a temporary password to change it first', async () => {
+    stubMe({ role: 'USER', mustChangePassword: true });
+    const res = await proxy(req('/login', COOKIE));
+    expect(locationOf(res).pathname).toBe('/account/change-password');
+  });
+
+  it('shows the page to a guest, an expired session and an unreachable API', async () => {
+    const guest = stubMe(401);
+    expect(isNext(await proxy(req('/login')))).toBe(true);
+    expect(guest).not.toHaveBeenCalled();
+    expect(isNext(await proxy(req('/login', COOKIE)))).toBe(true);
+    stubMe(500);
+    expect(isNext(await proxy(req('/register', COOKIE)))).toBe(true);
+    stubMe(new TypeError('connection refused'));
+    expect(isNext(await proxy(req('/login', COOKIE)))).toBe(true);
+  });
+});

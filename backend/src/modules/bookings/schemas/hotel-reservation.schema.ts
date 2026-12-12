@@ -100,6 +100,13 @@ export class HotelReservation {
   @Prop({ type: Date, required: true })
   holdExpiresAt!: Date;
 
+  /** HTL-09: "HH:mm" hotel-local times as of the hold; the accepted policySnapshot overrides them. */
+  @Prop({ type: String, default: null })
+  checkInTime!: string | null;
+
+  @Prop({ type: String, default: null })
+  checkOutTime!: string | null;
+
   /** Start of the check-in day in the hotel's zone. */
   @Prop({ type: Date, required: true })
   startsAt!: Date;

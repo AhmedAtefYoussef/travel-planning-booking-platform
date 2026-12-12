@@ -11,6 +11,24 @@ test.describe('ACC-10 ACC-11 route protection before rendering', () => {
     expect(res.headers()['location']).toContain('next=%2Fbookings');
   });
 
+  test('a signed-in visitor opening /login or /register is redirected before the page renders', async ({
+    page,
+  }) => {
+    await signIn(page.request);
+    const login = await page.request.get('/login?next=%2Fbookings', {
+      maxRedirects: 0,
+    });
+    expect(login.status()).toBe(307);
+    expect(new URL(login.headers()['location'], 'http://x').pathname).toBe(
+      '/bookings',
+    );
+    const register = await page.request.get('/register', { maxRedirects: 0 });
+    expect(register.status()).toBe(307);
+    expect(new URL(register.headers()['location'], 'http://x').pathname).toBe(
+      '/',
+    );
+  });
+
   test('a traveller opening the admin area gets a 404, not the page', async ({
     page,
   }) => {
