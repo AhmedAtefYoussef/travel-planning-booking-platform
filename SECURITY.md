@@ -10,4 +10,4 @@ Please report suspected vulnerabilities privately through GitHub: **Security →
 
 - Cookie-only sessions (httpOnly, SameSite, Secure in production); no tokens in browser storage (ACC-19).
 - Server-side validation and authorization on every route (GEN-13); stub authentication is refused in production and on requests forwarded by a proxy.
-- CI: gitleaks, CodeQL (security-extended), dependency review, `npm audit`, actions pinned to commit SHAs, Dependabot version and security updates.
+- Secrets stay in untracked `.env` files (`.env.example` lists the names only); review checks that none is committed.
