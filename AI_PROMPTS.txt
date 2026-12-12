@@ -4504,3 +4504,14 @@ picker to post-form.tsx (attached after a new post is created, or alone on an ed
 card to post-article.tsx. I checked the rules against Malak's notes and the tests for create, edit, detach, refusal and
 the unsaved-changes warning.
 ================================================
+
+================================================
+Date: 2026-12-11
+Student: Abdelrahman Aly
+Tool: Claude Code (Claude Opus)
+Related Requirement: BON-02 (TRVL-127)
+Prompt:
+Implement BON-02 end to end: a registered traveller saves hotels and public itineraries to a favourites list and views it. Backend: a favourites module with save (idempotent), remove (idempotent), a paginated list (10 per page, optional type filter) and a batch "which of these are saved" check; only active hotels and itineraries anyone may open (public, not hidden, author not deactivated) can be saved, with the same 404 as an unknown id otherwise; the list reads each item live and marks items that have gone as unavailable. Frontend: a heart button on the hotel and public itinerary pages (guests go to login and back), a favourites page under the account area with tabs, and a menu link. Follow the module boundary rules, document every endpoint in Swagger, and add unit and e2e tests.
+How the output was used:
+Added backend/src/modules/favourites (schema with a unique index per user and item, service, controller, path-type pipe, DTOs) registered in AppModule, with unit tests and an e2e suite covering save, idempotency, refusals (inactive hotel, private, hidden and deactivated-author itineraries), unavailable items, paging, ownership, validation and roles. Regenerated docs/api/openapi.json. Frontend: features/favourites (API calls, server loader, FavouriteButton, RemoveFavourite, FavouritesView) with tests, the /account/favourites page (travellers only in the route rules), and the Favourites link in the traveller menu. I reviewed the code, ran the full checks three times and tried it in the browser against a local backend.
+================================================
