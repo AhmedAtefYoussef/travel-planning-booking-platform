@@ -37,6 +37,12 @@ import {
   FlightBookingSchema,
 } from './schemas/flight-booking.schema';
 import { HoldGuard, HoldGuardSchema } from './schemas/hold-guard.schema';
+import { FlightSeatsController } from './flight-seats.controller';
+import { FlightSeatsService } from './flight-seats.service';
+import {
+  SeatAssignment,
+  SeatAssignmentSchema,
+} from './schemas/seat-assignment.schema';
 import {
   AirlineFlightBookingsController,
   HotelReservationsController,
@@ -65,12 +71,14 @@ import {
       { name: FlightBooking.name, schema: FlightBookingSchema },
       { name: HotelReservation.name, schema: HotelReservationSchema },
       { name: HoldGuard.name, schema: HoldGuardSchema },
+      { name: SeatAssignment.name, schema: SeatAssignmentSchema },
     ]),
   ],
   controllers: [
     AdminAnalyticsController,
     AdminBookingsController,
     FlightBookingsController,
+    FlightSeatsController,
     AirlineFlightBookingsController,
     HotelReservationsController,
     HotelBookingsController,
@@ -85,6 +93,7 @@ import {
     BookingLifecycleService,
     ProviderBookingsService,
     FlightBookingsService,
+    FlightSeatsService,
     { provide: FLIGHT_PAYABLE_BOOKING, useExisting: FlightBookingsService },
     HotelBookingsService,
     { provide: HOTEL_PAYABLE_BOOKING, useExisting: HotelBookingsService },

@@ -72,7 +72,7 @@ the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
 | FLT-29 | Mandatory | GET /api/flights/:id/bookings; GET /api/flights/:id/passengers/export | Karim | TRVL-46 | #109, #259 | Done |
 | FLT-30 | Mandatory | flight status lifecycle (scheduled job + FLT-06) | Joudy | TRVL-107 | #14 | Done |
 | FLT-27 | Bonus | PATCH /api/flight-bookings/:id/change-flight | Team | TRVL-120 | - | Not started |
-| FLT-28 | Bonus | PATCH /api/flight-bookings/:id/seat | Team | TRVL-121 | - | Not started |
+| FLT-28 | Bonus | GET /api/flight-bookings/:id/seats (seat map); PATCH /api/flight-bookings/:id/seat (409 SEAT_TAKEN; unique indexes make it race-safe) | Abdelrahman | TRVL-121 | #337 | Partial: backend only, no frontend seat picker yet |
 
 ## Hotels
 

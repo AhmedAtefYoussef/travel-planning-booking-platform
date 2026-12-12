@@ -4526,3 +4526,14 @@ Implement ACC-02 email verification after registration, blocking booking until t
 How the output was used:
 Claude added the email_verifications collection (hashed single-use token, 24 h), GET /api/auth/verify-email, POST /api/auth/resend-verification, an emailUnverified flag set by the session validator and a 403 EMAIL_NOT_VERIFIED check in both hold() methods, plus the /verify-email page. Accounts are only flagged when SMTP is configured, so a server without mail never locks anyone out. I reviewed the guard placement and ran the unit, e2e and frontend tests.
 ================================================
+
+================================================
+Date: 2026-12-12
+Student: Abdelrahman Aly
+Tool: Claude Code (Claude Sonnet 5.5, advisor Claude Opus 5.5)
+Related Requirement: FLT-28 (TRVL-121, bonus)
+Prompt:
+Implement FLT-28 seat selection for flight bookings without touching the booking lifecycle, safe under concurrent requests.
+How the output was used:
+Claude derived a seat map (rows of A-F) from the cabin capacity, stored picks in flight_seat_assignments with unique indexes on (flight, cabin, seat) and (booking, flight, passenger) so two bookings can never share a seat, and released seats of expired or cancelled bookings lazily. It added GET /api/flight-bookings/:id/seats and PATCH /api/flight-bookings/:id/seat with unit and e2e tests, including a simultaneous-request race. I reviewed the rules (infants have no seat, owner-only 404) and ran the tests.
+================================================

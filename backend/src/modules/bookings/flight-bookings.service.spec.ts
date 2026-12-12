@@ -28,6 +28,7 @@ function cabin(over: Partial<BookableCabin> = {}): BookableCabin {
     cabinClass: 'ECONOMY',
     fareMinor: 100_000,
     seatsAvailable: 5,
+    totalSeats: 180,
     extraBaggage: { pricePerBagMinor: 5_000, maxExtraBagsPerPassenger: 2 },
     maxKgPerBag: 23,
     unavailableReason: null,

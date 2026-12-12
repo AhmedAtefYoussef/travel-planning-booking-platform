@@ -327,6 +327,8 @@ export interface BookableCabin {
   /** Fare per adult or child seat, minor units. */
   fareMinor: number;
   seatsAvailable: number;
+  /** FLT-28: the cabin's capacity, from which the seat map is laid out. */
+  totalSeats: number;
   /** FLT-08: null when the airline sells no extra bags. */
   extraBaggage: {
     pricePerBagMinor: number;
