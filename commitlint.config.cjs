@@ -1,5 +1,5 @@
 // Conventional Commits (brief section 10.6), e.g. "feat(auth): implement registration [ACC-01]".
-// Enforced locally by the husky commit-msg hook and in CI by pr-governance.yml.
+// Enforced locally by the husky commit-msg hook by `npm run commitlint` in the pre-push checklist.
 const scopes = [
   // backend feature modules (brief section 1.1)
   'auth', 'accounts', 'users', 'admin', 'airlines', 'airports', 'flights', 'hotels', 'rooms',

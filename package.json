@@ -9,7 +9,10 @@
   "scripts": {
     "prepare": "husky",
     "commitlint": "commitlint",
-    "check:guardrails": "node scripts/check-guardrails.mjs"
+    "check:guardrails": "node scripts/check-guardrails.mjs",
+    "check:hygiene": "node scripts/check-hygiene.mjs",
+    "check:traceability": "node scripts/check-traceability.mjs",
+    "check:repo": "npm run check:guardrails && npm run check:hygiene && npm run check:traceability"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

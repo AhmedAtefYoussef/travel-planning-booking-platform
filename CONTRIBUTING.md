@@ -10,7 +10,7 @@ This guide is the team's working agreement for brief section 10 (Git and GitHub 
 | `develop` | Integration branch. Every feature PR targets it. |
 | `feature/<REQ-ID>-<desc>` | New work for one requirement, e.g. `feature/FLT-11-flight-search` |
 | `fix/<REQ-ID>-<desc>` | Bug fix, e.g. `fix/FLT-22-seat-hold-race-condition` |
-| `refactor/<desc>`, `docs/<desc>`, `chore/<desc>`, `ci/<desc>`, `test/<desc>` | Supporting work |
+| `refactor/<desc>`, `docs/<desc>`, `chore/<desc>`, `test/<desc>` | Supporting work |
 
 `<REQ-ID>` must be an ID from the official workbook (see `docs/requirements/requirements.json`, e.g. `ACC-07a`, `GEN-01-B`) or the Jira key (`TRVL-132`) for setup tasks.
 
@@ -44,7 +44,7 @@ The allowed scopes are listed in `commitlint.config.cjs`. The husky `commit-msg`
 ## Pull requests
 
 1. Open the PR into `develop` and fill in every section of the template: Summary, Jira key, requirement IDs, `AI-assisted: yes/no`, Swagger test steps, and the checklist. Use a Conventional Commit title and cite the requirement IDs (for example `feat(flights): add round-trip search [FLT-12]`).
-2. Before pushing, run the same checks locally (see the README): in `backend/` `npm run verify`; in `frontend/` `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. Update the requirement's row in `docs/requirements/traceability.md`, and `docs/api/openapi.json` with `npm run openapi:export` after an endpoint or DTO change.
+2. Before pushing, run `npm run check:repo` at the repository root (guard rails, AI log format, traceability matrix) and the checks in the README: in `backend/` `npm run verify`; in `frontend/` `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. Update the requirement's row in `docs/requirements/traceability.md`, and `docs/api/openapi.json` with `npm run openapi:export` after an endpoint or DTO change.
 3. Request a review from the team leader (@AhmedAtefYoussef). They are the only reviewer and the only person who merges. **Do not press Merge yourself.** Check your own diff against [docs/process/review-checklist.md](docs/process/review-checklist.md) first.
 4. Keep PRs small: one requirement per PR, opened early, branched from the latest `develop`. Merge `develop` into your branch regularly and keep every other member's work when resolving conflicts.
 5. Never commit `.env` files or secrets; add a prompt entry to `AI_PROMPTS.txt` whenever AI materially helped.

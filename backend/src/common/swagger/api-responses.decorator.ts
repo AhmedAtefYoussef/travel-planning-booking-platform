@@ -24,7 +24,7 @@ export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 429 | 503;
 /**
  * Documents the standard error body for the given statuses:
  *   @ApiErrorResponses(400, 404, 409)
- * The openapi-contract CI check requires 400 for inputs, 404 for path params and 401/403 for
+ * `npm run openapi:check` requires 400 for inputs, 404 for path params and 401/403 for
  * protected routes (@Roles adds 401/403 automatically).
  */
 export function ApiErrorResponses(...statuses: ErrorStatus[]) {

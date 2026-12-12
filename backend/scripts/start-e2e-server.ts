@@ -1,5 +1,5 @@
 /**
- * Full-stack e2e backend (CI job "fullstack-e2e"): starts the real API on PORT (default 3000) against a
+ * Full-stack e2e backend (Playwright full-stack e2e): starts the real API on PORT (default 3000) against a
  * throwaway in-memory MongoDB replica set, seeded with the official reference data (GEN-12), the admin
  * (ACC-18) and the demo airline, flights, hotel, rooms and accounts (TRVL-135). No credentials needed.
  * The Next.js app under test proxies /api to it, exactly as in production.

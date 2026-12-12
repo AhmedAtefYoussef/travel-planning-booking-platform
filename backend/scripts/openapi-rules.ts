@@ -1,5 +1,5 @@
 /**
- * Swagger/OpenAPI contract rules enforced in CI (Definition of Done on every Jira story):
+ * Swagger/OpenAPI contract rules enforced by `npm run openapi:check` (Definition of Done on every Jira story):
  *  - every operation is tagged (one tag per module);
  *  - every summary starts with a requirement ID from the official workbook (or a TRVL-n Jira key
  *    for infrastructure endpoints), and every cited ID exists;

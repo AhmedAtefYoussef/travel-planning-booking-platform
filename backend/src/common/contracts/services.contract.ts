@@ -810,7 +810,7 @@ export interface PublicItineraries {
 
 /* ----------------------------------------------------------------------------------------------
  * Email via SMTP (GEN-01-B, mail -> notifications, users). The mail module provides it under MAILER.
- * Without SMTP settings `enabled` is false and `send` only logs, so development and CI need no inbox.
+ * Without SMTP settings `enabled` is false and `send` only logs, so development and tests need no inbox.
  * -------------------------------------------------------------------------------------------- */
 
 export interface MailMessage {
