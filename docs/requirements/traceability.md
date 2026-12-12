@@ -2,14 +2,9 @@
 
 Requirement ID -> endpoint(s) -> owner -> Jira -> PR -> status, for all 115 workbook IDs
 (104 mandatory, 11 bonus).
-**Update the row in the same PR that implements or changes a requirement** (the pr-governance check
-enforces this when `backend/src/modules/**` changes). CI also fails if a workbook ID is missing here.
+**Update the row in the same PR that implements or changes a requirement.** Every workbook ID must have a row.
 
-Status values: `Not started`, `In progress`, `In review`, `Done`, `Partial: ...`. List every PR that implements
-or changes the requirement in the PR column (e.g. `#12, #18`). CI enforces this: any other status word fails,
-`In review`, `Done` and `Partial` need a PR number, a row left `In review` after its PRs merged fails, and a PR
-that changes module code must cite its own number in its requirement's row. Set the status the row will have once
-the PR merges (`Done` or `Partial: ...`), so no follow-up PR is needed.
+Status values: `Not started`, `In progress`, `In review`, `Done`, `Partial: ...`. List every PR that implements or changes the requirement in the PR column (e.g. `#12, #18`). `In review`, `Done` and `Partial` need a PR number. Set the status the row will have once the PR merges, so no follow-up PR is needed.
 
 ## Notes on the brief vs the workbook
 - TRVL-141 (PR #73) adds the itinerary and activity schemas, validation rules and helper utilities. Each ITN row changes status when its own endpoints land: ITN-01, ITN-03 and ITN-20 (itinerary CRUD, my list, visibility) came first, then one story per PR: ITN-05 (days), ITN-09 (city groups), ITN-07 (delete a day), ITN-08 (move a day), ITN-10 (activities), ITN-12 (activity images), ITN-21 (public search, view and clone), ITN-25 (hotels for a city group), ITN-26 (flights to the first city).
