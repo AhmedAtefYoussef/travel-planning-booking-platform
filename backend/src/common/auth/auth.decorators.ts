@@ -21,7 +21,7 @@ export const OPTIONAL_AUTH_KEY = 'auth:optional';
 
 /**
  * Opt a route (or controller) out of authentication: guests may call it (brief section 4).
- * Every route is protected by default (GEN-13); `npm run check:guardrails` lists each @Public() route for review.
+ * Every route is protected by default (GEN-13); each @Public() route is an explicit opt-out that reviewers can find with a search for `@Public(`.
  */
 export const Public = () =>
   applyDecorators(

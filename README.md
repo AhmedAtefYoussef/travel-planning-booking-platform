@@ -21,16 +21,11 @@ frontend/           Next.js app (Milestone 2)
 docs/requirements/  requirements.json (from the official workbook) and traceability.md
 docs/architecture/  ERD and architecture decision records (ADRs)
 docs/api/           API conventions, the Swagger demo script and the exported openapi.json
-docs/setup/         environment and MongoDB Atlas setup
-docs/process/       review checklist
-docs/ONBOARDING.md  first day: clone to first merged PR
 AI_PROMPTS.txt      mandatory AI prompt log (brief section 11.1)
 .env.example        every environment variable the backend needs, without values
 ```
 
 ## Getting started
-
-New to the team? Follow [docs/ONBOARDING.md](docs/ONBOARDING.md): it covers access, `.env`, `db:check`, the Swagger `dev-user` stub and your first PR. The short version:
 
 Prerequisites: Node.js 22 LTS or newer, npm, Git, a MongoDB connection string for the team Atlas cluster (a replica
 set: payments and bookings use transactions) and, for the payment demo, a Stripe account in test mode with the
@@ -39,7 +34,6 @@ set: payments and bookings use transactions) and, for the payment demo, a Stripe
 ```bash
 git clone https://github.com/AhmedAtefYoussef/travel-planning-booking-platform.git
 cd travel-planning-booking-platform
-npm install                     # repo tooling: git hooks and commit linting
 cd backend && npm install
 cp ../.env.example .env         # then fill in MONGODB_URI and the secrets you were given privately
 npm run seed                    # reference data (GEN-12) and the admin account (ACC-18); safe to run again
@@ -190,6 +184,17 @@ BACKEND_URL=http://127.0.0.1:3100 npm run build && npm run test:e2e   # browser 
 `npm run test:e2e` starts the API itself (`backend/`: `npm run e2e:server`, an in-memory MongoDB seeded with the
 reference and demo data) and `next start`; run `npx playwright install chromium` once first.
 
+## MongoDB Atlas
+
+The database is a shared Atlas cluster (a replica set, so the transactions behind bookings and payments work). Put your own `MONGODB_URI` in `backend/.env` (gitignored; never commit it or paste it into chat, issues or AI tools, brief section 11.2d). From `backend/`, `npm run db:check` should report `writable: yes` and `transactions: supported`, and `GET /api/health` should return `{"status":"ok","db":"up",...}`.
+
+| Symptom | Fix |
+|---|---|
+| `Invalid environment configuration` at startup | The message names the missing or malformed variable; compare with `.env.example` |
+| `querySrv ENOTFOUND` / timeout | Your IP is not on the Atlas access list, or a VPN/firewall blocks port 27017 |
+| `bad auth : authentication failed` | Wrong database user or password (URL-encode special characters in the password) |
+| `transactions: NOT supported` | You are pointing at a standalone local MongoDB; use the Atlas URI |
+
 ## Workflow
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before your first branch. In short: branch from the latest `develop` as `feature/<REQ-ID>-<desc>`, write Conventional Commits, open a PR into `develop` with the template filled in, and get every check green plus a team-leader review.
+Branch from the latest `develop` as `feature/<REQ-ID>-<desc>` (or `fix/`, `docs/`), write Conventional Commits that cite the requirement ID, open a PR into `develop` with the requirement IDs and how to test, and get the team leader's review before merging (brief section 10). Log every AI-assisted change in `AI_PROMPTS.txt` (brief section 11).
