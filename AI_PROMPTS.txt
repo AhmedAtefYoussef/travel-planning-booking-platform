@@ -4680,3 +4680,14 @@ Capture the admin pages in the browser.
 How the output was used:
 I started the app and opened the login page; the admin signed in themselves, because I do not type the admin password into a browser. I then captured the seven admin pages (console, accounts, providers, reports, bookings, analytics, audit log) and added them to the evidence folder and the live run report. Two pages first showed the generic error page because my rapid navigation hit the rate limit; I waited and retook them.
 ================================================
+
+================================================
+Date: 2026-12-12
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: ACC-05, ACC-10, ACC-18, ACC-19, FLT-02, FLT-17, FLT-19, FLT-30, HTL-09, HTL-17, ITN-09, ITN-20, BLG-09, BLG-12, GEN-03, GEN-04, GEN-06, GEN-08, GEN-14 to GEN-17, GEN-01-B, BLG-13
+Prompt:
+Check the 24 requirement IDs that had no live check of their own against the workbook text and the project description, line by line.
+How the output was used:
+I read each requirement's text and tested it against the running backend and frontend (lockout, uploads, flight lifecycle, search ordering, visibility, empty states, responsive layout, style consistency). The results, two fixtures (flight departure and lock expiry moved in Atlas), the one item that is a judgement (GEN-15) and four small observations are in docs/requirements/live-run-2026-12.md. The test data was deleted afterwards. No application code changed.
+================================================
