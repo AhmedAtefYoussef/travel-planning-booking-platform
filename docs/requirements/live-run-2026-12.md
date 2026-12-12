@@ -9,6 +9,7 @@ Two passes on the same running application. Both are listed in full below.
 - **Pass 1** (browser and HTTP): 198 of 198 checks passed; 158 of 168 operations in the OpenAPI document were called.
 - **Pass 2** (five roles, email, reviews, diagnostics): 84 checks passed, plus a 790-call role matrix over 158 operations. Together with pass 1, all 168 operations were called. 27 further rows in the pass 2 log failed because of mistakes in my test script (wrong field names, a missing session, a rate limit hit by the script); each was fixed and rerun, and only the passing reruns are listed.
 - **Pass 3** (line-by-line check of the 24 IDs that had no live row of their own): 23 of 24 verified against the workbook text with live backend calls and browser runs; GEN-15 (easy to learn) is a judgement, not a measurable rule, and is covered by the Playwright suite and `docs/frontend/usability.md` only. Four small observations from the pass were then fixed (429 page, stale login heading, pending-hold times, airport names); the 429 fix covers private pages that check the session, not every server fetch. Details below.
+- **Pass 4** (the 91 requirements that earlier passes had checked more coarsely, re-read clause by clause against the workbook text and run over HTTP with five roles, Stripe test mode and webhooks): 729 distinct checks passed. 38 further rows in the log failed because of mistakes in my script (wrong parameter or field names, a login rate limit, a fixture whose password an earlier check had reset, an assertion that did not match the documented behaviour); each was corrected and rerun, and the corrected row passed. No application defect was found. Details in "Pass 4" below.
 - **Requirement audit**: all 115 workbook IDs (104 mandatory, 11 bonus) have a traceability row with status Done, every endpoint a row cites exists in `openapi.json`, and every ID is cited by at least one backend or frontend test.
 
 ## Not verified live
@@ -69,6 +70,36 @@ Each requirement's workbook text was read and checked against the running applic
 - **Stale "Log in" heading:** `proxy.ts` now sends a signed-in visitor from `/login` and `/register` to `?next=` or their home page before the page renders (checked live at 375, 768 and 1280 px). The client check in the form stays as a fallback.
 - **Null check-in/out times on a pending hold:** the hold now stores the hotel's times when it is made and returns them from `POST /hotel-bookings` and `GET /hotel-bookings/:id`; once the policies are accepted the stored snapshot wins.
 - **Airports without names:** `GET /airports` keeps `cityId` and `countryCode` and adds `cityName` and `countryName` (null if the reference row is missing).
+
+## Pass 4: the 91 requirements, clause by clause
+
+Each requirement's workbook text was split into clauses and every clause was tried, including the refusals (boundary values, wrong roles, other users' data). All calls went to the running backend (`:3000`) with real sessions; money moved through Stripe test mode (server-side confirm with `pm_card_visa` and the declined test card), and the webhook came back through the Stripe CLI. Fixtures carried a `ZZLIVE` prefix and were deleted afterwards.
+
+| Area | Requirements | What was run |
+| --- | --- | --- |
+| Accounts | ACC-01, 02, 04, 06, 07, 07a, 08, 09, 11, 12, 13, 14, 15, 16, 17 | Registration rules and consent; verification mail, expiry, single use, booking gate; login errors and suspended accounts; logout, 30-minute idle expiry (31 min refused, 29 min kept); reset and change password; profile edit; moderator creation, forced password change; user list filters and paging; deactivation (blocked with an upcoming booking, then allowed; posts and itineraries hidden; comments show "Deleted user"); provider deactivation (hidden from search, cannot be booked, existing bookings valid, in-app notices); admin bookings list and filters |
+| Flights | FLT-01, 03, 04, 05, 06, 08, 09, 11, 12a/b/c, 15, 21, 22, 23, 25, 26, 27, 28, 29 | Airline and flight rules (UTC arrival rule, duplicates, seat and price limits); edits (seats cannot go below booked or held, airports locked once booked, price changes leave existing bookings alone, schedule-change notices); provider cancellation (hidden, bookings cancelled with a 100% refund, holds released); search, filters, sorts, local-date boundary; passenger types by date of birth; 6 parallel holds on a 3-seat cabin gave exactly 3 holds; 10-minute hold and expiry; policy acceptance; declined card then retry; round trip as one booking and one payment; refund tiers (80% at 87 days, 40% at 4 days) and the after-departure block; e-ticket PDF; seat map and seat choice; change of flight (higher fare paid through Stripe, lower fare refunded); moderator view and CSV |
+| Hotels | HTL-01 to 06, 08, 10, 11, 12, 15, 16, 18, 20 to 24, 26 | Profile and room rules; availability ranges (overlap, adjacency); blocks; policy tiers; search by city or country, guests, rooms, dates, price and rating filters, sorts; multi-room holds (whole request rejected if one room clashes, nothing held; 4 parallel holds gave one); check-out day reuse; hold expiry; payment; Upcoming, Past and Cancelled lists; refund tiers (100% at 118 days, 50% at 3 days, 0% at 1 day); cancel blocked after check-in; Completed by the minute job; one rating per stay, edit, delete, average recalculated each time; moderator reply |
+| Payments | PAY-01 to 04 | PaymentIntent created, declined card leaves the booking Pending, retry succeeds, booking confirmed only after the webhook; an unpaid hold's PaymentIntent is cancelled at Stripe; no card data stored (only Stripe id, amount, currency, status); refunds recorded with the Stripe refund id and shown as Refunded; prices stay in USD whatever the preferred currency |
+| Itineraries | ITN-01, 03, 05, 07, 08, 10, 12, 14, 16, 18, 21, 25, 26, 27, 28, BON-02 | Create and edit rules; ownership; days (numbering, dates, 60-day limit, delete, move); activities and images; budget entries, intercity transport, totals by category and by day, conversion to the preferred currency with the rate date and cached rates; public search and filters, read-only public view, independent clones; hotels and flights from a city group; linking bookings (read-only rows, unlink); PDF; favourites |
+| Blog | BLG-01 to 08, 10 | Draft and publish; tags (5 max, 30 characters); list, tag and search; comments and likes with their limits and ownership; image upload rules (type read from content, 5 MB, 5 images); my posts |
+| Cross-cutting | GEN-01, 02, 05, 07, 09, 10, 11, 12, 13, BON-01 | Notification counts and read state; field-level errors on the API; page size 10; audit entries for suspend, hide, delete and report resolution; one report per item; dismiss, hide or delete from a report, hidden content visible to its author and admins only; booking lifecycle (illegal transitions refused, Completed by the job for flights and hotels); mass assignment refused, passwords stored as bcrypt; analytics totals reconcile with the database |
+
+### Behaviour worth knowing (none is a defect against the workbook text)
+
+- Cancelling an already cancelled flight returns 200 with `alreadyCancelled: true` (repeatable and harmless); cancelling an already cancelled booking returns 409.
+- `GET /api/hotels/:id` without dates lists the rooms with a null stay total (with dates, the total is filled in).
+- A user may report their own post (201); the workbook does not forbid it.
+- Hotel photos and post or activity images must be URLs returned by the upload endpoint (GEN-08); an arbitrary external URL is refused.
+- A flight change must keep the airline, route and cabin class, and a booking can be changed once.
+- Validation errors on a form arrive in two stages where one stage depends on the other (booking dates first, then the room guests); each error names its field.
+- Suspending an account ends its sessions, so a suspended user's next call is 401 until they sign in again after reactivation.
+
+### Not covered in this pass
+
+- GEN-15 (easy to learn) stays a judgement. The inline validation messages in the browser were not re-checked here (the browser pane held a signed-in admin session that was left untouched); they are covered by the Playwright suite.
+- ACC-12's "Deleted user" label was checked for comments, not for hotel reviews.
+- The `Secure` cookie flag is only unit-tested, as in the earlier passes.
 
 ## Checks, pass 1
 

@@ -4702,3 +4702,14 @@ Fix the four small issues found in pass 3 of the live run: the generic error pag
 How the output was used:
 I reviewed the plan with the advisor first. Changes: a /busy page for a rate-limited session lookup (private pages only), a proxy redirect that sends a signed-in visitor away from /login and /register, check-in/out times stored at hold time and returned from the first response, and cityName/countryName added to GET /api/airports. I added unit, e2e and Playwright tests, regenerated docs/api/openapi.json, and checked the login redirect and the /busy page live. Sharing the 429 limit across all server-side page loads needs a TRUST_PROXY decision and was left to the team.
 ================================================
+
+================================================
+Date: 2026-12-12
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5)
+Related Requirement: ACC-01 to ACC-17, FLT-01 to FLT-29, HTL-01 to HTL-26, PAY-01 to PAY-04, ITN-01 to ITN-28, BLG-01 to BLG-10, GEN-01 to GEN-13, BON-01, BON-02
+Prompt:
+Confirm the system meets all the mandatory requirements and the bonus tasks, re-reading the 91 requirements that earlier live passes had checked more coarsely, clause by clause.
+How the output was used:
+I split each requirement's workbook text into clauses and ran every clause against the running backend with five roles, Stripe test mode and the webhook (boundary values, refusals, other users' data, concurrency, expiry and completion by moving dates in Atlas). 729 checks passed; the 38 failed rows were mistakes in my own test scripts and were rerun correctly. No application code changed. The results, the behaviour worth knowing and what was not covered are in docs/requirements/live-run-2026-12.md (Pass 4). The test data was deleted afterwards.
+================================================
