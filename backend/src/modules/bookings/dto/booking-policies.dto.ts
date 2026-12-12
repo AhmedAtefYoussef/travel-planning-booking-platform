@@ -89,7 +89,8 @@ export class HotelPolicyDto {
 }
 
 export class BookingPoliciesDto {
-  @ApiProperty({ enum: Object.values(BookingType) }) bookingType!: BookingType;
+  @ApiProperty({ enum: [BookingType.Flight, BookingType.Hotel] })
+  bookingType!: BookingType;
   @ApiProperty() bookingId!: string;
   @ApiProperty({ enum: Object.values(BookingStatus) }) status!: BookingStatus;
   @ApiProperty() holdExpiresAt!: Date;

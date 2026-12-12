@@ -4559,3 +4559,36 @@ Consult the advisor and update the repository for stability and consistency afte
 How the output was used:
 Claude restored the AI-log and traceability checks as local scripts (npm run check:repo) and proved each can fail, swept leftover CI wording from comments and docs, reverted two matrix owner cells that disagree with Jira, checked the OpenAPI document for drift (none), and ran the full-stack Playwright suite (43 passed). It also read the payment and refund code to size FLT-27 (one refund per booking blocks it; team decision needed). I reviewed the diff.
 ================================================
+
+================================================
+Date: 2026-12-12
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, advisor Claude Opus 5.5)
+Related Requirement: GEN-03, GEN-14, GEN-17 (#342)
+Prompt:
+Close the gaps behind the three Partial mandatory rows and prove them locally.
+How the output was used:
+Claude confirmed the favourites removal, colour tokens and back links, ran lint, tests, the build and Playwright, and I flipped the three rows to Done after reviewing the evidence.
+================================================
+
+================================================
+Date: 2026-12-12
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, advisor Claude Opus 5.5)
+Related Requirement: FLT-28 (#343)
+Prompt:
+Build the seat picker for the flight booking page and test it in the real full stack.
+How the output was used:
+Claude wrote the picker, its model and tests plus a Playwright spec; the spec first failed on a stale frontend build, which I rebuilt before it passed.
+================================================
+
+================================================
+Date: 2026-12-12
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, advisor Claude Opus 5.5)
+Related Requirement: FLT-27 (TRVL-120)
+Prompt:
+Build the flight change feature without changing any database index: higher fare paid through PAY-01, lower fare refunded through PAY-03.
+How the output was used:
+Claude designed the change as its own payable with its own payment and refund slot, added a refund cap per payment and per-payment refunds on cancellation, and wrote unit and e2e tests (higher, lower, equal fare, refusals, race, expiry and late payment). I reviewed the diff; the live Stripe test-mode run is reported separately.
+================================================

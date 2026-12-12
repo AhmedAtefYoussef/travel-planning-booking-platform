@@ -25,6 +25,7 @@ function lifecycle(
     config as never,
     flightBookings as never,
     hotelBookings as never,
+    { expireHolds: jest.fn().mockResolvedValue(0) } as never,
   );
   return { service, flightModel, hotelModel, flightBookings, hotelBookings };
 }
@@ -112,6 +113,7 @@ describe('BookingQueriesService (UPCOMING_BOOKINGS, FLIGHT_BOOKINGS_LOOKUP)', ()
     const service = new BookingQueriesService(
       count(2) as never,
       count(1) as never,
+      {} as never,
     );
     await expect(
       service.countUpcomingConfirmed(new Types.ObjectId().toHexString(), NOW),
@@ -128,6 +130,7 @@ describe('BookingQueriesService (UPCOMING_BOOKINGS, FLIGHT_BOOKINGS_LOOKUP)', ()
     const service = new BookingQueriesService(
       { exists } as never,
       count(0) as never,
+      {} as never,
     );
     const flightId = new Types.ObjectId();
     await expect(
@@ -156,6 +159,7 @@ describe('BookingQueriesService (UPCOMING_BOOKINGS, FLIGHT_BOOKINGS_LOOKUP)', ()
     const service = new BookingQueriesService(
       flights as never,
       count(0) as never,
+      {} as never,
     );
     await expect(
       service.confirmedBookings(new Types.ObjectId().toHexString()),

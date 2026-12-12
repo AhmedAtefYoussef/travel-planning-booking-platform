@@ -4,6 +4,8 @@ import type { ClientSession } from 'mongoose';
 export enum BookingType {
   Flight = 'FLIGHT',
   Hotel = 'HOTEL',
+  /** FLT-27: the fare difference of a flight change is paid (and refunded) in a slot of its own. */
+  FlightChange = 'FLIGHT_CHANGE',
 }
 
 /** GEN-11 lifecycle, shared by flight bookings and hotel reservations. */

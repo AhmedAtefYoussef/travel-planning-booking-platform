@@ -4,6 +4,7 @@ import {
   BOOKING_PROVIDERS,
   FLIGHT_BOOKING_CANCELLATIONS,
   FLIGHT_BOOKINGS_LOOKUP,
+  FLIGHT_CHANGE_PAYABLE_BOOKING,
   FLIGHT_PAYABLE_BOOKING,
   HOTEL_PAYABLE_BOOKING,
   LINKABLE_BOOKINGS,
@@ -37,6 +38,12 @@ import {
   FlightBookingSchema,
 } from './schemas/flight-booking.schema';
 import { HoldGuard, HoldGuardSchema } from './schemas/hold-guard.schema';
+import { FlightChangesController } from './flight-changes.controller';
+import { FlightChangesService } from './flight-changes.service';
+import {
+  FlightChange,
+  FlightChangeSchema,
+} from './schemas/flight-change.schema';
 import { FlightSeatsController } from './flight-seats.controller';
 import { FlightSeatsService } from './flight-seats.service';
 import {
@@ -72,6 +79,7 @@ import {
       { name: HotelReservation.name, schema: HotelReservationSchema },
       { name: HoldGuard.name, schema: HoldGuardSchema },
       { name: SeatAssignment.name, schema: SeatAssignmentSchema },
+      { name: FlightChange.name, schema: FlightChangeSchema },
     ]),
   ],
   controllers: [
@@ -79,6 +87,7 @@ import {
     AdminBookingsController,
     FlightBookingsController,
     FlightSeatsController,
+    FlightChangesController,
     AirlineFlightBookingsController,
     HotelReservationsController,
     HotelBookingsController,
@@ -94,6 +103,11 @@ import {
     ProviderBookingsService,
     FlightBookingsService,
     FlightSeatsService,
+    FlightChangesService,
+    {
+      provide: FLIGHT_CHANGE_PAYABLE_BOOKING,
+      useExisting: FlightChangesService,
+    },
     { provide: FLIGHT_PAYABLE_BOOKING, useExisting: FlightBookingsService },
     HotelBookingsService,
     { provide: HOTEL_PAYABLE_BOOKING, useExisting: HotelBookingsService },
@@ -121,6 +135,7 @@ import {
     FLIGHT_BOOKINGS_LOOKUP,
     FLIGHT_BOOKING_CANCELLATIONS,
     FLIGHT_PAYABLE_BOOKING,
+    FLIGHT_CHANGE_PAYABLE_BOOKING,
     HOTEL_PAYABLE_BOOKING,
   ],
 })

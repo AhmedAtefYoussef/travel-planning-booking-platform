@@ -10,6 +10,7 @@ import {
   assertPayable,
   BOOKING_PROVIDERS,
   BookingType,
+  FLIGHT_CHANGE_PAYABLE_BOOKING,
   FLIGHT_PAYABLE_BOOKING,
   HOTEL_PAYABLE_BOOKING,
   HOTEL_STATUS,
@@ -61,6 +62,13 @@ const sleep = (ms: number): Promise<void> =>
 const PAYMENT_NOT_FOUND = 'Payment not found';
 
 /** A paid booking that can no longer be confirmed is refunded in full (ADR-0003). */
+/** The booking types that can be paid; a request value is only ever matched against this constant list. */
+const PAYABLE_TYPES: readonly BookingType[] = [
+  BookingType.Flight,
+  BookingType.Hotel,
+  BookingType.FlightChange,
+];
+
 const REFUNDABLE_CODES: readonly string[] = [
   ErrorCode.HOLD_EXPIRED,
   ErrorCode.INVALID_STATE_TRANSITION,
@@ -90,6 +98,8 @@ export class PaymentsService implements PaymentIntents {
     @Inject(STRIPE_GATEWAY) private readonly stripe: StripeGateway,
     @Inject(FLIGHT_PAYABLE_BOOKING) private readonly flights: PayableBooking,
     @Inject(HOTEL_PAYABLE_BOOKING) private readonly hotels: PayableBooking,
+    @Inject(FLIGHT_CHANGE_PAYABLE_BOOKING)
+    private readonly flightChanges: PayableBooking,
     private readonly config: ConfigService<EnvironmentVariables, true>,
     private readonly refunds: RefundsServiceImpl,
     @Inject(BOOKING_PROVIDERS) private readonly providers: BookingProviders,
@@ -113,9 +123,7 @@ export class PaymentsService implements PaymentIntents {
   ): Promise<PaymentDto> {
     // Rebuilt from constants, so no request value reaches a query unchecked (CodeQL js/sql-injection).
     const bookingType =
-      dto.bookingType === BookingType.Flight
-        ? BookingType.Flight
-        : BookingType.Hotel;
+      PAYABLE_TYPES.find((t) => t === dto.bookingType) ?? BookingType.Hotel;
     const bookingId = new Types.ObjectId(dto.bookingId).toHexString();
     const booking = await this.payable(bookingType).getPayable(
       bookingId,
@@ -745,7 +753,14 @@ export class PaymentsService implements PaymentIntents {
   /* ------------------------------------- helpers ------------------------------------- */
 
   private payable(type: BookingType): PayableBooking {
-    return type === BookingType.Flight ? this.flights : this.hotels;
+    switch (type) {
+      case BookingType.Flight:
+        return this.flights;
+      case BookingType.FlightChange:
+        return this.flightChanges;
+      default:
+        return this.hotels;
+    }
   }
 
   private platformCurrency(): string {
