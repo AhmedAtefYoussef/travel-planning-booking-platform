@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsInt, IsString, Matches, Max, Min } from 'class-validator';
+import { IsString, Matches, Max, Min } from 'class-validator';
+import { IsWholeNumber } from '../../../common/validation';
 
 /** FLT-28: choose (or change) one passenger's seat on one segment of a booking. */
 export class SelectSeatDto {
@@ -8,7 +9,7 @@ export class SelectSeatDto {
     example: 0,
     description: 'Which segment: 0 outbound, 1 return of a round trip',
   })
-  @IsInt()
+  @IsWholeNumber('segmentIndex must be 0 or 1')
   @Min(0)
   @Max(1)
   segmentIndex!: number;
@@ -17,7 +18,7 @@ export class SelectSeatDto {
     example: 0,
     description: 'Position of the passenger in the booking, from 0',
   })
-  @IsInt()
+  @IsWholeNumber('passengerIndex must be a whole number from 0')
   @Min(0)
   @Max(8)
   passengerIndex!: number;

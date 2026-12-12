@@ -7,7 +7,8 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsOptional, Max, Min } from 'class-validator';
+import { IsWholeNumber } from '../../common/validation';
 import { CurrentUser, Roles } from '../../common/auth/auth.decorators';
 import { Role, type AuthUser } from '../../common/auth/auth.types';
 import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe';
@@ -18,7 +19,7 @@ import { FlightSeatsService } from './flight-seats.service';
 class SeatMapQuery {
   @Type(() => Number)
   @IsOptional()
-  @IsInt()
+  @IsWholeNumber('segment must be 0 or 1')
   @Min(0)
   @Max(1)
   segment?: number;
