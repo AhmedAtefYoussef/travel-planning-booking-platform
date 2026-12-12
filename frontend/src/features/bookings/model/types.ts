@@ -8,6 +8,9 @@ export type HotelBookingRow = Schemas['MyHotelReservationDto'];
 export type FlightBookingDetails = Schemas['FlightBookingDto'];
 /** GET /api/hotel-bookings/{id}. */
 export type HotelBookingDetails = Schemas['HotelReservationDto'];
+/** GET /api/flight-bookings/{id}/seats and the PATCH answer (FLT-28). */
+export type SeatMap = Schemas['SeatMapDto'];
+
 /** GET /api/refunds/{id} (PAY-03). */
 export type RefundDetails = Schemas['RefundDto'];
 
