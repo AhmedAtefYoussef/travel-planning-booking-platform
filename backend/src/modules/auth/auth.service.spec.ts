@@ -23,6 +23,7 @@ const profile = (overrides: Partial<UserProfileDto> = {}): UserProfileDto => ({
   role: Role.User,
   status: AccountStatus.Active,
   mustChangePassword: false,
+  emailVerified: true,
   createdAt: '2026-11-11T10:00:00.000Z',
   ...overrides,
 });

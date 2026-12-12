@@ -52,6 +52,7 @@ describe('Registration (e2e): ACC-01', () => {
       role: 'USER',
       status: 'ACTIVE',
       mustChangePassword: false,
+      emailVerified: true,
       createdAt: expect.any(String),
     });
     expect(JSON.stringify(res.body)).not.toMatch(/password"|Travel2026|\$2b\$/);

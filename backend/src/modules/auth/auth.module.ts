@@ -3,6 +3,11 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { UsersModule } from '../users';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { EmailVerificationService } from './email-verification.service';
+import {
+  EmailVerification,
+  EmailVerificationSchema,
+} from './schemas/email-verification.schema';
 import { PasswordResetService } from './password-reset.service';
 import {
   PasswordReset,
@@ -15,9 +20,10 @@ import {
     UsersModule,
     MongooseModule.forFeature([
       { name: PasswordReset.name, schema: PasswordResetSchema },
+      { name: EmailVerification.name, schema: EmailVerificationSchema },
     ]),
   ],
   controllers: [AuthController],
-  providers: [AuthService, PasswordResetService],
+  providers: [AuthService, PasswordResetService, EmailVerificationService],
 })
 export class AuthModule {}

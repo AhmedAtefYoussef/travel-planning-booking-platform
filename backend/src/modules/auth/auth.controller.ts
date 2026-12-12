@@ -5,6 +5,7 @@ import {
   HttpCode,
   Patch,
   Post,
+  Query,
   Req,
   Res,
 } from '@nestjs/common';
@@ -47,6 +48,11 @@ import {
   ResetForgottenPasswordDto,
 } from './dto/forgot-password.dto';
 import { RegisterDto } from './dto/register.dto';
+import { EmailVerificationService } from './email-verification.service';
+import {
+  VerifyEmailQueryDto,
+  VerifyEmailResponseDto,
+} from './dto/verify-email.dto';
 import { PasswordResetService } from './password-reset.service';
 
 /** A cookie value as a non-empty string, or undefined. */
@@ -64,6 +70,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly resets: PasswordResetService,
+    private readonly verification: EmailVerificationService,
     config: ConfigService<EnvironmentVariables, true>,
   ) {
     this.secureCookies = config.get('COOKIE_SECURE', { infer: true });
@@ -118,8 +125,49 @@ export class AuthController {
     description: 'The new account (never includes the password)',
   })
   @ApiErrorResponses(400, 409, 429)
-  register(@Body() dto: RegisterDto): Promise<UserProfileDto> {
-    return this.auth.register(dto);
+  async register(@Body() dto: RegisterDto): Promise<UserProfileDto> {
+    const profile = await this.auth.register(dto);
+    // ACC-02: with SMTP configured, email a verification link in the background (never delays or fails sign-up).
+    this.verification.start(profile);
+    return profile;
+  }
+
+  @Get('verify-email')
+  @CredentialsRateLimit()
+  @Public()
+  @ApiOperation({
+    summary: 'ACC-02 (bonus) Verify my email with the emailed link',
+    description:
+      'The token from the verification email sent after registration (the link opens /verify-email, which calls this). ' +
+      'It works once and for 24 hours; a newer link cancels the older one. A token that is unknown, used, replaced or expired returns 400 with a `token` field error. ' +
+      'Until the email is verified the account can search and plan but cannot create a flight or hotel booking (403 EMAIL_NOT_VERIFIED). ' +
+      'Registrations while SMTP (GEN-01-B) is not configured are not flagged, so a deployment without a mail server never blocks anyone.',
+  })
+  @ApiOkResponse({ type: VerifyEmailResponseDto })
+  @ApiErrorResponses(400, 429)
+  async verifyEmail(
+    @Query() query: VerifyEmailQueryDto,
+  ): Promise<VerifyEmailResponseDto> {
+    await this.verification.verify(query.token);
+    return { message: 'Your email is verified. You can now book.' };
+  }
+
+  @Post('resend-verification')
+  @CredentialsRateLimit()
+  @Roles()
+  @HttpCode(202)
+  @ApiOperation({
+    summary: 'ACC-02 (bonus) Send me a new verification link',
+    description:
+      'For a logged-in account that has not verified its email: emails a new link and cancels the older one. Already verified: 409. SMTP not configured: 503. One IP may call this at most 10 times a minute (429).',
+  })
+  @ApiAcceptedResponse({ type: VerifyEmailResponseDto })
+  @ApiErrorResponses(401, 409, 429, 503)
+  async resendVerification(
+    @CurrentUser() user: AuthUser,
+  ): Promise<VerifyEmailResponseDto> {
+    await this.verification.resend(user.id);
+    return { message: 'We sent a new verification link to your email.' };
   }
 
   @Post('login')

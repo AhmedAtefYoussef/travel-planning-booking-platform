@@ -4515,3 +4515,14 @@ Implement BON-02 end to end: a registered traveller saves hotels and public itin
 How the output was used:
 Added backend/src/modules/favourites (schema with a unique index per user and item, service, controller, path-type pipe, DTOs) registered in AppModule, with unit tests and an e2e suite covering save, idempotency, refusals (inactive hotel, private, hidden and deactivated-author itineraries), unavailable items, paging, ownership, validation and roles. Regenerated docs/api/openapi.json. Frontend: features/favourites (API calls, server loader, FavouriteButton, RemoveFavourite, FavouritesView) with tests, the /account/favourites page (travellers only in the route rules), and the Favourites link in the traveller menu. I reviewed the code, ran the full checks three times and tried it in the browser against a local backend.
 ================================================
+
+================================================
+Date: 2026-12-12
+Student: Abdelrahman Aly
+Tool: Claude Code (Claude Sonnet 5.5, advisor Claude Opus 5.5)
+Related Requirement: ACC-02 (TRVL-117, bonus)
+Prompt:
+Implement ACC-02 email verification after registration, blocking booking until the email is verified, reusing the ACC-07 token pattern and the GEN-01-B mailer.
+How the output was used:
+Claude added the email_verifications collection (hashed single-use token, 24 h), GET /api/auth/verify-email, POST /api/auth/resend-verification, an emailUnverified flag set by the session validator and a 403 EMAIL_NOT_VERIFIED check in both hold() methods, plus the /verify-email page. Accounts are only flagged when SMTP is configured, so a server without mail never locks anyone out. I reviewed the guard placement and ran the unit, e2e and frontend tests.
+================================================
