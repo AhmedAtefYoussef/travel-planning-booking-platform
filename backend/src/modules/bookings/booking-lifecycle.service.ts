@@ -9,6 +9,7 @@ import {
 } from '../../common/contracts';
 import { IntervalJob, type JobTask } from '../../common/utils/interval-job';
 import { type EnvironmentVariables } from '../../config/env.validation';
+import { FlightChangesService } from './flight-changes.service';
 import { FlightBookingsService } from './flight-bookings.service';
 import { HotelBookingsService } from './hotel-bookings.service';
 import { FlightBooking } from './schemas/flight-booking.schema';
@@ -36,6 +37,7 @@ export class BookingLifecycleService extends IntervalJob {
     config: ConfigService<EnvironmentVariables, true>,
     private readonly flightBookings: FlightBookingsService,
     private readonly hotelBookings: HotelBookingsService,
+    private readonly flightChanges: FlightChangesService,
   ) {
     super(config, BOOKING_LIFECYCLE_INTERVAL_MS, 'Booking lifecycle job');
   }
@@ -44,6 +46,10 @@ export class BookingLifecycleService extends IntervalJob {
     return [
       { name: 'expire flight holds', run: () => this.expireFlightHolds() },
       { name: 'expire hotel holds', run: () => this.expireHotelHolds() },
+      {
+        name: 'expire flight change holds',
+        run: () => this.flightChanges.expireHolds(),
+      },
       { name: 'complete finished trips', run: () => this.completeFinished() },
     ];
   }

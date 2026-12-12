@@ -61,6 +61,7 @@ import {
   cancelConfirmedBooking,
   type CancellationReason,
 } from './booking-cancellation';
+import { FlightChange } from './schemas/flight-change.schema';
 import { HoldGuard } from './schemas/hold-guard.schema';
 import {
   FlightBooking,
@@ -72,7 +73,7 @@ import {
 import { runInTransaction } from '../../common/utils/transaction';
 
 /** Everything a quote or a hold needs, validated once. */
-interface Plan {
+export interface Plan {
   quote: FlightQuoteDto;
   legs: BookableCabin[];
   seats: number;
@@ -98,6 +99,8 @@ export class FlightBookingsService implements PayableBooking {
     private readonly bookings: Model<FlightBooking>,
     @InjectModel(HoldGuard.name)
     private readonly guards: Model<HoldGuard>,
+    @InjectModel(FlightChange.name)
+    private readonly changes: Model<FlightChange>,
     @InjectConnection() private readonly connection: Connection,
     @Inject(FLIGHT_INVENTORY) private readonly inventory: FlightInventory,
     private readonly config: ConfigService<EnvironmentVariables, true>,
@@ -121,6 +124,34 @@ export class FlightBookingsService implements PayableBooking {
       ...quote,
       segments: quote.segments.map((s) => ({ ...s, ...localTimes(s, zones) })),
     };
+  }
+
+  /**
+   * FLT-27: prices these passengers on a trip of one or two legs, exactly like a hold would, but holds
+   * nothing. A flight change costs the difference between two such prices (today's fares of the old and
+   * the new flight), so unrelated fare movements never leak into it.
+   */
+  priceTrip(
+    passengers: readonly FlightBooking['passengers'][number][],
+    legs: readonly { flightId: string; cabinId: string }[],
+    now: Date,
+  ): Promise<Plan> {
+    return this.plan(
+      {
+        outbound: legs[0],
+        return: legs[1],
+        passengers: passengers.map((p) => ({
+          type: p.type,
+          firstName: p.firstName,
+          lastName: p.lastName,
+          dateOfBirth: p.dateOfBirth,
+          documentNumber: p.documentNumber,
+          extraBags: p.extraBags || undefined,
+          extraBagsWeightKg: p.extraBagsWeightKg ?? undefined,
+        })),
+      },
+      now,
+    );
   }
 
   /** GEN-06: one reference lookup per distinct airport of the given legs. */
@@ -568,7 +599,12 @@ export class FlightBookingsService implements PayableBooking {
   ): Promise<RefundQuote> {
     const booking = await this.ownBooking(user, id);
     assertCancellable(booking, now, true);
-    return this.cancellationQuote(booking, RefundReason.UserCancellation, now);
+    const { total } = await this.cancellationQuotes(
+      booking,
+      RefundReason.UserCancellation,
+      now,
+    );
+    return total;
   }
 
   /** FLT-26: the owner cancels; answers the booking details with the refund block (PAY-03). */
@@ -618,7 +654,13 @@ export class FlightBookingsService implements PayableBooking {
           : null;
         if (!booking) throw notFound();
         assertCancellable(booking, now, byUser);
-        const quote = this.cancellationQuote(booking, options.reason, now);
+        const { main, extra, total, change } = await this.cancellationQuotes(
+          booking,
+          options.reason,
+          now,
+          session,
+        );
+        const quote = main;
         if (!booking.paymentId) {
           throw new Error(
             `Confirmed flight booking ${bookingId} has no payment to refund`,
@@ -630,18 +672,31 @@ export class FlightBookingsService implements PayableBooking {
           userId: booking.userId.toHexString(),
           paymentId: booking.paymentId.toHexString(),
           quote,
+          // FLT-27: the fare difference of a change paid separately is refunded against its own payment.
+          extraRefund:
+            extra && change?.paymentId
+              ? {
+                  bookingType: BookingType.FlightChange,
+                  bookingId: String(change._id),
+                  paymentId: change.paymentId.toHexString(),
+                  quote: extra,
+                }
+              : undefined,
           reason: options.reason,
-          release: (s) => this.releaseAll(bookingId, s),
+          release: async (s) => {
+            await this.releaseAll(bookingId, s);
+            await this.releasePendingChange(bookingId, s);
+          },
           notice: byUser
             ? {
                 title: `Flight booking ${booking.reference} cancelled`,
-                body: `${trip(booking.segments)}, is cancelled and its seats are released. ${refundLine(quote)}`,
+                body: `${trip(booking.segments)}, is cancelled and its seats are released. ${refundLine(total)}`,
                 link: `/bookings/flights/${bookingId}`,
               }
             : {
                 // FLT-06: the airline cancelled a flight of this booking.
                 title: `Flight booking ${booking.reference} cancelled by the airline`,
-                body: `The airline cancelled a flight of ${trip(booking.segments)}, so this booking is cancelled. ${refundLine(quote)}`,
+                body: `The airline cancelled a flight of ${trip(booking.segments)}, so this booking is cancelled. ${refundLine(total)}`,
                 link: `/bookings/flights/${bookingId}`,
               },
         };
@@ -662,6 +717,7 @@ export class FlightBookingsService implements PayableBooking {
     > & { _id: Types.ObjectId },
     reason: RefundReason,
     now: Date,
+    paidMinor: number = booking.totalMinor,
   ): RefundQuote {
     const outbound = booking.segments[0];
     const accepted = booking.policySnapshot?.airlines;
@@ -681,13 +737,79 @@ export class FlightBookingsService implements PayableBooking {
       );
     }
     return this.refunds.quote({
-      paidMinor: booking.totalMinor,
+      paidMinor,
       currency: booking.currency,
       eventStartUtc: booking.startsAt,
       tiers: terms.cancellationTiers,
       reason,
       now,
     });
+  }
+
+  /**
+   * The refund for cancelling now, split by payment (FLT-27). A booking changed to a dearer flight was
+   * paid twice (the original total and the difference), and Stripe refunds one PaymentIntent at a time,
+   * so the tier percentage is applied to each payment in its own refund slot. A cheaper change already
+   * refunded its difference to the original payment, so only the new total remains to be refunded.
+   * `total` is what the user sees: both amounts together at the one tier percentage.
+   */
+  private async cancellationQuotes(
+    booking: Pick<
+      FlightBooking,
+      'segments' | 'startsAt' | 'policySnapshot' | 'totalMinor' | 'currency'
+    > & { _id: Types.ObjectId },
+    reason: RefundReason,
+    now: Date,
+    session?: ClientSession,
+  ) {
+    const change = await this.changes
+      .findOne(
+        { bookingId: booking._id, status: BookingStatus.Confirmed },
+        null,
+        { session },
+      )
+      .lean()
+      .exec();
+    const separate = change && change.differenceMinor > 0 && !!change.paymentId;
+    const mainPaid = separate
+      ? booking.totalMinor - change.differenceMinor
+      : booking.totalMinor;
+    const main = this.cancellationQuote(booking, reason, now, mainPaid);
+    const extra = separate
+      ? this.cancellationQuote(booking, reason, now, change.differenceMinor)
+      : null;
+    const total: RefundQuote = extra
+      ? { ...main, amountMinor: main.amountMinor + extra.amountMinor }
+      : main;
+    return { main, extra, total, change };
+  }
+
+  /**
+   * FLT-27: a change still waiting for its payment dies with the booking it belongs to: it expires and
+   * its held seats go back. A payment Stripe captures later finds it expired and is refunded in full.
+   */
+  private async releasePendingChange(
+    bookingId: string,
+    session: ClientSession,
+  ): Promise<void> {
+    const change = await this.changes
+      .findOneAndUpdate(
+        {
+          bookingId: new Types.ObjectId(bookingId),
+          status: BookingStatus.PendingPayment,
+        },
+        { $set: { status: BookingStatus.Expired } },
+        { returnDocument: 'before', session },
+      )
+      .lean()
+      .exec();
+    if (!change) return;
+    await this.inventory.releaseSeats(
+      change.newSegment.flightId.toHexString(),
+      change.newSegment.cabinId.toHexString(),
+      change.seats,
+      session,
+    );
   }
 
   /** ACC-11: the caller's own booking; anyone else's is the same 404 as an unknown id. */

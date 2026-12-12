@@ -42,6 +42,7 @@ describe('BookingQueriesService.findOwned (ITN-27)', () => {
   const service = new BookingQueriesService(
     flights as unknown as Model<FlightBooking>,
     hotels as unknown as Model<HotelReservation>,
+    {} as never,
   );
 
   it('reads a flight by id and owner, with its outbound airports', async () => {

@@ -8,7 +8,8 @@ import { IsCalendarDate } from '../../hotels';
 
 const upper = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toUpperCase() : value;
-const TYPES = Object.values(BookingType);
+/** Flights and hotels only: a flight change (FLT-27) is part of its flight booking, not a booking of its own. */
+const TYPES = [BookingType.Flight, BookingType.Hotel];
 const STATUSES = Object.values(BookingStatus);
 
 /**

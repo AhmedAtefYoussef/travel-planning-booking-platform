@@ -137,10 +137,15 @@ export class RefundsServiceImpl
           .findById(request.paymentId, null, { session })
           .exec()
       : null;
+    // FLT-27: the fare refund of a flight change sits in the change's slot but is paid back to the parent
+    // booking's payment; any other refund must name its own booking's payment.
+    const owner = request.parentBookingId
+      ? { type: BookingType.Flight, id: request.parentBookingId }
+      : { type: request.bookingType, id: request.bookingId };
     if (
       !payment ||
-      payment.bookingType !== request.bookingType ||
-      payment.bookingId.toHexString() !== request.bookingId ||
+      payment.bookingType !== owner.type ||
+      payment.bookingId.toHexString() !== owner.id ||
       payment.status !== PaymentStatus.Succeeded
     ) {
       throw new Error(
@@ -151,6 +156,33 @@ export class RefundsServiceImpl
       throw new Error(
         `The refund for ${what} (${quote.amountMinor}) exceeds the ${payment.amountMinor} paid`,
       );
+    }
+    // Several refunds can share one PaymentIntent (FLT-27: a fare refund, then a cancellation), but
+    // together, unless one failed, they never exceed what was paid.
+    {
+      const [others] = await this.refunds
+        .aggregate<{ total: number }>([
+          {
+            $match: {
+              paymentId: payment._id,
+              status: { $ne: RefundStatus.Failed },
+              $nor: [
+                {
+                  bookingType: request.bookingType,
+                  bookingId: new Types.ObjectId(request.bookingId),
+                },
+              ],
+            },
+          },
+          { $group: { _id: null, total: { $sum: '$amountMinor' } } },
+        ])
+        .session(session ?? null)
+        .exec();
+      if ((others?.total ?? 0) + quote.amountMinor > payment.amountMinor) {
+        throw new Error(
+          `The refund for ${what} would take the refunds of payment ${payment.id} above the ${payment.amountMinor} paid`,
+        );
+      }
     }
 
     const forBooking = {

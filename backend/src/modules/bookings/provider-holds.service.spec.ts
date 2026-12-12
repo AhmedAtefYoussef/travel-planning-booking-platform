@@ -118,7 +118,11 @@ describe('BookingQueriesService.providersOf (ACC-15)', () => {
     const flights = model(flight);
     const hotels = model(hotel);
     return {
-      service: new BookingQueriesService(flights as never, hotels as never),
+      service: new BookingQueriesService(
+        flights as never,
+        hotels as never,
+        {} as never,
+      ),
       flights,
       hotels,
     };

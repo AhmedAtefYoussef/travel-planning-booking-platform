@@ -36,6 +36,10 @@
  */
 export const FLIGHT_PAYABLE_BOOKING = Symbol('FLIGHT_PAYABLE_BOOKING');
 export const HOTEL_PAYABLE_BOOKING = Symbol('HOTEL_PAYABLE_BOOKING');
+/** FLT-27: a flight change that costs more is paid like a booking (PAY-01). */
+export const FLIGHT_CHANGE_PAYABLE_BOOKING = Symbol(
+  'FLIGHT_CHANGE_PAYABLE_BOOKING',
+);
 export const REFUNDS_SERVICE = Symbol('REFUNDS_SERVICE');
 export const FLIGHTS_SEARCH = Symbol('FLIGHTS_SEARCH');
 export const FLIGHT_INVENTORY = Symbol('FLIGHT_INVENTORY');

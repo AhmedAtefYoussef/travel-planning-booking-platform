@@ -14,6 +14,7 @@ import {
   type UpcomingBookings,
 } from '../../common/contracts';
 import { FlightBooking } from './schemas/flight-booking.schema';
+import { FlightChange } from './schemas/flight-change.schema';
 import { HotelReservation } from './schemas/hotel-reservation.schema';
 
 /** A malformed id is a caller bug: fail closed instead of answering "no bookings". */
@@ -44,6 +45,8 @@ export class BookingQueriesService
     private readonly flights: Model<FlightBooking>,
     @InjectModel(HotelReservation.name)
     private readonly hotels: Model<HotelReservation>,
+    @InjectModel(FlightChange.name)
+    private readonly changes: Model<FlightChange>,
   ) {}
 
   /**
@@ -72,6 +75,18 @@ export class BookingQueriesService
     bookingId: string,
   ): Promise<BookingProviderRefs | null> {
     if (!Types.ObjectId.isValid(bookingId)) return null;
+    if (bookingType === BookingType.FlightChange) {
+      // FLT-27: a change depends on the airline of the booking it changes.
+      const change = await this.changes
+        .findById(bookingId, { bookingId: 1 })
+        .lean()
+        .exec();
+      if (!change) return null;
+      return this.providersOf(
+        BookingType.Flight,
+        change.bookingId.toHexString(),
+      );
+    }
     if (bookingType === BookingType.Flight) {
       const booking = await this.flights
         .findById(bookingId, { 'segments.airlineId': 1 })
