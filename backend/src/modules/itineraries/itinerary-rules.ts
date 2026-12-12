@@ -18,6 +18,8 @@ export function itineraryDayDate(startDate: string, order: number): string {
       `day order must be between 1 and ${MAX_ITINERARY_DAYS}`,
     );
   }
+  // Day 1 is the start date itself, hence order - 1. Nothing is stored per day, so changing the start date
+  // or removing a day (renumbering) moves every later date with no data to fix up.
   return addDays(startDate, order - 1);
 }
 
@@ -25,7 +27,9 @@ export function itineraryDayDate(startDate: string, order: number): string {
 export function groupConsecutiveDaysByCity<T extends DayForGrouping>(
   days: readonly T[],
 ): CityDayGroup<T>[] {
+  // Copy before sorting: the caller's array must not be reordered as a side effect.
   const ordered = [...days].sort((a, b) => a.order - b.order);
+  // Only ADJACENT days of one city share a group: Cairo, Luxor, Cairo is three groups, not two.
   const groups: CityDayGroup<T>[] = [];
 
   for (const day of ordered) {

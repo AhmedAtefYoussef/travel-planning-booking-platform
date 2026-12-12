@@ -4603,3 +4603,14 @@ After the live Stripe run, review FLT-27 for gaps: refund totals, notice links, 
 How the output was used:
 The advisor spotted that the booking's refund block disagreed with the quote after a paid change, and that change refunds would link to a page that does not exist. I fixed both, added e2e checks, and wrote the demo steps.
 ================================================
+
+================================================
+Date: 2026-12-12
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Sonnet 5.5, advisor Claude Opus 5.5)
+Related Requirement: GEN-13, ACC-11, PAY-01, PAY-03, FLT-22, ITN-05
+Prompt:
+Add short inline comments at the non-obvious steps of the core flows: hold expiry, webhooks, refund cap, auth guards and ownership, itinerary dates.
+How the output was used:
+Comment-only change (no logic edits); I read each comment against the code and corrected one claim about transactions that was too strong. Unit tests and lint pass.
+================================================
