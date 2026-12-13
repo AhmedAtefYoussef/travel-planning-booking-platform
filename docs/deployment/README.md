@@ -42,6 +42,10 @@ Function). MongoDB stays on Atlas and payments on Stripe test mode.
 
 ## Also worth knowing
 
+- **Deploying.** Run `vercel deploy --prod` from `backend/` for the API (its `.vercelignore` leaves out `.env*`),
+  and from the repository root for the frontend: that project's Root Directory is `frontend`, so a deploy from
+  `frontend/` fails. The root `.vercelignore` uploads only `frontend/` and `docs/api/openapi.json` (the build
+  generates its API types from it), so no environment file such as `backend/.env` is sent to Vercel.
 - `NODE_ENV=production` makes the API refuse `COOKIE_SECURE=false`, `AUTH_STUB=true` or a `JWT_SECRET` under 32
   characters. Swagger is off unless `SWAGGER_ENABLED=true`.
 - Email: with `SMTP_HOST` unset no mail is sent (links are only logged). Set the `SMTP_*` values and `MAIL_FROM`
