@@ -1,3 +1,8 @@
+/**
+ * HotelBookingsService: hotel reservations (HTL-16 rooms and guests, HTL-18 10-minute hold and expiry,
+ * HTL-20/21 summary, GEN-11 status machine, PAY-01 payable, PAY-02 accepted policies, GEN-06 hotel time
+ * zone). Request rules live in hotel-booking-rules.ts.
+ */
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
@@ -29,7 +34,6 @@ import {
 import {
   AppException,
   ValidationFailedException,
-  type FieldError,
 } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
 import {
@@ -49,6 +53,11 @@ import {
   type CancellationReason,
 } from './booking-cancellation';
 import { assertUnpaidHoldsBelowCap, EXPIRY_BATCH } from './hold-limit';
+import {
+  confirmRefusal,
+  occupancyError,
+  requestErrors,
+} from './hotel-booking-rules';
 import { assertHotelTimesSet } from './hotel-policy-times';
 import { HoldGuard } from './schemas/hold-guard.schema';
 import {
@@ -366,6 +375,7 @@ export class HotelBookingsService implements PayableBooking {
 
   /* ----------------------------- HOTEL_PAYABLE_BOOKING (PAY-01) ----------------------------- */
 
+  /** PAY-01: the reservation as the payments module sees it; someone else's is a 404 (ACC-11). */
   async getPayable(
     bookingId: string,
     userId: string,
@@ -411,39 +421,14 @@ export class HotelBookingsService implements PayableBooking {
         `markConfirmed for hotel reservation ${bookingId}: "${input.paymentId}" is not a payment id`,
       );
     }
-    let moved = false;
-    if (session) {
-      moved = await this.confirmIn(
-        bookingId,
-        input.paymentId,
-        now,
-        paidAt,
-        session,
-      );
-    } else {
-      for (let attempt = 1; attempt <= REFERENCE_ATTEMPTS; attempt++) {
-        try {
-          await runInTransaction(this.connection, async (own) => {
-            moved = await this.confirmIn(
-              bookingId,
-              input.paymentId,
-              now,
-              paidAt,
-              own,
-            );
-          });
-          break;
-        } catch (e) {
-          if (!isReferenceCollision(e)) throw e;
-          if (attempt === REFERENCE_ATTEMPTS) {
-            throw new Error(
-              `Could not allocate a unique booking reference for ${bookingId}`,
-              { cause: e },
-            );
-          }
-        }
-      }
-    }
+    const moved = session
+      ? await this.confirmIn(bookingId, input.paymentId, now, paidAt, session)
+      : await this.confirmInOwnTransaction(
+          bookingId,
+          input.paymentId,
+          now,
+          paidAt,
+        );
     if (moved) return;
     const current = await this.reservations
       .findById(bookingId, null, { session })
@@ -456,17 +441,35 @@ export class HotelBookingsService implements PayableBooking {
     ) {
       return; // replayed webhook
     }
-    const holdOver =
-      current.status === BookingStatus.Expired ||
-      (current.status === BookingStatus.PendingPayment &&
-        current.holdExpiresAt <= paidAt);
-    throw new AppException(
-      HttpStatus.CONFLICT,
-      holdOver ? ErrorCode.HOLD_EXPIRED : ErrorCode.INVALID_STATE_TRANSITION,
-      holdOver
-        ? 'The 10-minute hold on this reservation has expired'
-        : `This reservation is ${current.status} and cannot be confirmed`,
-    );
+    throw confirmRefusal(current, paidAt);
+  }
+
+  /**
+   * Confirms in a transaction of its own (no caller session), retrying a booking-reference collision
+   * with a new reference up to REFERENCE_ATTEMPTS times.
+   */
+  private async confirmInOwnTransaction(
+    bookingId: string,
+    paymentId: string,
+    now: Date,
+    paidAt: Date,
+  ): Promise<boolean> {
+    for (let attempt = 1; attempt <= REFERENCE_ATTEMPTS; attempt++) {
+      try {
+        return await runInTransaction(this.connection, (own) =>
+          this.confirmIn(bookingId, paymentId, now, paidAt, own),
+        );
+      } catch (e) {
+        if (!isReferenceCollision(e)) throw e;
+        if (attempt === REFERENCE_ATTEMPTS) {
+          throw new Error(
+            `Could not allocate a unique booking reference for ${bookingId}`,
+            { cause: e },
+          );
+        }
+      }
+    }
+    return false; // unreachable: the last attempt returns or throws
   }
 
   /** The reservation stays PENDING_PAYMENT so the user can retry until the hold expires (PAY-01). */
@@ -634,6 +637,49 @@ export class HotelBookingsService implements PayableBooking {
   /** Validates the request against the live hotel and rooms; reports every input error at once. */
   private async plan(dto: HotelBookingRequestDto, now: Date): Promise<Plan> {
     const nights = eachNight(dto.checkIn, dto.checkOut);
+    const stay = await this.bookableStay(dto, nights);
+    // PAY-02/HTL-09: the policies shown before payment need the hotel's check-in/check-out times.
+    const policy = await this.inventory.getHotelPolicy(stay.hotelId);
+    if (policy) assertHotelTimesSet(policy);
+    if (!stay.timeZone) {
+      // Reference data defect (no airport maps the hotel's city to a zone), not the user's fault.
+      this.logger.error(
+        `Hotel ${stay.hotelId} has no known time zone; its reservations are refused`,
+      );
+      throw new AppException(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        ErrorCode.SERVICE_UNAVAILABLE,
+        `${stay.hotelName} cannot take reservations right now`,
+      );
+    }
+    const timeZone = stay.timeZone;
+    const errors = requestErrors(
+      dto,
+      stay.rooms as { number: string; maxOccupancy: number }[],
+      todayIn(timeZone, now),
+    );
+    if (errors.length) throw new ValidationFailedException(errors);
+
+    const closed = stay.rooms.find((r) => r!.unavailableReason);
+    if (closed) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCode.CONFLICT,
+        `${closed.unavailableReason!}. Nothing was held`,
+      );
+    }
+    return {
+      stay: { ...stay, timeZone },
+      nights,
+      times: {
+        checkInTime: policy?.checkInTime ?? null,
+        checkOutTime: policy?.checkOutTime ?? null,
+      },
+    };
+  }
+
+  /** The hotel and every requested room as bookable: 404 when either is unknown, 409 when the hotel is deactivated (ACC-15). */
+  private async bookableStay(dto: HotelBookingRequestDto, nights: string[]) {
     const roomIds = dto.rooms.map((r) => r.roomId);
     const stay = await this.inventory.getBookableStay(
       dto.hotelId,
@@ -663,92 +709,8 @@ export class HotelBookingsService implements PayableBooking {
         stay.unavailableReason,
       );
     }
-    // PAY-02/HTL-09: the policies shown before payment need the hotel's check-in/check-out times.
-    const policy = await this.inventory.getHotelPolicy(stay.hotelId);
-    if (policy) assertHotelTimesSet(policy);
-    if (!stay.timeZone) {
-      // Reference data defect (no airport maps the hotel's city to a zone), not the user's fault.
-      this.logger.error(
-        `Hotel ${stay.hotelId} has no known time zone; its reservations are refused`,
-      );
-      throw new AppException(
-        HttpStatus.SERVICE_UNAVAILABLE,
-        ErrorCode.SERVICE_UNAVAILABLE,
-        `${stay.hotelName} cannot take reservations right now`,
-      );
-    }
-    const timeZone = stay.timeZone;
-
-    const errors: FieldError[] = [];
-    const today = todayIn(timeZone, now);
-    if (dto.checkIn < today) {
-      errors.push({
-        field: 'checkIn',
-        message: `checkIn cannot be before today (${today} at the hotel)`,
-      });
-    }
-    const seen = new Map<string, number>();
-    dto.rooms.forEach((r, i) => {
-      const first = seen.get(r.roomId);
-      if (first !== undefined) {
-        errors.push({
-          field: `rooms[${i}].roomId`,
-          message: `This room is already rooms[${first}]; each room is listed once`,
-        });
-      } else {
-        seen.set(r.roomId, i);
-      }
-      const room = stay.rooms[i]!;
-      errors.push(...occupancyError(r, i, room.number, room.maxOccupancy));
-    });
-    if (dto.rooms.every((r) => r.adults === 0)) {
-      errors.push({
-        field: 'rooms',
-        message: 'A reservation needs at least one adult',
-      });
-    }
-    if (errors.length) throw new ValidationFailedException(errors);
-
-    const closed = stay.rooms.find((r) => r!.unavailableReason);
-    if (closed) {
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCode.CONFLICT,
-        `${closed.unavailableReason!}. Nothing was held`,
-      );
-    }
-    return {
-      stay: { ...stay, timeZone },
-      nights,
-      times: {
-        checkInTime: policy?.checkInTime ?? null,
-        checkOutTime: policy?.checkOutTime ?? null,
-      },
-    };
+    return stay;
   }
-}
-
-function occupancyError(
-  r: { adults: number; childrenAges?: number[] },
-  i: number,
-  number: string,
-  maxOccupancy: number,
-): FieldError[] {
-  const guests = r.adults + (r.childrenAges?.length ?? 0);
-  if (guests === 0) {
-    return [
-      { field: `rooms[${i}]`, message: 'Each room needs at least one guest' },
-    ];
-  }
-  if (guests > maxOccupancy) {
-    return [
-      {
-        field: `rooms[${i}]`,
-        message: `Room ${number} sleeps at most ${maxOccupancy}; ${guests} guests were assigned`,
-      },
-    ];
-  }
-  return [];
 }
 
 function notFound(): AppException {

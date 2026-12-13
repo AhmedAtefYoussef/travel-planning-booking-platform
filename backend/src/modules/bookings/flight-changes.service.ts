@@ -1,3 +1,7 @@
+/**
+ * FlightChangesService: FLT-27 (bonus) change-flight and the FLIGHT_CHANGE payable of PAY-01. Pure rules
+ * live in flight-change-rules.ts; this class does the loading, the seat counter and the writes.
+ */
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import {
@@ -95,6 +99,10 @@ export class FlightChangesService implements PayableBooking {
 
   /* ---------------------------------- PATCH change-flight ---------------------------------- */
 
+  /**
+   * FLT-27: changes one flight of the owner's CONFIRMED booking (same route, cabin and airline). A dearer
+   * flight is held for payment; a cheaper or equal one is swapped at once, refunding the difference.
+   */
   async change(
     user: AuthUser,
     bookingId: string,
@@ -302,6 +310,7 @@ export class FlightChangesService implements PayableBooking {
 
   /* ------------------------------ FLIGHT_CHANGE payable (PAY-01) ------------------------------ */
 
+  /** PAY-01: the change as a payable (the fare difference); someone else's change is a 404 (ACC-11). */
   async getPayable(changeId: string, userId: string): Promise<PayableSnapshot> {
     const change = Types.ObjectId.isValid(changeId)
       ? await this.changes.findById(changeId).lean().exec()
@@ -363,6 +372,7 @@ export class FlightChangesService implements PayableBooking {
     await this.confirmAndSwap(change, now, session, input.paymentId);
   }
 
+  /** PAY-01: a failed payment is only logged; the change stays held until its 10 minutes end. */
   markPaymentFailed(
     changeId: string,
     input: { paymentId: string; reason: string },

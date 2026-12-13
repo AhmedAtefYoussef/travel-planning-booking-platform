@@ -1,3 +1,10 @@
+/**
+ * FlightBookingsService: the facade of the flight booking life cycle (hold, confirm, expire, cancel,
+ * e-ticket). Validation and pricing live in flight-booking-plan.ts, status and cancellation rules in
+ * flight-booking-rules.ts, DTOs and notices in flight-booking-views.ts.
+ *
+ * Requirements: FLT-19, FLT-21, FLT-22, FLT-23, FLT-26, GEN-11, PAY-02, ACC-11; FLT-27 pricing for changes.
+ */
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
@@ -429,6 +436,7 @@ export class FlightBookingsService implements PayableBooking {
 
   /* ----------------------------- FLIGHT_PAYABLE_BOOKING (PAY-01) ----------------------------- */
 
+  /** PAY-01: the booking as the payments module sees it (amount, hold end, accepted policies); someone else's booking is a 404 (ACC-11). */
   async getPayable(
     bookingId: string,
     userId: string,
@@ -850,6 +858,7 @@ export class FlightBookingsService implements PayableBooking {
    * The booking stays PENDING_PAYMENT so the user can retry until the hold expires (PAY-01). The
    * payments collection keeps the attempt and its error; this side checks the booking and logs.
    */
+  /** PAY-01: records a failed payment attempt in the log only; the hold keeps running. */
   async markPaymentFailed(
     bookingId: string,
     input: { paymentId: string; reason: string },

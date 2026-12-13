@@ -124,38 +124,7 @@ export class AdminBookingsService {
         { field: 'to', message: 'to must be on or after from' },
       ]);
     }
-    const match = matchFor(query);
-    const rowsOf = (shape: Record<string, unknown>): PipelineStage[] => [
-      { $match: match },
-      { $project: shape },
-    ];
-    const page: PipelineStage[] = [
-      { $sort: { createdAt: -1, _id: -1 } },
-      {
-        $facet: {
-          items: [{ $skip: skipFor(query.page) }, { $limit: PAGE_SIZE }],
-          total: [{ $count: 'n' }],
-        },
-      },
-    ];
-    const pipeline: PipelineStage[] =
-      query.type === undefined
-        ? [
-            ...rowsOf(FLIGHT_ROW),
-            {
-              $unionWith: {
-                coll: HOTEL_RESERVATIONS_COLLECTION,
-                pipeline: rowsOf(HOTEL_ROW),
-              },
-            } as PipelineStage,
-            ...page,
-          ]
-        : [
-            ...rowsOf(
-              query.type === BookingType.Flight ? FLIGHT_ROW : HOTEL_ROW,
-            ),
-            ...page,
-          ];
+    const pipeline = pipelineFor(query);
     // Hotel reservations only: run on hotel_reservations; otherwise start from flight_bookings.
     const [result] =
       query.type === BookingType.Hotel
@@ -202,6 +171,44 @@ export class AdminBookingsService {
       ids.map((id) => [id, found.get(id) ?? 'Unknown airline'] as const),
     );
   }
+}
+
+/**
+ * The aggregation for one page: each collection's rows are filtered and projected to the shared shape,
+ * joined with $unionWith when no type is chosen, then sorted newest first and cut into a page (GEN-05).
+ */
+function pipelineFor(query: AdminBookingsQueryDto): PipelineStage[] {
+  const match = matchFor(query);
+  const rowsOf = (shape: Record<string, unknown>): PipelineStage[] => [
+    { $match: match },
+    { $project: shape },
+  ];
+  const page: PipelineStage[] = [
+    { $sort: { createdAt: -1, _id: -1 } },
+    {
+      $facet: {
+        items: [{ $skip: skipFor(query.page) }, { $limit: PAGE_SIZE }],
+        total: [{ $count: 'n' }],
+      },
+    },
+  ];
+  const pipeline: PipelineStage[] =
+    query.type === undefined
+      ? [
+          ...rowsOf(FLIGHT_ROW),
+          {
+            $unionWith: {
+              coll: HOTEL_RESERVATIONS_COLLECTION,
+              pipeline: rowsOf(HOTEL_ROW),
+            },
+          } as PipelineStage,
+          ...page,
+        ]
+      : [
+          ...rowsOf(query.type === BookingType.Flight ? FLIGHT_ROW : HOTEL_ROW),
+          ...page,
+        ];
+  return pipeline;
 }
 
 interface Facet {
