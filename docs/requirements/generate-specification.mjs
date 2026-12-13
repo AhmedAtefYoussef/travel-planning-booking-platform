@@ -236,7 +236,7 @@ const intro = [
   '- `openapi.json`: the API contract (operations, request and response schemas, error responses, and the rules in each operation description).',
   '- `traceability.md`: the endpoint cell that is used when no operation cites a requirement ID (frontend and job requirements).',
   '',
-  'Regenerate this file after an API change so the endpoint, schema and rule details stay in step with the contract.',
+  'Regenerate it with `node docs/requirements/generate-specification.mjs` (usage at the top of that file) after an API change so the endpoint, schema and rule details stay in step with the contract.',
   '',
 ].join('\n');
 
