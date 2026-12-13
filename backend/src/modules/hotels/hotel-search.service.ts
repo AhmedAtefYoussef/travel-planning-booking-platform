@@ -237,6 +237,20 @@ export function cheapestFit(
   rooms: number,
   guests: number,
 ): number | null {
+  // Defence in depth (HTL-12): the DTO and checkStay already cap both values, but this function
+  // sizes its table from them, so it refuses anything that is not a whole number within the search
+  // limits itself. That bounds the allocation and keeps every index numeric.
+  if (
+    typeof rooms !== 'number' ||
+    typeof guests !== 'number' ||
+    !Number.isSafeInteger(rooms) ||
+    !Number.isSafeInteger(guests) ||
+    rooms < 1 ||
+    rooms > MAX_SEARCH_ROOMS ||
+    guests > MAX_SEARCH_GUESTS
+  ) {
+    return null;
+  }
   if (free.length < rooms || guests < rooms) return null;
   const cheapest = Array.from({ length: rooms + 1 }, () =>
     new Array<number>(guests + 1).fill(Infinity),
