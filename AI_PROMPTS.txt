@@ -4724,3 +4724,36 @@ Check the three items pass 4 left open (inline validation messages in the browse
 How the output was used:
 I checked each live: raw Set-Cookie headers from a backend with COOKIE_SECURE=true, two completed and reviewed stays with one guest deactivated, and the forms in a fresh headless browser. I read the headers the API receives from Next.js, found that private page loads sent no client address, made serverApi and proxy.ts forward X-Forwarded-For, let TRUST_PROXY take a list of trusted sources (safer than a count), and verified per-client buckets live. Two raw field-name messages were reworded. I corrected the Pass 4 section of live-run-2026-12.md where it overstated the rerun results. Test data was deleted afterwards.
 ================================================
+
+================================================
+Date: 2026-12-13
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5 as lead and reviewer; Claude Sonnet 5.5 and Claude Haiku 5.5 subagents)
+Related Requirement: all 115 workbook IDs (specification); PAY-03, PAY-04 (deployment guide)
+Prompt:
+Analyse the project description and the requirements workbook end to end, map every requirement to its endpoints, request/response schemas, authorisation rules, behaviour, errors and pagination, and flag discrepancies and gaps.
+How the output was used:
+I confirmed that docs/requirements/requirements.json matches the workbook exactly (115 IDs, identical text). A Haiku subagent wrote docs/requirements/generate-specification.mjs, which builds docs/requirements/specification.md from requirements.json, docs/api/openapi.json and traceability.md; I reviewed it and checked that it regenerates the file exactly. The Discrepancies & gaps section (D1 to D6) is mine. From it I corrected the deployment guide and both .env.example files to the evaluation currency EGP and added the refund.* Stripe webhook events.
+================================================
+
+================================================
+Date: 2026-12-13
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5 as lead and reviewer; Claude Sonnet 5.5 subagents)
+Related Requirement: FLT-03, FLT-05, FLT-11, FLT-12, FLT-15, FLT-19 to FLT-27, HTL-11, HTL-12, HTL-16 to HTL-21, PAY-01, PAY-03, ITN-10, ITN-14, ITN-16, ITN-18, ITN-26, ACC-17, GEN-02
+Prompt:
+Audit the code against the requirements and refactor the hotspots for maintainability (smaller functions, lower cyclomatic complexity, clear module boundaries, detailed comments) without changing any behaviour.
+How the output was used:
+I measured complexity with ESLint (45 backend functions above 10, 19 above 15, the worst 46 in the flight update) and planned one behaviour-preserving refactor per bounded context: bookings, payments, flights and search, contracts and budgets, and the three largest frontend components. Sonnet subagents did each one in its own worktree and branch. I reviewed every diff against the original code, especially the webhook routing, booking confirmation and the flight 409 diagnosis, and kept public signatures, routes, DTOs, error codes and messages unchanged. Every backend function is now at complexity 15 or less, and an ESLint rule keeps it that way. The full backend verify (unit, e2e, OpenAPI contract, architecture rules) and the frontend suites passed on the merged result, with test counts equal to or above the baseline.
+================================================
+
+================================================
+Date: 2026-12-13
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5 as lead and reviewer; Claude Sonnet 5.5 subagents)
+Related Requirement: HTL-21, ACC-12, ITN-03
+Prompt:
+Fix the small gaps the December audit left open: the hotel Cancel button on the check-in day, the deactivation refusal message that ignored pending holds, and budget edits that did not update the itinerary.
+How the output was used:
+Each fix started with a test that failed first. The Cancel button now hides from the start of the check-in day in the hotel's zone, matching the API. The deactivation message and the account page now name pending bookings too, and the error code is unchanged. Budget entry and transport cost writes now set the itinerary's updatedAt, so the itinerary moves up the "most recently updated" list.
+================================================
