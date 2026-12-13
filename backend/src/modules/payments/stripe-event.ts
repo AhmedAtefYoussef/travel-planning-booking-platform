@@ -20,7 +20,7 @@ function expectedIdPrefix(type: string): string | null {
 function namesItsObject(event: Partial<StripeWebhookEvent>): boolean {
   const prefix = expectedIdPrefix(event.type!);
   if (prefix === null) return true;
-  const id = event.data!.object!.id;
+  const id = event.data!.object.id;
   return typeof id === 'string' && id.startsWith(prefix);
 }
 
