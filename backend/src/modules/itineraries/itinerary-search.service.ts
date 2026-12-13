@@ -114,11 +114,7 @@ export class ItinerarySearchService {
       );
     }
     const tripType = query.tripType ?? 'ONE_WAY';
-    if (tripType === 'ONE_WAY' && query.returnDate !== undefined) {
-      throw new ValidationFailedException([
-        { field: 'returnDate', message: 'returnDate is only for ROUND_TRIP' },
-      ]);
-    }
+    assertReturnDateAllowed(tripType, query.returnDate);
 
     const airports = await this.reference.listAirports();
     const origin = originAirport(airports, query.origin, first);
@@ -130,12 +126,7 @@ export class ItinerarySearchService {
       query.returnDate ?? lastDay.date,
       departureDate,
     );
-    const party = {
-      adults: query.adults ?? 1,
-      children: query.children ?? 0,
-      infants: query.infants ?? 0,
-      cabinClass: query.cabinClass,
-    };
+    const party = partyOf(query);
 
     const outboundResult = await this.merged(
       destinations.map((to) => ({ from: origin.iataCode, to })),
@@ -285,4 +276,26 @@ function returnDateOf(
     ]);
   }
   return returnDate;
+}
+
+/** ITN-26: a return date only makes sense for ROUND_TRIP. */
+function assertReturnDateAllowed(
+  tripType: string,
+  returnDate: string | undefined,
+): void {
+  if (tripType === 'ONE_WAY' && returnDate !== undefined) {
+    throw new ValidationFailedException([
+      { field: 'returnDate', message: 'returnDate is only for ROUND_TRIP' },
+    ]);
+  }
+}
+
+/** Passengers default to one adult (FLT-12). */
+function partyOf(query: ItineraryFlightsQueryDto) {
+  return {
+    adults: query.adults ?? 1,
+    children: query.children ?? 0,
+    infants: query.infants ?? 0,
+    cabinClass: query.cabinClass,
+  };
 }
