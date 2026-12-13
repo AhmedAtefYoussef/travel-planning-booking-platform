@@ -1,0 +1,21 @@
+# The frontend Vercel project deploys from the repository root (Root Directory = frontend).
+# Upload only what its build reads: frontend/ and the API contract its types come from
+# (docs/api/openapi.json, via `npm run api:types`). Everything else stays local, above all
+# backend/.env and any other environment file.
+/*
+!/frontend
+!/docs
+/docs/*
+!/docs/api
+/docs/api/*
+!/docs/api/openapi.json
+
+/frontend/node_modules
+/frontend/.next
+/frontend/.vercel
+/frontend/coverage
+/frontend/playwright-report
+/frontend/test-results
+/frontend/*.tsbuildinfo
+/frontend/.env*
+!/frontend/.env.example
