@@ -9,25 +9,30 @@ import type PDFKit from 'pdfkit';
  * never committed. It covers Latin, Latin Extended, Greek and Cyrillic, so names such as "Łukasz Żółć"
  * print correctly; the built-in Helvetica only covers WinAnsi.
  */
-const FONT_FILES = {
-  regular: '@fontsource/dejavu-sans/files/dejavu-sans-latin-400-normal.woff',
-  bold: '@fontsource/dejavu-sans/files/dejavu-sans-latin-700-normal.woff',
-} as const;
-
 interface LoadedFont {
   data: Buffer;
   font: Font;
 }
-let fonts: Record<keyof typeof FONT_FILES, LoadedFont> | undefined;
+let fonts: { regular: LoadedFont; bold: LoadedFont } | undefined;
 
-function loadFonts(): Record<keyof typeof FONT_FILES, LoadedFont> {
-  if (!fonts) {
-    const load = (file: string): LoadedFont => {
-      const data = readFileSync(require.resolve(file));
-      return { data, font: create(data) as Font };
-    };
-    fonts = { regular: load(FONT_FILES.regular), bold: load(FONT_FILES.bold) };
-  }
+/** Reads one font file into the buffer pdfkit embeds and the fontkit font used to test glyph coverage. */
+function loadFont(path: string): LoadedFont {
+  const data = readFileSync(path);
+  return { data, font: create(data) as Font };
+}
+
+function loadFonts(): { regular: LoadedFont; bold: LoadedFont } {
+  // Each path is a literal inside its own require.resolve() on purpose. A serverless bundler (Vercel's
+  // file tracer) copies only the files it can see statically, so a path passed in through a variable
+  // left the .woff files out of the deployed function, and every PDF request failed with a 500.
+  fonts ??= {
+    regular: loadFont(
+      require.resolve('@fontsource/dejavu-sans/files/dejavu-sans-latin-400-normal.woff'),
+    ),
+    bold: loadFont(
+      require.resolve('@fontsource/dejavu-sans/files/dejavu-sans-latin-700-normal.woff'),
+    ),
+  };
   return fonts;
 }
 
