@@ -28,7 +28,7 @@ class DocumentedController {
   @ApiOperation({ summary: 'FLT-17 Flight details' })
   @ApiErrorResponses(400, 401, 403, 404)
   get(@Param('id') id: string) {
-    return id;
+    return { id };
   }
 }
 
