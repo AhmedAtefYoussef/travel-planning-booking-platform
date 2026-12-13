@@ -83,7 +83,8 @@ const ITINERARY_NOT_FOUND = 'Itinerary not found';
  * Itinerary budgets (ITN-14), intercity transport costs (ITN-16) and the converted budget summary
  * (ITN-18). Only the itinerary's owner adds, edits or deletes amounts (ACC-11); a private itinerary
  * answers 404 to anyone else, exactly like an unknown id. Amounts are stored in the currency the user
- * chose and converted only for display (PAY-04), with the newest cached daily rate.
+ * chose and converted only for display (PAY-04), with the newest cached daily rate. Every write also bumps
+ * the itinerary's `updatedAt` (ITN-03).
  */
 @Injectable()
 export class BudgetsService {
@@ -118,6 +119,7 @@ export class BudgetsService {
       currency: dto.currency,
       note: dto.note ?? '',
     });
+    await this.touchItinerary(itinerary._id);
     return toEntryDto(entry);
   }
 
@@ -139,12 +141,14 @@ export class BudgetsService {
       .lean<EntryLike>()
       .exec();
     if (!updated) throw notFound('Budget entry not found');
+    await this.touchItinerary(entry.itineraryId);
     return toEntryDto(updated);
   }
 
   async removeEntry(user: AuthUser, id: string): Promise<void> {
     const entry = await this.loadEntry(user, id);
     await this.entries.deleteOne({ _id: entry._id }).exec();
+    await this.touchItinerary(entry.itineraryId);
   }
 
   async addTransport(
@@ -165,6 +169,7 @@ export class BudgetsService {
       amountMinor: dto.amountMinor,
       currency: dto.currency,
     });
+    await this.touchItinerary(itinerary._id);
     return toTransportDto(cost);
   }
 
@@ -195,6 +200,7 @@ export class BudgetsService {
       .lean<TransportLike>()
       .exec();
     if (!updated) throw notFound('Transport cost not found');
+    await this.touchItinerary(itinerary._id);
     return toTransportDto(updated);
   }
 
@@ -220,12 +226,13 @@ export class BudgetsService {
       .lean<TransportLike>()
       .exec();
     if (!cost) throw notFound('Transport cost not found');
-    await this.loadOwned(
+    const itinerary = await this.loadOwned(
       user,
       cost.itineraryId.toHexString(),
       'Transport cost not found',
     );
     await this.transports.deleteOne({ _id: cost._id }).exec();
+    await this.touchItinerary(itinerary._id);
   }
 
   /**
@@ -280,6 +287,7 @@ export class BudgetsService {
           amountMinor: booking.totalMinor,
           currency: booking.currency,
         });
+        await this.touchItinerary(itinerary._id);
         return {
           type: dto.type,
           bookingId: booking.id,
@@ -295,6 +303,7 @@ export class BudgetsService {
         currency: booking.currency,
         note: hotelNote(booking),
       });
+      await this.touchItinerary(itinerary._id);
       return {
         type: dto.type,
         bookingId: booking.id,
@@ -433,6 +442,20 @@ export class BudgetsService {
         : null,
       rates: rateList,
     };
+  }
+
+  /**
+   * ITN-03: a budget entry or transport cost change counts as an edit of its itinerary, so it moves up
+   * the "most recently updated" list. Sets `updatedAt` alone and leaves the rest of the document as is.
+   */
+  private async touchItinerary(itineraryId: Types.ObjectId): Promise<void> {
+    await this.itineraries
+      .updateOne(
+        { _id: itineraryId },
+        { $set: { updatedAt: new Date() } },
+        { timestamps: false },
+      )
+      .exec();
   }
 
   /** The caller's own itinerary; anyone else gets 404, like an unknown id (ACC-11). */

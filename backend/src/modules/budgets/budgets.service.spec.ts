@@ -50,6 +50,7 @@ describe('BudgetsService (ITN-16)', () => {
   };
   const itineraries = {
     findById: jest.fn(() => q<typeof itinerary | null>(itinerary)),
+    updateOne: jest.fn(() => q({ modifiedCount: 1 })),
   };
   const currency = {
     supportedCurrencies: jest.fn(() => Promise.resolve(['EGP', 'EUR', 'USD'])),
@@ -203,6 +204,34 @@ describe('BudgetsService (ITN-16)', () => {
         amountMinor: 1,
       }),
     ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('bumps the itinerary updatedAt when a transport cost is added, edited or deleted (ITN-03)', async () => {
+    const bumped = () => ({ _id: itinerary._id });
+    const set = expect.objectContaining({ updatedAt: expect.any(Date) });
+    await service.addTransport(owner, itinerary._id.toHexString(), body);
+    expect(itineraries.updateOne).toHaveBeenLastCalledWith(
+      bumped(),
+      { $set: set },
+      { timestamps: false },
+    );
+    itineraries.updateOne.mockClear();
+    await service.updateTransport(owner, cost._id.toHexString(), {
+      mode: TransportMode.Train,
+    });
+    expect(itineraries.updateOne).toHaveBeenCalledTimes(1);
+    itineraries.updateOne.mockClear();
+    await service.removeTransport(owner, cost._id.toHexString());
+    expect(itineraries.updateOne).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not bump the itinerary when the edit is refused (ITN-03)', async () => {
+    await expect(
+      service.updateTransport(stranger, cost._id.toHexString(), {
+        amountMinor: 1,
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(itineraries.updateOne).not.toHaveBeenCalled();
   });
 
   it('deletes for the owner only', async () => {

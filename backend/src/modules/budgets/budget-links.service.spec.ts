@@ -75,6 +75,7 @@ describe('BudgetsService linked bookings (ITN-27)', () => {
   };
   const itineraries = {
     findById: jest.fn(() => q<typeof itinerary | null>(itinerary)),
+    updateOne: jest.fn(() => q({ modifiedCount: 1 })),
   };
   const bookings = {
     findOwned: jest.fn(
@@ -164,6 +165,11 @@ describe('BudgetsService linked bookings (ITN-27)', () => {
       },
     });
     expect(transports.create).not.toHaveBeenCalled();
+  });
+
+  it('bumps the itinerary updatedAt when a booking is linked (ITN-03)', async () => {
+    await link(LinkedBookingType.Hotel, hotel.id);
+    expect(itineraries.updateOne).toHaveBeenCalledTimes(1);
   });
 
   it('answers 404 for a stranger’s itinerary and for a booking that is not the caller’s', async () => {
