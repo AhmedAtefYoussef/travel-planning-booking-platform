@@ -78,7 +78,7 @@ required variable, naming it. The file holds placeholders only.
 | `SWAGGER_ENABLED` | no (on outside production) | serve Swagger UI at `/api/docs`; unset means on in development and test, off in production; set `true` to opt a deployment in (ADR-0006) |
 | `RATE_LIMIT_ENABLED` | no (on outside test) | per-IP request limits: 10 logins or registrations, 20 payments, 120 other requests a minute (ADR-0007); `false` turns them off |
 | `TRUST_PROXY` | no | who may report the client IP in `X-Forwarded-For` so the rate limit sees client IPs: a number of proxies, or a list such as `loopback,10.0.0.0/8` (safer); leave unset when the API is reached directly. Behind the Next.js server, list its address (ADR-0007) |
-| `PLATFORM_CURRENCY` | yes | The one currency of every price, e.g. `USD` (one of AED, EGP, EUR, GBP, JPY, SAR, USD) |
+| `PLATFORM_CURRENCY` | yes | The one currency of every price, e.g. `EGP` (the final evaluation currency) (one of AED, EGP, EUR, GBP, JPY, SAR, USD) |
 | `STRIPE_SECRET_KEY` | yes | Stripe test key, `sk_test_...` (live keys are refused) |
 | `STRIPE_WEBHOOK_SECRET` | yes | The `whsec_...` that `stripe listen` prints (see below) |
 | `FX_API_KEY`, `FX_API_BASE_URL` | yes | Exchange-rate service key and URL (ITN-18); server-side only |

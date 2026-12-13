@@ -25,7 +25,7 @@ Function). MongoDB stays on Atlas and payments on Stripe test mode.
 1. Create both projects (`backend` and `frontend` as root directories, no Git connection needed) and note
    their production URLs.
 2. API environment (production): `NODE_ENV=production`, `COOKIE_SECURE=true`, `AUTH_STUB=false`,
-   `UPLOAD_STORAGE=mongo`, `UPLOAD_DIR=/tmp/uploads`, `TRUST_PROXY=1`, `PLATFORM_CURRENCY=USD`,
+   `UPLOAD_STORAGE=mongo`, `UPLOAD_DIR=/tmp/uploads`, `TRUST_PROXY=1`, `PLATFORM_CURRENCY=EGP` (the final evaluation currency),
    `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL`, `SESSION_IDLE_MINUTES`, `FX_API_BASE_URL`, `CORS_ORIGINS` and `APP_URL`
    (the frontend origin), and the secrets `MONGODB_URI`, `JWT_SECRET`, `CRON_SECRET`, `STRIPE_SECRET_KEY`,
    `STRIPE_WEBHOOK_SECRET`, `FX_API_KEY`, `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD`.
@@ -34,7 +34,8 @@ Function). MongoDB stays on Atlas and payments on Stripe test mode.
    `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_PLATFORM_CURRENCY`. `BACKEND_URL` and `SITE_URL` are
    read at build time, so redeploy after changing them.
 4. Stripe dashboard (test mode): add the endpoint `<API origin>/api/payments/webhook` for
-   `payment_intent.succeeded`, `payment_intent.payment_failed` and `payment_intent.canceled`, and put its
+   `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.canceled`, `refund.created`,
+   `refund.updated` and `refund.failed` (refund status, PAY-03), and put its
    signing secret in the API's `STRIPE_WEBHOOK_SECRET`, then redeploy the API.
 5. Atlas network access must allow the API: Vercel functions have no fixed addresses, so `0.0.0.0/0`.
    Protect the cluster with a strong database password and a database user limited to this database.
