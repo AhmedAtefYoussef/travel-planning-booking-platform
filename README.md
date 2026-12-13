@@ -8,7 +8,20 @@ GIU Software Project I (Winter 2026). One web platform for flight and hotel book
 | Controller | NestJS REST controllers, documented in Swagger | `backend/src/modules/*` |
 | View | Next.js (App Router, TypeScript), Milestone 2 | `frontend/` |
 
-**Live:** https://travel-planning-booking-platform-six.vercel.app (API: https://travel-platform-api-one.vercel.app, Swagger UI at `/api/docs`). Hosted on Vercel's free plan against the shared Atlas database; see [`docs/deployment/README.md`](docs/deployment/README.md).
+## Live deployment
+
+| Part | URL | Status |
+|---|---|---|
+| Frontend (Next.js) | https://travel-planning-booking-platform-six.vercel.app | Live |
+| API (NestJS) | https://travel-platform-api-one.vercel.app/api | Live; health at [`/api/health`](https://travel-platform-api-one.vercel.app/api/health) |
+| Swagger UI | https://travel-platform-api-one.vercel.app/api/docs | Live |
+
+- **Version:** `main` at release #376 (CodeQL fixes on top of the final evaluation release #371).
+- **Deployed:** 2026-12-13. This was a clean redeploy: both Vercel projects were rebuilt without the build cache, and every earlier deployment was deleted.
+- **Hosting:** Vercel free plan, with two projects deployed from the CLI. Neither is connected to Git. Both use the shared Atlas database, the platform currency EGP, and Stripe in test mode.
+- **Checked live after the deploy:** every page loads, prices show in EGP, the API health check reports the database up, signed-out requests get 401, hotel search and the blog return data, uploaded images are served, and neither project logged runtime errors.
+
+To redeploy, see [`docs/deployment/README.md`](docs/deployment/README.md). Run `vercel deploy --prod` from `backend/` for the API, and from the repository root for the frontend.
 
 **Final evaluation data:** `npm run eval:reset`, `npm run seed`, `npm run seed:eval -- --date YYYY-MM-DD` and `npm run eval:check` rebuild and verify the Seed List of the final evaluation; see [`docs/evaluation/seed.md`](docs/evaluation/seed.md).
 
