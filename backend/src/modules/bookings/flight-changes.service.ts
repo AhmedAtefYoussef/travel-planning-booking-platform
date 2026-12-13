@@ -1,3 +1,7 @@
+/**
+ * FlightChangesService: FLT-27 (bonus) change-flight and the FLIGHT_CHANGE payable of PAY-01. Pure rules
+ * live in flight-change-rules.ts; this class does the loading, the seat counter and the writes.
+ */
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import {
@@ -30,11 +34,25 @@ import { runInTransaction } from '../../common/utils/transaction';
 import { FlightBookingsService } from './flight-bookings.service';
 import type { ChangeFlightDto, FlightChangeDto } from './dto/flight-change.dto';
 import { EXPIRY_BATCH } from './hold-limit';
-import { FlightBooking } from './schemas/flight-booking.schema';
+import {
+  FlightBooking,
+  type FlightSegment,
+} from './schemas/flight-booking.schema';
 import {
   FlightChange,
   type FlightChangeDocument,
 } from './schemas/flight-change.schema';
+import {
+  assertHoldAlive,
+  assertSameRoute,
+  canSwap,
+  changeAlreadyUsed,
+  changeNotAllowed,
+  changeableSegment,
+  changedNoticeBody,
+  isConfirmedBy,
+  swapUpdate,
+} from './flight-change-rules';
 import { SeatAssignment } from './schemas/seat-assignment.schema';
 
 const DUPLICATE_KEY = 11000;
@@ -81,6 +99,10 @@ export class FlightChangesService implements PayableBooking {
 
   /* ---------------------------------- PATCH change-flight ---------------------------------- */
 
+  /**
+   * FLT-27: changes one flight of the owner's CONFIRMED booking (same route, cabin and airline). A dearer
+   * flight is held for payment; a cheaper or equal one is swapped at once, refunding the difference.
+   */
   async change(
     user: AuthUser,
     bookingId: string,
@@ -88,44 +110,13 @@ export class FlightChangesService implements PayableBooking {
     now: Date = new Date(),
   ): Promise<FlightChangeDto> {
     assertEmailVerified(user);
-    const booking = Types.ObjectId.isValid(bookingId)
-      ? await this.bookings.findById(bookingId).lean().exec()
-      : null;
-    if (!booking) throw notFound();
-    assertOwner(user, booking.userId, {
-      notFound: true,
-      notFoundMessage: notFound().message,
-    });
-    if (booking.status !== BookingStatus.Confirmed) {
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCode.BOOKING_NOT_CONFIRMED,
-        `This booking is ${booking.status}; only a confirmed booking can be changed`,
-      );
-    }
-    const index = dto.segmentIndex ?? 0;
-    const old = booking.segments[index];
-    if (!old) {
-      throw this.invalid(
-        `This booking has no segment ${index} (a one-way booking has only segment 0)`,
-      );
-    }
-    if (old.departureUtc.getTime() <= now.getTime()) {
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCode.CANCELLATION_WINDOW_CLOSED,
-        'That flight has already departed, so it can no longer be changed',
-      );
-    }
+    const booking = await this.ownBooking(user, bookingId);
+    const { index, old } = changeableSegment(booking, dto, now);
     if (await this.changes.exists({ bookingId: booking._id, live: true })) {
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCode.CHANGE_ALREADY_USED,
-        'This booking has already been changed once; a booking can be changed one time',
-      );
+      throw changeAlreadyUsed();
     }
     if (dto.flightId === old.flightId.toHexString()) {
-      throw this.invalid('Choose a different flight to change to');
+      throw changeNotAllowed('Choose a different flight to change to');
     }
     const target = await this.inventory.getBookableCabin(
       dto.flightId,
@@ -139,48 +130,18 @@ export class FlightChangesService implements PayableBooking {
         'The flight or cabin to change to was not found',
       );
     }
-    if (
-      target.from !== old.from ||
-      target.to !== old.to ||
-      target.cabinClass !== old.cabinClass ||
-      target.airlineId !== old.airlineId.toHexString()
-    ) {
-      throw this.invalid(
-        `A change keeps the route (${old.from} -> ${old.to}), the cabin (${old.cabinClass}) and the airline you booked`,
-      );
-    }
+    assertSameRoute(target, old);
 
     // The same passengers on the old and on the new legs, at today's fares: the difference is the price.
-    const legs = booking.segments.map((s) => ({
-      flightId: s.flightId.toHexString(),
-      cabinId: s.cabinId.toHexString(),
-    }));
-    const moved = legs.map((l, i) =>
-      i === index ? { flightId: dto.flightId, cabinId: dto.cabinId } : l,
+    const { differenceMinor, newSegment } = await this.priceChange(
+      booking,
+      index,
+      dto,
+      now,
     );
-    const [before, after] = await Promise.all([
-      this.flights.priceTrip(booking.passengers, legs, now),
-      this.flights.priceTrip(booking.passengers, moved, now),
-    ]);
-    const differenceMinor = after.quote.totalMinor - before.quote.totalMinor;
-    const q = after.quote.segments[index];
-    const newSegment = {
-      flightId: new Types.ObjectId(q.flightId),
-      cabinId: new Types.ObjectId(q.cabinId),
-      cabinClass: q.cabinClass,
-      airlineId: old.airlineId,
-      flightNumber: q.flightNumber,
-      from: q.from,
-      to: q.to,
-      departureUtc: q.departureUtc,
-      arrivalUtc: q.arrivalUtc,
-      seats: old.seats,
-      fareMinor: q.fareMinor,
-    };
-    const instant = differenceMinor <= 0;
-
     const created = await runInTransaction(this.connection, async (session) => {
       const at = new Date(Math.max(now.getTime(), Date.now()));
+      // Atomic seat $inc on the new flight (ADR-0002); an oversold flight aborts the transaction.
       const ok = await this.inventory.reserveSeats(
         dto.flightId,
         dto.cabinId,
@@ -194,69 +155,17 @@ export class FlightChangesService implements PayableBooking {
           `Flight ${target.flightNumber} does not have ${old.seats} seat(s) left in that cabin`,
         );
       }
-      let doc: FlightChangeDocument;
-      try {
-        [doc] = await this.changes.create(
-          [
-            {
-              bookingId: booking._id,
-              userId: booking.userId,
-              segmentIndex: index,
-              oldFlightId: old.flightId,
-              oldCabinId: old.cabinId,
-              oldFlightNumber: old.flightNumber,
-              seats: old.seats,
-              newSegment,
-              differenceMinor,
-              newTotalMinor: booking.totalMinor + differenceMinor,
-              currency: booking.currency,
-              status: BookingStatus.PendingPayment,
-              holdExpiresAt: new Date(at.getTime() + HOLD_DURATION_MS),
-            },
-          ],
-          { session },
-        );
-      } catch (e) {
-        if ((e as { code?: number }).code === DUPLICATE_KEY) {
-          throw new AppException(
-            HttpStatus.CONFLICT,
-            ErrorCode.CHANGE_ALREADY_USED,
-            'This booking has already been changed once; a booking can be changed one time',
-          );
-        }
-        throw e;
-      }
-      if (instant) {
+      const doc = await this.insertChange(
+        booking,
+        { index, old, newSegment, differenceMinor },
+        at,
+        session,
+      );
+      // Lower or equal fare: swap at once; a lower fare refunds the difference (PAY-03).
+      if (differenceMinor <= 0) {
         await this.confirmAndSwap(doc, at, session, null);
         if (differenceMinor < 0) {
-          const refund = await this.refunds.refundFor(
-            {
-              bookingType: BookingType.FlightChange,
-              bookingId: doc.id,
-              parentBookingId: bookingId,
-              userId: booking.userId.toHexString(),
-              paymentId: booking.paymentId!.toHexString(),
-              quote: {
-                amountMinor: -differenceMinor,
-                currency: booking.currency,
-                refundPercent: 100,
-                tierApplied: null,
-                daysBefore: 0,
-              },
-              reason: RefundReason.FareDifference,
-            },
-            session,
-          );
-          if (refund) {
-            doc.refundId = new Types.ObjectId(refund.refundId);
-            await this.changes
-              .updateOne(
-                { _id: doc._id },
-                { $set: { refundId: doc.refundId } },
-                { session },
-              )
-              .exec();
-          }
+          await this.refundDifference(booking, doc, -differenceMinor, session);
         }
       }
       return doc;
@@ -266,8 +175,142 @@ export class FlightChangesService implements PayableBooking {
     );
   }
 
+  /** ACC-11: the caller's own booking; anyone else's is the same 404 as an unknown id. */
+  private async ownBooking(user: AuthUser, bookingId: string) {
+    const booking = Types.ObjectId.isValid(bookingId)
+      ? await this.bookings.findById(bookingId).lean().exec()
+      : null;
+    if (!booking) throw notFound();
+    assertOwner(user, booking.userId, {
+      notFound: true,
+      notFoundMessage: notFound().message,
+    });
+    return booking;
+  }
+
+  /**
+   * FLT-27: prices the same passengers on the old legs and on the legs with the new flight, both at
+   * today's fares; the difference is the price of the change. Also builds the segment to swap in.
+   */
+  private async priceChange(
+    booking: Pick<FlightBooking, 'segments' | 'passengers'>,
+    index: number,
+    dto: Pick<ChangeFlightDto, 'flightId' | 'cabinId'>,
+    now: Date,
+  ) {
+    const legs = booking.segments.map((s) => ({
+      flightId: s.flightId.toHexString(),
+      cabinId: s.cabinId.toHexString(),
+    }));
+    const moved = legs.map((l, i) =>
+      i === index ? { flightId: dto.flightId, cabinId: dto.cabinId } : l,
+    );
+    const [before, after] = await Promise.all([
+      this.flights.priceTrip(booking.passengers, legs, now),
+      this.flights.priceTrip(booking.passengers, moved, now),
+    ]);
+    const q = after.quote.segments[index];
+    return {
+      differenceMinor: after.quote.totalMinor - before.quote.totalMinor,
+      newSegment: {
+        flightId: new Types.ObjectId(q.flightId),
+        cabinId: new Types.ObjectId(q.cabinId),
+        cabinClass: q.cabinClass,
+        airlineId: booking.segments[index].airlineId,
+        flightNumber: q.flightNumber,
+        from: q.from,
+        to: q.to,
+        departureUtc: q.departureUtc,
+        arrivalUtc: q.arrivalUtc,
+        seats: booking.segments[index].seats,
+        fareMinor: q.fareMinor,
+      },
+    };
+  }
+
+  /** Inserts the PENDING_PAYMENT change with its 10-minute hold; the unique index allows one per booking. */
+  private async insertChange(
+    booking: FlightBooking & { _id: Types.ObjectId },
+    change: {
+      index: number;
+      old: FlightSegment;
+      newSegment: FlightChange['newSegment'];
+      differenceMinor: number;
+    },
+    at: Date,
+    session: ClientSession,
+  ): Promise<FlightChangeDocument> {
+    try {
+      const [doc] = await this.changes.create(
+        [
+          {
+            bookingId: booking._id,
+            userId: booking.userId,
+            segmentIndex: change.index,
+            oldFlightId: change.old.flightId,
+            oldCabinId: change.old.cabinId,
+            oldFlightNumber: change.old.flightNumber,
+            seats: change.old.seats,
+            newSegment: change.newSegment,
+            differenceMinor: change.differenceMinor,
+            newTotalMinor: booking.totalMinor + change.differenceMinor,
+            currency: booking.currency,
+            status: BookingStatus.PendingPayment,
+            holdExpiresAt: new Date(at.getTime() + HOLD_DURATION_MS),
+          },
+        ],
+        { session },
+      );
+      return doc;
+    } catch (e) {
+      if ((e as { code?: number }).code === DUPLICATE_KEY) {
+        throw changeAlreadyUsed();
+      }
+      throw e;
+    }
+  }
+
+  /** PAY-03: a cheaper new flight refunds the difference to the original payment, in the change's own slot. */
+  private async refundDifference(
+    booking: Pick<FlightBooking, 'userId' | 'paymentId' | 'currency'> & {
+      _id: Types.ObjectId;
+    },
+    doc: FlightChangeDocument,
+    amountMinor: number,
+    session: ClientSession,
+  ): Promise<void> {
+    const refund = await this.refunds.refundFor(
+      {
+        bookingType: BookingType.FlightChange,
+        bookingId: doc.id,
+        parentBookingId: booking._id.toHexString(),
+        userId: booking.userId.toHexString(),
+        paymentId: booking.paymentId!.toHexString(),
+        quote: {
+          amountMinor,
+          currency: booking.currency,
+          refundPercent: 100,
+          tierApplied: null,
+          daysBefore: 0,
+        },
+        reason: RefundReason.FareDifference,
+      },
+      session,
+    );
+    if (!refund) return;
+    doc.refundId = new Types.ObjectId(refund.refundId);
+    await this.changes
+      .updateOne(
+        { _id: doc._id },
+        { $set: { refundId: doc.refundId } },
+        { session },
+      )
+      .exec();
+  }
+
   /* ------------------------------ FLIGHT_CHANGE payable (PAY-01) ------------------------------ */
 
+  /** PAY-01: the change as a payable (the fare difference); someone else's change is a 404 (ACC-11). */
   async getPayable(changeId: string, userId: string): Promise<PayableSnapshot> {
     const change = Types.ObjectId.isValid(changeId)
       ? await this.changes.findById(changeId).lean().exec()
@@ -311,22 +354,8 @@ export class FlightChangesService implements PayableBooking {
       .findById(changeId, null, { session })
       .exec();
     if (!change) throw notFound();
-    if (
-      change.status === BookingStatus.Confirmed &&
-      change.paymentId?.toHexString() === input.paymentId
-    ) {
-      return; // replayed webhook
-    }
-    if (
-      change.status !== BookingStatus.PendingPayment ||
-      change.holdExpiresAt <= paidAt
-    ) {
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCode.HOLD_EXPIRED,
-        'The 10-minute hold on this flight change has expired',
-      );
-    }
+    if (isConfirmedBy(change, input.paymentId)) return; // replayed webhook
+    assertHoldAlive(change, paidAt);
     // The new flight must still be bookable (it may have been cancelled or its airline deactivated).
     const target = await this.inventory.getBookableCabin(
       change.newSegment.flightId.toHexString(),
@@ -343,6 +372,7 @@ export class FlightChangesService implements PayableBooking {
     await this.confirmAndSwap(change, now, session, input.paymentId);
   }
 
+  /** PAY-01: a failed payment is only logged; the change stays held until its 10 minutes end. */
   markPaymentFailed(
     changeId: string,
     input: { paymentId: string; reason: string },
@@ -431,37 +461,14 @@ export class FlightChangesService implements PayableBooking {
       .findById(change.bookingId, null, { session })
       .lean()
       .exec();
-    const old = booking?.segments[change.segmentIndex];
-    if (
-      !booking ||
-      booking.status !== BookingStatus.Confirmed ||
-      !old ||
-      !old.flightId.equals(change.oldFlightId) ||
-      old.departureUtc.getTime() <= now.getTime()
-    ) {
+    if (!booking || !canSwap(booking, change, now)) {
       throw new AppException(
         HttpStatus.CONFLICT,
         ErrorCode.INVALID_STATE_TRANSITION,
         'The booking is no longer confirmed on the flight it was changed from',
       );
     }
-    // Replace only the changed leg; a round trip keeps its other leg untouched.
-    const segments = booking.segments.map((s, i) =>
-      i === change.segmentIndex ? change.newSegment : s,
-    );
-    // The accepted terms (PAY-02) follow the flight number; same airline, so the same tiers.
-    const airlines = booking.policySnapshot?.airlines?.map((a) =>
-      a.flightNumber === change.oldFlightNumber
-        ? { ...a, flightNumber: change.newSegment.flightNumber }
-        : a,
-    );
-    const set: Record<string, unknown> = {
-      segments,
-      totalMinor: change.newTotalMinor,
-      startsAt: segments[0].departureUtc,
-      endsAt: segments[segments.length - 1].arrivalUtc,
-    };
-    if (airlines) set['policySnapshot.airlines'] = airlines;
+    const set = swapUpdate(booking, change);
     // The swap is one conditional update: it only matches while the booking is still Confirmed and still on
     // the old flight, so a cancellation or a second change racing this one leaves exactly one winner and the
     // booking is never half changed.
@@ -525,23 +532,10 @@ export class FlightChangesService implements PayableBooking {
         userId: change.userId.toHexString(),
         type: NotificationType.BookingConfirmed,
         title: `Flight changed to ${change.newSegment.flightNumber}`,
-        body:
-          change.differenceMinor > 0
-            ? `Your booking now flies on ${change.newSegment.flightNumber}. The fare difference was paid.`
-            : change.differenceMinor < 0
-              ? `Your booking now flies on ${change.newSegment.flightNumber}. The fare difference is being refunded.`
-              : `Your booking now flies on ${change.newSegment.flightNumber} at the same fare.`,
+        body: changedNoticeBody(change),
         link: `/bookings/flights/${change.bookingId.toHexString()}`,
       },
       session,
-    );
-  }
-
-  private invalid(message: string): AppException {
-    return new AppException(
-      HttpStatus.CONFLICT,
-      ErrorCode.CHANGE_NOT_ALLOWED,
-      message,
     );
   }
 

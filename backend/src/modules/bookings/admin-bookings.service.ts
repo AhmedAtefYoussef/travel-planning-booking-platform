@@ -1,3 +1,7 @@
+/**
+ * Admin bookings listing (ACC-17): a read-only, paged view over flight bookings and hotel
+ * reservations together. Requirement: ACC-17 (with GEN-05 paging, GEN-06 local time zones).
+ */
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, type PipelineStage, Types } from 'mongoose';
@@ -113,44 +117,14 @@ export class AdminBookingsService {
 
   private readonly logger = new Logger(AdminBookingsService.name);
 
+  /** ACC-17: one page of bookings of both kinds, newest first (GEN-05); rejects a `to` earlier than `from`. */
   async list(query: AdminBookingsQueryDto): Promise<Page<AdminBookingDto>> {
     if (query.from && query.to && query.to < query.from) {
       throw new ValidationFailedException([
         { field: 'to', message: 'to must be on or after from' },
       ]);
     }
-    const match = matchFor(query);
-    const rowsOf = (shape: Record<string, unknown>): PipelineStage[] => [
-      { $match: match },
-      { $project: shape },
-    ];
-    const page: PipelineStage[] = [
-      { $sort: { createdAt: -1, _id: -1 } },
-      {
-        $facet: {
-          items: [{ $skip: skipFor(query.page) }, { $limit: PAGE_SIZE }],
-          total: [{ $count: 'n' }],
-        },
-      },
-    ];
-    const pipeline: PipelineStage[] =
-      query.type === undefined
-        ? [
-            ...rowsOf(FLIGHT_ROW),
-            {
-              $unionWith: {
-                coll: HOTEL_RESERVATIONS_COLLECTION,
-                pipeline: rowsOf(HOTEL_ROW),
-              },
-            } as PipelineStage,
-            ...page,
-          ]
-        : [
-            ...rowsOf(
-              query.type === BookingType.Flight ? FLIGHT_ROW : HOTEL_ROW,
-            ),
-            ...page,
-          ];
+    const pipeline = pipelineFor(query);
     // Hotel reservations only: run on hotel_reservations; otherwise start from flight_bookings.
     const [result] =
       query.type === BookingType.Hotel
@@ -199,6 +173,44 @@ export class AdminBookingsService {
   }
 }
 
+/**
+ * The aggregation for one page: each collection's rows are filtered and projected to the shared shape,
+ * joined with $unionWith when no type is chosen, then sorted newest first and cut into a page (GEN-05).
+ */
+function pipelineFor(query: AdminBookingsQueryDto): PipelineStage[] {
+  const match = matchFor(query);
+  const rowsOf = (shape: Record<string, unknown>): PipelineStage[] => [
+    { $match: match },
+    { $project: shape },
+  ];
+  const page: PipelineStage[] = [
+    { $sort: { createdAt: -1, _id: -1 } },
+    {
+      $facet: {
+        items: [{ $skip: skipFor(query.page) }, { $limit: PAGE_SIZE }],
+        total: [{ $count: 'n' }],
+      },
+    },
+  ];
+  const pipeline: PipelineStage[] =
+    query.type === undefined
+      ? [
+          ...rowsOf(FLIGHT_ROW),
+          {
+            $unionWith: {
+              coll: HOTEL_RESERVATIONS_COLLECTION,
+              pipeline: rowsOf(HOTEL_ROW),
+            },
+          } as PipelineStage,
+          ...page,
+        ]
+      : [
+          ...rowsOf(query.type === BookingType.Flight ? FLIGHT_ROW : HOTEL_ROW),
+          ...page,
+        ];
+  return pipeline;
+}
+
 interface Facet {
   items: BookingRow[];
   total: { n: number }[];
@@ -231,6 +243,47 @@ function endpointCodes(rows: readonly BookingRow[]): string[] {
   });
 }
 
+/** The one-line description of what was booked: flight legs, or the reserved room numbers. */
+function summaryOf(r: BookingRow): string {
+  if (r.type !== BookingType.Flight) {
+    return `${r.roomNumbers?.length ?? 0} room(s): ${(r.roomNumbers ?? []).join(', ')}`;
+  }
+  return (r.segments ?? [])
+    .map((s) => `${s.flightNumber} ${s.from} -> ${s.to}`)
+    .join(', ');
+}
+
+/** The airline or hotel the row belongs to; an airline missing from the directory reads "Unknown airline". */
+function providerOf(
+  r: BookingRow,
+  airlines: ReadonlyMap<string, string>,
+): AdminBookingDto['provider'] {
+  const id = r.providerId.toHexString();
+  if (r.type === BookingType.Flight) {
+    return {
+      type: ProviderType.Airline,
+      id,
+      name: airlines.get(id) ?? 'Unknown airline',
+    };
+  }
+  return { type: ProviderType.Hotel, id, name: r.hotelName ?? '' };
+}
+
+/** GEN-06: the time zones of a flight's first departure and last arrival airports (absent when unknown). */
+function zonesOf(
+  r: BookingRow,
+  zones: ReadonlyMap<string, string>,
+): { startsAtTimeZone?: string; endsAtTimeZone?: string } {
+  const ends = r.type === BookingType.Flight ? flightEnds(r) : null;
+  const startZone = ends && zones.get(ends.from);
+  const endZone = ends && zones.get(ends.to);
+  return {
+    ...(startZone && { startsAtTimeZone: startZone }),
+    ...(endZone && { endsAtTimeZone: endZone }),
+  };
+}
+
+/** Maps one aggregated row to the admin list item; a deleted account shows as "Deleted user". */
 function toDto(
   r: BookingRow,
   users: ReadonlyMap<string, { name: string; email: string }>,
@@ -238,12 +291,7 @@ function toDto(
   zones: ReadonlyMap<string, string>,
 ): AdminBookingDto {
   const userId = r.userId.toHexString();
-  const providerId = r.providerId.toHexString();
   const user = users.get(userId);
-  const flight = r.type === BookingType.Flight;
-  const ends = flight ? flightEnds(r) : null;
-  const startZone = ends && zones.get(ends.from);
-  const endZone = ends && zones.get(ends.to);
   return {
     id: r._id.toHexString(),
     type: r.type,
@@ -254,22 +302,11 @@ function toDto(
       name: user?.name ?? DELETED_USER,
       email: user?.email ?? null,
     },
-    provider: {
-      type: flight ? ProviderType.Airline : ProviderType.Hotel,
-      id: providerId,
-      name: flight
-        ? (airlines.get(providerId) ?? 'Unknown airline')
-        : (r.hotelName ?? ''),
-    },
-    summary: flight
-      ? (r.segments ?? [])
-          .map((s) => `${s.flightNumber} ${s.from} -> ${s.to}`)
-          .join(', ')
-      : `${r.roomNumbers?.length ?? 0} room(s): ${(r.roomNumbers ?? []).join(', ')}`,
+    provider: providerOf(r, airlines),
+    summary: summaryOf(r),
     startsAt: r.startsAt,
     endsAt: r.endsAt,
-    ...(startZone && { startsAtTimeZone: startZone }),
-    ...(endZone && { endsAtTimeZone: endZone }),
+    ...zonesOf(r, zones),
     checkIn: r.checkIn ?? null,
     checkOut: r.checkOut ?? null,
     totalMinor: r.totalMinor,
