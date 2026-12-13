@@ -39,6 +39,13 @@ export default tseslint.config(
     },
   },
   {
+    // Maintainability rubric: no production function above cyclomatic complexity 15 (most are 10 or under).
+    // A function that grows past it is split into named steps or pure helpers instead of raising the limit.
+    files: ['src/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: { complexity: ['error', 15] },
+  },
+  {
     // IsInt and Number.isInteger accept 1e20, which breaks $inc and money sums (PAY-04, ADR-0002): DTOs use
     // IsWholeNumber and schemas use safeInteger from common/validation.
     files: ['src/modules/**/*.ts'],
