@@ -6,6 +6,7 @@ import {
   REFERENCE_SERVICE,
 } from '../../common/contracts';
 import type {
+  Airport,
   FlightSearchResult,
   FlightsSearch,
   HotelsSearch,
@@ -105,7 +106,6 @@ export class ItinerarySearchService {
   ): Promise<ItineraryFlightsDto> {
     const detail = await this.itineraryService.getMine(user, id);
     const first = detail.days[0];
-    const last = detail.days[detail.days.length - 1];
     if (!first) {
       throw new AppException(
         HttpStatus.BAD_REQUEST,
@@ -121,46 +121,15 @@ export class ItinerarySearchService {
     }
 
     const airports = await this.reference.listAirports();
-    const origin = airports.find((a) => a.iataCode === query.origin);
-    if (!origin) {
-      throw new ValidationFailedException([
-        {
-          field: 'origin',
-          message: `Unknown airport "${query.origin}". Use an IATA code from GET /api/airports`,
-        },
-      ]);
-    }
-    if (origin.cityId === first.cityId) {
-      throw new ValidationFailedException([
-        {
-          field: 'origin',
-          message: `origin is already in ${first.cityName ?? first.cityId}, the city of the first day`,
-        },
-      ]);
-    }
-    const destinations = airports
-      .filter((a) => a.cityId === first.cityId)
-      .map((a) => a.iataCode)
-      .sort();
-    if (!destinations.length) {
-      throw new AppException(
-        HttpStatus.BAD_REQUEST,
-        ErrorCode.BAD_REQUEST,
-        `No airport serves ${first.cityName ?? first.cityId}, the city of the first day`,
-      );
-    }
-
+    const origin = originAirport(airports, query.origin, first);
+    const destinations = destinationAirports(airports, first);
+    const lastDay = detail.days[detail.days.length - 1];
     const departureDate = query.departureDate ?? detail.startDate;
-    const returnDate =
-      tripType === 'ROUND_TRIP' ? (query.returnDate ?? last.date) : null;
-    if (returnDate !== null && returnDate < departureDate) {
-      throw new ValidationFailedException([
-        {
-          field: 'returnDate',
-          message: 'returnDate cannot be before departureDate',
-        },
-      ]);
-    }
+    const returnDate = returnDateOf(
+      tripType,
+      query.returnDate ?? lastDay.date,
+      departureDate,
+    );
     const party = {
       adults: query.adults ?? 1,
       children: query.children ?? 0,
@@ -250,4 +219,70 @@ export class ItinerarySearchService {
       truncated,
     };
   }
+}
+
+/** The airport the user flies from (ITN-26): known, and not already in the first day's city. */
+function originAirport(
+  airports: Airport[],
+  code: string,
+  first: { cityId: string; cityName?: string | null },
+): Airport {
+  const origin = airports.find((a) => a.iataCode === code);
+  if (!origin) {
+    throw new ValidationFailedException([
+      {
+        field: 'origin',
+        message: `Unknown airport "${code}". Use an IATA code from GET /api/airports`,
+      },
+    ]);
+  }
+  if (origin.cityId === first.cityId) {
+    throw new ValidationFailedException([
+      {
+        field: 'origin',
+        message: `origin is already in ${first.cityName ?? first.cityId}, the city of the first day`,
+      },
+    ]);
+  }
+  return origin;
+}
+
+/** IATA codes of every airport in the first day's city, sorted (ITN-26); 400 when it has none. */
+function destinationAirports(
+  airports: Airport[],
+  first: { cityId: string; cityName?: string | null },
+): string[] {
+  const destinations = airports
+    .filter((a) => a.cityId === first.cityId)
+    .map((a) => a.iataCode)
+    .sort();
+  if (!destinations.length) {
+    throw new AppException(
+      HttpStatus.BAD_REQUEST,
+      ErrorCode.BAD_REQUEST,
+      `No airport serves ${first.cityName ?? first.cityId}, the city of the first day`,
+    );
+  }
+  return destinations;
+}
+
+/**
+ * The return date: none for ONE_WAY, otherwise the one sent (or the last day's date), which cannot
+ * be before the outbound date.
+ */
+function returnDateOf(
+  tripType: string,
+  returnDate: string,
+  departureDate: string,
+): string | null {
+  if (tripType !== 'ROUND_TRIP') return null;
+  if (returnDate < departureDate) {
+    throw new ValidationFailedException([
+      {
+        field: 'returnDate',
+        message: 'returnDate cannot be before departureDate',
+      },
+    ]);
+  }
+  return returnDate;
 }
