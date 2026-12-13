@@ -53,7 +53,7 @@ describe('Security headers (e2e): GEN-13 helmet on every response', () => {
       .expect(200);
     expect(page.headers['content-type']).toContain('text/html');
     const scripts = [
-      ...page.text.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g),
+      ...page.text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script[^>]*>/gi),
     ];
     expect(scripts.length).toBeGreaterThan(0);
     for (const [, attrs, body] of scripts) {
