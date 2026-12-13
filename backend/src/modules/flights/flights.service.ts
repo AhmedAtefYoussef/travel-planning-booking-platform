@@ -1,6 +1,5 @@
 import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { DateTime } from 'luxon';
 import { Model, Types, type QueryFilter } from 'mongoose';
 import { assertProviderScope } from '../../common/auth/access';
 import { AuthUser, ProviderType } from '../../common/auth/auth.types';
@@ -12,17 +11,13 @@ import {
   type ReferenceService,
 } from '../../common/contracts';
 import { AppException } from '../../common/errors/app.exception';
-import type { FieldError } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
-import { ValidationFailedException } from '../../common/errors/app.exception';
-import { InvalidInputError } from '../../common/errors/invalid-input.error';
 import {
   PAGE_SIZE,
   skipFor,
   toPage,
   type Page,
 } from '../../common/pagination/pagination';
-import { localToUtc, utcToLocalIso } from '../../common/utils/dates';
 import { AirlinesService } from './airlines.service';
 import type { AirlineFlightsQueryDto } from './dto/airline-flights.dto';
 import type { CreateCabinDto, UpdateCabinDto } from './dto/cabin.dto';
@@ -33,6 +28,13 @@ import type {
   UpdateFlightDto,
 } from './dto/flight.dto';
 import { FlightScheduleNotifier } from './flight-schedule-notifier';
+import {
+  localDateAt,
+  resolveSchedule,
+  wallClock,
+  type ResolvedSchedule,
+} from './flight-schedule';
+import { buildCabinChange } from './cabin-change';
 import { toFlightDto, type AirportZones } from './flight-view';
 import {
   Flight,
@@ -61,6 +63,11 @@ export class FlightsService {
     private readonly bookings?: FlightBookingsLookup,
   ) {}
 
+  /**
+   * FLT-03: create a Scheduled flight with no cabins yet (FLT-04 adds them). Local times become UTC at
+   * each airport's zone; the local departure date is stored so a flight number is unique per airline
+   * per local date (409 DUPLICATE_KEY).
+   */
   async create(
     user: AuthUser,
     dto: CreateFlightDto,
@@ -70,52 +77,24 @@ export class FlightsService {
     // 404 if the moderator's airline no longer exists, 403 if it is deactivated (ACC-15).
     await this.airlines.loadActive(airlineId);
 
-    const errors: FieldError[] = [];
-    const [from, to] = await Promise.all([
+    const [fromAirport, toAirport] = await Promise.all([
       this.reference.getAirport(dto.from),
       this.reference.getAirport(dto.to),
     ]);
-    if (!from)
-      errors.push({
-        field: 'from',
-        message: `Unknown airport "${dto.from}" (see GET /api/airports)`,
-      });
-    if (!to)
-      errors.push({
-        field: 'to',
-        message: `Unknown airport "${dto.to}" (see GET /api/airports)`,
-      });
-    if (dto.from === dto.to)
-      errors.push({
-        field: 'to',
-        message: 'Departure and arrival airports must differ',
-      });
+    const { from, to, departureUtc, arrivalUtc } = resolveSchedule(
+      {
+        fromCode: dto.from,
+        toCode: dto.to,
+        from: fromAirport,
+        to: toAirport,
+        departureLocal: dto.departureLocal,
+        arrivalLocal: dto.arrivalLocal,
+      },
+      now,
+    );
 
-    const departureUtc = from
-      ? convert(dto.departureLocal, from, 'departureLocal', errors)
-      : null;
-    const arrivalUtc = to
-      ? convert(dto.arrivalLocal, to, 'arrivalLocal', errors)
-      : null;
-
-    if (departureUtc && departureUtc <= now)
-      errors.push({
-        field: 'departureLocal',
-        message: 'Departure must be in the future',
-      });
-    if (departureUtc && arrivalUtc && arrivalUtc <= departureUtc)
-      errors.push({
-        field: 'arrivalLocal',
-        message: 'Arrival must be after departure (compared in UTC)',
-      });
-
-    if (errors.length || !from || !to || !departureUtc || !arrivalUtc) {
-      throw new ValidationFailedException(errors);
-    }
-
-    const departureLocalDate = DateTime.fromJSDate(departureUtc, {
-      zone: from.timeZone,
-    }).toISODate() as string;
+    // The local calendar date at the departure airport backs the FLT-03 uniqueness rule.
+    const departureLocalDate = localDateAt(departureUtc, from.timeZone);
     const flight = await this.flights
       .create({
         airlineId,
@@ -124,7 +103,6 @@ export class FlightsService {
         to: to.iataCode,
         departureUtc,
         arrivalUtc,
-        // The local calendar date at the departure airport backs the FLT-03 uniqueness rule.
         departureLocalDate,
         status: FlightStatus.Scheduled,
         cabins: [],
@@ -143,6 +121,8 @@ export class FlightsService {
    * flight is still Scheduled, still has the departure we validated against and, when airports
    * change, still has no seat taken, so a booking made at the same moment cannot slip through.
    * A time change notifies users with Confirmed bookings (FlightScheduleNotifier).
+   *
+   * Steps: permission -> airports editable -> new UTC schedule -> persist -> sync bookings, notify.
    */
   async update(
     user: AuthUser,
@@ -151,85 +131,18 @@ export class FlightsService {
     now: Date = new Date(),
   ): Promise<FlightDto> {
     const flight = await this.loadEditable(user, flightId);
-    if (
-      dto.from == null &&
-      dto.to == null &&
-      dto.departureLocal == null &&
-      dto.arrivalLocal == null
-    ) {
-      throw new AppException(
-        HttpStatus.BAD_REQUEST,
-        ErrorCode.BAD_REQUEST,
-        'Send at least one of from, to, departureLocal or arrivalLocal',
-      );
-    }
+    assertFlightEditSent(dto);
 
     // `??` also covers null, as a second line of defence behind the DTO (which rejects it).
     const fromCode = dto.from ?? flight.from;
     const toCode = dto.to ?? flight.to;
     const airportsChanged = fromCode !== flight.from || toCode !== flight.to;
-    if (airportsChanged) {
-      const taken = seatsTaken(flight);
-      if (taken > 0) throw airportsLocked(taken);
-      // The workbook says "once the flight has any booking": a booking that was later cancelled still
-      // counts, so ask the bookings module (through its contract) rather than only reading seat counts.
-      // An expired unpaid hold never became a booking, so the lookup ignores it.
-      if (await this.bookings?.hasEverBeenBooked(flight._id.toHexString()))
-        throw airportsHadBookings();
-    }
+    if (airportsChanged) await this.assertAirportsEditable(flight);
 
-    const errors: FieldError[] = [];
-    const [oldFrom, oldTo, from, to] = await Promise.all([
-      this.reference.getAirport(flight.from),
-      this.reference.getAirport(flight.to),
-      this.reference.getAirport(fromCode),
-      this.reference.getAirport(toCode),
-    ]);
-    if (!oldFrom || !oldTo)
-      throw new Error(`Reference airport missing for flight ${flight.id}`);
-    if (!from)
-      errors.push({
-        field: 'from',
-        message: `Unknown airport "${fromCode}" (see GET /api/airports)`,
-      });
-    if (!to)
-      errors.push({
-        field: 'to',
-        message: `Unknown airport "${toCode}" (see GET /api/airports)`,
-      });
-    if (fromCode === toCode)
-      errors.push({
-        field: 'to',
-        message: 'Departure and arrival airports must differ',
-      });
-
-    const departureLocal =
-      dto.departureLocal ?? wallClock(flight.departureUtc, oldFrom.timeZone);
-    const arrivalLocal =
-      dto.arrivalLocal ?? wallClock(flight.arrivalUtc, oldTo.timeZone);
-    const departureUtc = from
-      ? convert(departureLocal, from, 'departureLocal', errors)
-      : null;
-    const arrivalUtc = to
-      ? convert(arrivalLocal, to, 'arrivalLocal', errors)
-      : null;
-    if (departureUtc && departureUtc <= now)
-      errors.push({
-        field: 'departureLocal',
-        message: 'Departure must be in the future',
-      });
-    if (departureUtc && arrivalUtc && arrivalUtc <= departureUtc)
-      errors.push({
-        field: 'arrivalLocal',
-        message: 'Arrival must be after departure (compared in UTC)',
-      });
-    if (errors.length || !from || !to || !departureUtc || !arrivalUtc) {
-      throw new ValidationFailedException(errors);
-    }
-
+    const schedule = await this.newSchedule(flight, dto, fromCode, toCode, now);
     const timesChanged =
-      departureUtc.getTime() !== flight.departureUtc.getTime() ||
-      arrivalUtc.getTime() !== flight.arrivalUtc.getTime();
+      schedule.departureUtc.getTime() !== flight.departureUtc.getTime() ||
+      schedule.arrivalUtc.getTime() !== flight.arrivalUtc.getTime();
     if (!timesChanged && !airportsChanged) {
       // Repeating an edit whose booking sync failed finishes that sync (no-op when already in sync).
       await this.scheduleNotifier.syncBookings(
@@ -240,9 +153,66 @@ export class FlightsService {
       return this.view(flight);
     }
 
-    const newLocalDate = DateTime.fromJSDate(departureUtc, {
-      zone: from.timeZone,
-    }).toISODate() as string;
+    const updated = await this.saveSchedule(flight, schedule, airportsChanged);
+    const dtoOut = toFlightDto(updated, zonesOf(schedule.from, schedule.to));
+    if (timesChanged) await this.syncAndNotify(updated, dtoOut);
+    return dtoOut;
+  }
+
+  /** FLT-05: airports are locked once any seat is taken or the flight ever had a booking. */
+  private async assertAirportsEditable(flight: FlightDocument): Promise<void> {
+    const taken = seatsTaken(flight);
+    if (taken > 0) throw airportsLocked(taken);
+    // The workbook says "once the flight has any booking": a booking that was later cancelled still
+    // counts, so ask the bookings module (through its contract) rather than only reading seat counts.
+    // An expired unpaid hold never became a booking, so the lookup ignores it.
+    if (await this.bookings?.hasEverBeenBooked(flight._id.toHexString()))
+      throw airportsHadBookings();
+  }
+
+  /**
+   * The edited schedule in UTC. Times not sent keep their wall-clock time at the old airports; every
+   * FLT-03 check runs (see resolveSchedule).
+   */
+  private async newSchedule(
+    flight: FlightDocument,
+    dto: UpdateFlightDto,
+    fromCode: string,
+    toCode: string,
+    now: Date,
+  ): Promise<ResolvedSchedule> {
+    const [oldFrom, oldTo, from, to] = await Promise.all([
+      this.reference.getAirport(flight.from),
+      this.reference.getAirport(flight.to),
+      this.reference.getAirport(fromCode),
+      this.reference.getAirport(toCode),
+    ]);
+    if (!oldFrom || !oldTo)
+      throw new Error(`Reference airport missing for flight ${flight.id}`);
+    return resolveSchedule(
+      {
+        fromCode,
+        toCode,
+        from,
+        to,
+        departureLocal:
+          dto.departureLocal ??
+          wallClock(flight.departureUtc, oldFrom.timeZone),
+        arrivalLocal:
+          dto.arrivalLocal ?? wallClock(flight.arrivalUtc, oldTo.timeZone),
+      },
+      now,
+    );
+  }
+
+  /** One conditional write (see `update`); explains a lost race with the matching 409. */
+  private async saveSchedule(
+    flight: FlightDocument,
+    schedule: ResolvedSchedule,
+    airportsChanged: boolean,
+  ): Promise<FlightDocument> {
+    const { from, to, departureUtc, arrivalUtc } = schedule;
+    const newLocalDate = localDateAt(departureUtc, from.timeZone);
     const updated = await this.flights
       .findOneAndUpdate(
         {
@@ -270,42 +240,53 @@ export class FlightsService {
       .catch((err: unknown) => {
         throw flightNumberTaken(err, flight.flightNumber, newLocalDate);
       });
-    if (!updated) {
-      const current = await this.flights.findById(flight._id).exec();
-      if (!current || current.status !== FlightStatus.Scheduled)
-        throw notScheduled();
-      if (current.departureUtc <= new Date()) throw alreadyDeparted();
-      if (airportsChanged && seatsTaken(current) > 0)
-        throw airportsLocked(seatsTaken(current));
-      if (
-        airportsChanged &&
-        (await this.bookings?.hasEverBeenBooked(current._id.toHexString()))
-      )
-        throw airportsHadBookings();
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCode.CONFLICT,
-        'The flight changed while you were editing it; reload it and try again',
-      );
-    }
+    if (!updated) throw await this.whyScheduleNotSaved(flight, airportsChanged);
+    return updated;
+  }
 
-    const dtoOut = toFlightDto(updated, zonesOf(from, to));
-    if (timesChanged) {
-      await this.scheduleNotifier.syncBookings(
-        dtoOut.id,
-        updated.departureUtc,
-        updated.arrivalUtc,
-      );
-      await this.scheduleNotifier.timesChanged({
-        flightId: dtoOut.id,
-        flightNumber: dtoOut.flightNumber,
-        from: dtoOut.departure.airport,
-        to: dtoOut.arrival.airport,
-        departureLocal: dtoOut.departure.local,
-        arrivalLocal: dtoOut.arrival.local,
-      });
+  /** Re-reads the flight after a failed conditional update to pick the right 409. */
+  private async whyScheduleNotSaved(
+    flight: FlightDocument,
+    airportsChanged: boolean,
+  ): Promise<AppException> {
+    const current = await this.flights.findById(flight._id).exec();
+    if (!current || current.status !== FlightStatus.Scheduled)
+      return notScheduled();
+    if (current.departureUtc <= new Date()) return alreadyDeparted();
+    if (airportsChanged) {
+      const taken = seatsTaken(current);
+      if (taken > 0) return airportsLocked(taken);
+      if (await this.bookings?.hasEverBeenBooked(current._id.toHexString()))
+        return airportsHadBookings();
     }
-    return dtoOut;
+    return new AppException(
+      HttpStatus.CONFLICT,
+      ErrorCode.CONFLICT,
+      'The flight changed while you were editing it; reload it and try again',
+    );
+  }
+
+  /**
+   * FLT-05 ordering: the bookings' times are synced FIRST (a failure fails the request, so the edit
+   * can be repeated to finish it), then Confirmed bookings' users are notified.
+   */
+  private async syncAndNotify(
+    updated: FlightDocument,
+    dtoOut: FlightDto,
+  ): Promise<void> {
+    await this.scheduleNotifier.syncBookings(
+      dtoOut.id,
+      updated.departureUtc,
+      updated.arrivalUtc,
+    );
+    await this.scheduleNotifier.timesChanged({
+      flightId: dtoOut.id,
+      flightNumber: dtoOut.flightNumber,
+      from: dtoOut.departure.airport,
+      to: dtoOut.arrival.airport,
+      departureLocal: dtoOut.departure.local,
+      arrivalLocal: dtoOut.arrival.local,
+    });
   }
 
   /**
@@ -380,46 +361,15 @@ export class FlightsService {
         'Cabin not found on this flight',
       );
     }
-    if (
-      dto.totalSeats == null &&
-      dto.priceMinor == null &&
-      dto.freeBags == null &&
-      dto.maxKgPerBag == null
-    ) {
-      throw new AppException(
-        HttpStatus.BAD_REQUEST,
-        ErrorCode.BAD_REQUEST,
-        'Send at least one of totalSeats, priceMinor, freeBags or maxKgPerBag',
-      );
-    }
-
+    assertCabinEditSent(dto);
     const taken = cabin.totalSeats - cabin.seatsAvailable;
     if (dto.totalSeats != null && dto.totalSeats < taken) {
       throw seatsBelowTaken(cabin.class, dto.totalSeats, taken);
     }
 
-    const set: Record<string, number> = {};
-    if (dto.priceMinor != null) set['cabins.$.priceMinor'] = dto.priceMinor;
-    if (dto.freeBags != null) set['cabins.$.freeBags'] = dto.freeBags;
-    if (dto.maxKgPerBag != null) set['cabins.$.maxKgPerBag'] = dto.maxKgPerBag;
-
-    const elem: Record<string, unknown> = { _id: cabin._id };
-    const update: {
-      $set: Record<string, number>;
-      $inc?: Record<string, number>;
-    } = {
-      $set: set,
-    };
-    if (dto.totalSeats != null && dto.totalSeats !== cabin.totalSeats) {
-      const delta = dto.totalSeats - cabin.totalSeats;
-      // Same total as we read, and enough free seats left to absorb a reduction.
-      elem.totalSeats = cabin.totalSeats;
-      elem.seatsAvailable = { $gte: Math.max(0, -delta) };
-      set['cabins.$.totalSeats'] = dto.totalSeats;
-      update.$inc = { 'cabins.$.seatsAvailable': delta };
-    }
+    const change = buildCabinChange(dto, cabin);
     // Nothing actually changes (e.g. the same seat count was sent): return the flight as it is.
-    if (Object.keys(set).length === 0) return this.view(flight);
+    if (Object.keys(change.update.$set).length === 0) return this.view(flight);
 
     const updated = await this.flights
       .findOneAndUpdate(
@@ -427,29 +377,36 @@ export class FlightsService {
           _id: flight._id,
           status: FlightStatus.Scheduled,
           departureUtc: { $gt: new Date() }, // FLT-30, see addCabin
-          cabins: { $elemMatch: elem },
+          cabins: { $elemMatch: change.elem },
         },
-        update,
+        change.update,
         { returnDocument: 'after', runValidators: true },
       )
       .exec();
-    if (!updated) {
-      const now = await this.flights.findById(flight._id).exec();
-      const current = now?.cabins.find((c) => c._id.equals(cabin._id));
-      if (!now || now.status !== FlightStatus.Scheduled) throw notScheduled();
-      if (now.departureUtc <= new Date()) throw alreadyDeparted();
-      if (current && dto.totalSeats != null) {
-        const takenNow = current.totalSeats - current.seatsAvailable;
-        if (dto.totalSeats < takenNow)
-          throw seatsBelowTaken(current.class, dto.totalSeats, takenNow);
-      }
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCode.CONFLICT,
-        'The cabin changed while you were editing it; reload and try again',
-      );
-    }
+    if (!updated) throw await this.whyCabinNotSaved(flight, cabin, dto);
     return this.view(updated);
+  }
+
+  /** Re-reads the flight after a failed conditional cabin update to pick the right 409. */
+  private async whyCabinNotSaved(
+    flight: FlightDocument,
+    cabin: FlightDocument['cabins'][number],
+    dto: UpdateCabinDto,
+  ): Promise<AppException> {
+    const now = await this.flights.findById(flight._id).exec();
+    const current = now?.cabins.find((c) => c._id.equals(cabin._id));
+    if (!now || now.status !== FlightStatus.Scheduled) return notScheduled();
+    if (now.departureUtc <= new Date()) return alreadyDeparted();
+    if (current && dto.totalSeats != null) {
+      const takenNow = current.totalSeats - current.seatsAvailable;
+      if (dto.totalSeats < takenNow)
+        return seatsBelowTaken(current.class, dto.totalSeats, takenNow);
+    }
+    return new AppException(
+      HttpStatus.CONFLICT,
+      ErrorCode.CONFLICT,
+      'The cabin changed while you were editing it; reload and try again',
+    );
   }
 
   /**
@@ -602,18 +559,27 @@ export class FlightsService {
   }
 }
 
-function convert(
-  local: string,
-  airport: Airport,
-  field: string,
-  errors: FieldError[],
-): Date | null {
-  try {
-    return localToUtc(local, airport.timeZone);
-  } catch (e) {
-    if (!(e instanceof InvalidInputError)) throw e;
-    errors.push({ field, message: `${e.message} (${airport.iataCode})` });
-    return null;
+/** FLT-05: an edit must change something. */
+function assertFlightEditSent(dto: UpdateFlightDto): void {
+  const sent = [dto.from, dto.to, dto.departureLocal, dto.arrivalLocal];
+  if (sent.every((v) => v == null)) {
+    throw new AppException(
+      HttpStatus.BAD_REQUEST,
+      ErrorCode.BAD_REQUEST,
+      'Send at least one of from, to, departureLocal or arrivalLocal',
+    );
+  }
+}
+
+/** FLT-05: a cabin edit must change something. */
+function assertCabinEditSent(dto: UpdateCabinDto): void {
+  const sent = [dto.totalSeats, dto.priceMinor, dto.freeBags, dto.maxKgPerBag];
+  if (sent.every((v) => v == null)) {
+    throw new AppException(
+      HttpStatus.BAD_REQUEST,
+      ErrorCode.BAD_REQUEST,
+      'Send at least one of totalSeats, priceMinor, freeBags or maxKgPerBag',
+    );
   }
 }
 
@@ -673,11 +639,6 @@ function airportsHadBookings(): AppException {
     ErrorCode.CONFLICT,
     'Airports cannot be changed once the flight has had a booking, even a cancelled one (FLT-05)',
   );
-}
-
-/** "YYYY-MM-DDTHH:mm" at that airport, the format moderators type (FLT-03). */
-function wallClock(instant: Date, zone: string): string {
-  return utcToLocalIso(instant, zone).slice(0, 16);
 }
 
 function zonesOf(...airports: Airport[]): AirportZones {
