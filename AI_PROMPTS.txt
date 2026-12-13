@@ -4757,3 +4757,14 @@ Fix the small gaps the December audit left open: the hotel Cancel button on the 
 How the output was used:
 Each fix started with a test that failed first. The Cancel button now hides from the start of the check-in day in the hotel's zone, matching the API. The deactivation message and the account page now name pending bookings too, and the error code is unchanged. Budget entry and transport cost writes now set the itinerary's updatedAt, so the itinerary moves up the "most recently updated" list.
 ================================================
+
+================================================
+Date: 2026-12-13
+Student: Ahmed Youssef
+Tool: Claude Code (Claude Opus 5.5)
+Related Requirement: PAY-03, PAY-04; release (brief section 10.4) and the deployment bonus
+Prompt:
+Merge the verified work, release develop to main, make sure the live platform currency is EGP, redeploy both Vercel projects and check the live site.
+How the output was used:
+PRs #364 to #370 were merged into develop in dependency order, and develop was checked to match the tree that passed every suite. Release PR #371 was merged into main with an admin override that I approved. The live API was already in EGP (its exchange-rate base), so no environment change was made. The first frontend deploy failed because that project's Root Directory is frontend, so it must deploy from the repository root. Checking the earlier deployments showed that a root upload had sent backend/.env to Vercel. A root .vercelignore (#372) now uploads only frontend/ and docs/api/openapi.json, and the deployment guide says where to run each deploy. Both projects were redeployed. The live pages, API health, searches and EGP prices were checked, with no runtime errors. Login and payments were not tried on the live site.
+================================================
