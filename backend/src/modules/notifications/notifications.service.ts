@@ -1,10 +1,12 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, QueryFilter, Model, Types } from 'mongoose';
 import { assertOwner } from '../../common/auth/access';
 import type { AuthUser } from '../../common/auth/auth.types';
 import {
+  MAILER,
   NotificationType,
+  type Mailer,
   type NotificationInput,
   type NotificationsService,
 } from '../../common/contracts';
@@ -18,6 +20,7 @@ import type {
 } from './dto/notification.dto';
 import {
   BODY_MAX,
+  EmailStatus,
   LINK_PATTERN,
   Notification,
   TITLE_MAX,
@@ -36,6 +39,7 @@ export class InAppNotificationsService implements NotificationsService {
   constructor(
     @InjectModel(Notification.name)
     private readonly model: Model<Notification>,
+    @Optional() @Inject(MAILER) private readonly mailer?: Mailer,
   ) {}
 
   /** Writes in the caller's session, so the notification commits or aborts with their change. */
@@ -46,12 +50,28 @@ export class InAppNotificationsService implements NotificationsService {
     await this.notifyMany([input], session);
   }
 
-  /** All or nothing: one invalid input (a programming defect) throws before anything is written. */
+  /**
+   * All or nothing: one invalid input (a programming defect) throws before anything is written. With
+   * SMTP on, each notification also queues its email copy (GEN-01-B), in the same transaction.
+   */
   async notifyMany(
     inputs: NotificationInput[],
     session?: ClientSession,
   ): Promise<void> {
-    const docs = inputs.map(toDocument);
+    const now = new Date();
+    const email = this.mailer?.enabled
+      ? {
+          status: EmailStatus.Pending,
+          attempts: 0,
+          nextAttemptAt: now,
+          sentAt: null,
+          lastError: null,
+        }
+      : undefined;
+    const docs = inputs.map((input) => ({
+      ...toDocument(input),
+      ...(email ? { email } : {}),
+    }));
     if (!docs.length) return;
     await this.model.insertMany(docs, { session });
   }

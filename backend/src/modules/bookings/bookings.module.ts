@@ -4,13 +4,17 @@ import {
   BOOKING_PROVIDERS,
   FLIGHT_BOOKING_CANCELLATIONS,
   FLIGHT_BOOKINGS_LOOKUP,
+  FLIGHT_CHANGE_PAYABLE_BOOKING,
   FLIGHT_PAYABLE_BOOKING,
   HOTEL_PAYABLE_BOOKING,
+  LINKABLE_BOOKINGS,
   PROVIDER_HOLDS,
   UPCOMING_BOOKINGS,
 } from '../../common/contracts';
 import { FlightsModule } from '../flights';
 import { HotelsModule } from '../hotels';
+import { AdminAnalyticsController } from './admin-analytics.controller';
+import { AdminAnalyticsService } from './admin-analytics.service';
 import { AdminBookingsController } from './admin-bookings.controller';
 import { AdminBookingsService } from './admin-bookings.service';
 import { FlightBookingsController } from './flight-bookings.controller';
@@ -34,6 +38,18 @@ import {
   FlightBookingSchema,
 } from './schemas/flight-booking.schema';
 import { HoldGuard, HoldGuardSchema } from './schemas/hold-guard.schema';
+import { FlightChangesController } from './flight-changes.controller';
+import { FlightChangesService } from './flight-changes.service';
+import {
+  FlightChange,
+  FlightChangeSchema,
+} from './schemas/flight-change.schema';
+import { FlightSeatsController } from './flight-seats.controller';
+import { FlightSeatsService } from './flight-seats.service';
+import {
+  SeatAssignment,
+  SeatAssignmentSchema,
+} from './schemas/seat-assignment.schema';
 import {
   AirlineFlightBookingsController,
   HotelReservationsController,
@@ -51,7 +67,7 @@ import {
  *
  * Global so the contract tokens it provides reach the modules that inject them as optional:
  * UPCOMING_BOOKINGS (users, ACC-12), FLIGHT_BOOKINGS_LOOKUP (flights, FLT-05) and
- * FLIGHT_BOOKING_CANCELLATIONS (flights, FLT-06).
+ * FLIGHT_BOOKING_CANCELLATIONS (flights, FLT-06) and LINKABLE_BOOKINGS (budgets, ITN-27).
  */
 @Global()
 @Module({
@@ -62,11 +78,16 @@ import {
       { name: FlightBooking.name, schema: FlightBookingSchema },
       { name: HotelReservation.name, schema: HotelReservationSchema },
       { name: HoldGuard.name, schema: HoldGuardSchema },
+      { name: SeatAssignment.name, schema: SeatAssignmentSchema },
+      { name: FlightChange.name, schema: FlightChangeSchema },
     ]),
   ],
   controllers: [
+    AdminAnalyticsController,
     AdminBookingsController,
     FlightBookingsController,
+    FlightSeatsController,
+    FlightChangesController,
     AirlineFlightBookingsController,
     HotelReservationsController,
     HotelBookingsController,
@@ -76,10 +97,17 @@ import {
     MyHotelReservationsController,
   ],
   providers: [
+    AdminAnalyticsService,
     AdminBookingsService,
     BookingLifecycleService,
     ProviderBookingsService,
     FlightBookingsService,
+    FlightSeatsService,
+    FlightChangesService,
+    {
+      provide: FLIGHT_CHANGE_PAYABLE_BOOKING,
+      useExisting: FlightChangesService,
+    },
     { provide: FLIGHT_PAYABLE_BOOKING, useExisting: FlightBookingsService },
     HotelBookingsService,
     { provide: HOTEL_PAYABLE_BOOKING, useExisting: HotelBookingsService },
@@ -90,6 +118,7 @@ import {
     { provide: UPCOMING_BOOKINGS, useExisting: BookingQueriesService },
     { provide: FLIGHT_BOOKINGS_LOOKUP, useExisting: BookingQueriesService },
     { provide: BOOKING_PROVIDERS, useExisting: BookingQueriesService },
+    { provide: LINKABLE_BOOKINGS, useExisting: BookingQueriesService },
     ProviderHoldsService,
     { provide: PROVIDER_HOLDS, useExisting: ProviderHoldsService },
     FlightCancellationsService,
@@ -100,11 +129,13 @@ import {
   ],
   exports: [
     BOOKING_PROVIDERS,
+    LINKABLE_BOOKINGS,
     PROVIDER_HOLDS,
     UPCOMING_BOOKINGS,
     FLIGHT_BOOKINGS_LOOKUP,
     FLIGHT_BOOKING_CANCELLATIONS,
     FLIGHT_PAYABLE_BOOKING,
+    FLIGHT_CHANGE_PAYABLE_BOOKING,
     HOTEL_PAYABLE_BOOKING,
   ],
 })

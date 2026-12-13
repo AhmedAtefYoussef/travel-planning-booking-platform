@@ -133,3 +133,62 @@ describe('Rate limiting (e2e): password-confirming routes use the credentials li
     expect(res.body).toMatchObject({ code: 'TOO_MANY_REQUESTS' });
   });
 });
+
+/**
+ * ADR-0007: behind the Next.js server (which reaches the API from a trusted address and passes on the
+ * client's address in X-Forwarded-For), each client has its own bucket. Only a listed source is believed.
+ */
+describe('Rate limiting (e2e): TRUST_PROXY lists the sources whose X-Forwarded-For is believed', () => {
+  let app: INestApplication<App>;
+  const previous = {
+    enabled: process.env.RATE_LIMIT_ENABLED,
+    trust: process.env.TRUST_PROXY,
+  };
+
+  afterEach(async () => {
+    await app.close();
+    for (const [key, value] of [
+      ['RATE_LIMIT_ENABLED', previous.enabled],
+      ['TRUST_PROXY', previous.trust],
+    ] as const) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  const boot = async (trust: string) => {
+    process.env.RATE_LIMIT_ENABLED = 'true';
+    process.env.TRUST_PROXY = trust;
+    app = await createTestApp();
+  };
+  const loginFrom = (forwardedFor: string) =>
+    request(app.getHttpServer())
+      .post('/api/auth/login')
+      .set('X-Forwarded-For', forwardedFor)
+      .send({ email: 'nobody@example.com', password: 'WrongPass1' });
+
+  it('gives each forwarded client its own bucket when the sender is listed', async () => {
+    await boot('loopback');
+    for (let i = 0; i < CREDENTIALS_RATE_LIMIT; i += 1) {
+      await loginFrom('203.0.113.7').expect(401);
+    }
+    await loginFrom('203.0.113.7').expect(429);
+    await loginFrom('203.0.113.8').expect(401);
+  });
+
+  it('counts the address the trusted sender saw, not one the client prepended', async () => {
+    await boot('loopback');
+    for (let i = 0; i < CREDENTIALS_RATE_LIMIT; i += 1) {
+      await loginFrom(`198.51.100.${i}, 203.0.113.7`).expect(401);
+    }
+    await loginFrom('198.51.100.200, 203.0.113.7').expect(429);
+  });
+
+  it('ignores X-Forwarded-For from a sender that is not listed', async () => {
+    await boot('10.99.99.99');
+    for (let i = 0; i < CREDENTIALS_RATE_LIMIT; i += 1) {
+      await loginFrom(`203.0.113.${i}`).expect(401);
+    }
+    await loginFrom('203.0.113.200').expect(429);
+  });
+});

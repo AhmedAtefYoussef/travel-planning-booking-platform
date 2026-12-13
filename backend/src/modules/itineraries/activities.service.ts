@@ -42,6 +42,57 @@ const EDITABLE_FIELDS = [
   'removeCost',
 ] as const;
 
+const SET_FIELDS = [
+  'name',
+  'description',
+  'time',
+  'costMinor',
+  'currency',
+] as const;
+
+/** ITN-10: an edit sends at least one field, and never both a value and its "remove" flag. */
+function assertUpdatePayload(dto: UpdateActivityDto): void {
+  if (EDITABLE_FIELDS.every((field) => dto[field] === undefined)) {
+    throw new AppException(
+      HttpStatus.BAD_REQUEST,
+      ErrorCode.BAD_REQUEST,
+      `Send at least one of ${EDITABLE_FIELDS.join(', ')}`,
+    );
+  }
+  const errors: FieldError[] = [];
+  if (dto.removeTime && dto.time !== undefined) {
+    errors.push({
+      field: 'removeTime',
+      message: 'Send either time or removeTime, not both',
+    });
+  }
+  if (
+    dto.removeCost &&
+    (dto.costMinor !== undefined || dto.currency !== undefined)
+  ) {
+    errors.push({
+      field: 'removeCost',
+      message: 'Send either costMinor/currency or removeCost, not both',
+    });
+  }
+  if (errors.length) throw new ValidationFailedException(errors);
+}
+
+/** ITN-10: the `$set` / `$unset` of an edit, built from the known fields only (never the raw body). */
+function activityUpdate(dto: UpdateActivityDto): {
+  $set: Partial<Activity>;
+  $unset: Record<string, ''>;
+} {
+  const $set: Partial<Activity> = {};
+  const $unset: Record<string, ''> = {};
+  for (const field of SET_FIELDS) {
+    if (dto[field] !== undefined) Object.assign($set, { [field]: dto[field] });
+  }
+  if (dto.removeTime) $unset.time = '';
+  if (dto.removeCost) Object.assign($unset, { costMinor: '', currency: '' });
+  return { $set, $unset };
+}
+
 export const ACTIVITY_NOT_FOUND = 'Activity not found';
 const activityNotFound = (): AppException =>
   new AppException(
@@ -96,31 +147,7 @@ export class ActivitiesService {
     id: string,
     dto: UpdateActivityDto,
   ): Promise<ActivityDto> {
-    if (EDITABLE_FIELDS.every((field) => dto[field] === undefined)) {
-      throw new AppException(
-        HttpStatus.BAD_REQUEST,
-        ErrorCode.BAD_REQUEST,
-        `Send at least one of ${EDITABLE_FIELDS.join(', ')}`,
-      );
-    }
-    const errors: FieldError[] = [];
-    if (dto.removeTime && dto.time !== undefined) {
-      errors.push({
-        field: 'removeTime',
-        message: 'Send either time or removeTime, not both',
-      });
-    }
-    if (
-      dto.removeCost &&
-      (dto.costMinor !== undefined || dto.currency !== undefined)
-    ) {
-      errors.push({
-        field: 'removeCost',
-        message: 'Send either costMinor/currency or removeCost, not both',
-      });
-    }
-    if (errors.length) throw new ValidationFailedException(errors);
-
+    assertUpdatePayload(dto);
     const activity = await this.loadOwned(user, id);
     if (dto.costMinor !== undefined || dto.currency !== undefined) {
       await this.assertCost(
@@ -129,20 +156,7 @@ export class ActivitiesService {
       );
     }
 
-    const $set: Partial<Activity> = {};
-    const $unset: Record<string, ''> = {};
-    for (const field of [
-      'name',
-      'description',
-      'time',
-      'costMinor',
-      'currency',
-    ] as const) {
-      if (dto[field] !== undefined)
-        Object.assign($set, { [field]: dto[field] });
-    }
-    if (dto.removeTime) $unset.time = '';
-    if (dto.removeCost) Object.assign($unset, { costMinor: '', currency: '' });
+    const { $set, $unset } = activityUpdate(dto);
 
     const updated = await this.activities
       .findOneAndUpdate(

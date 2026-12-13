@@ -1,8 +1,8 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
-import { assertOwner } from '../../common/auth/access';
-import type { AuthUser } from '../../common/auth/auth.types';
+import { assertOwner, assertProviderScope } from '../../common/auth/access';
+import { ProviderType, type AuthUser } from '../../common/auth/auth.types';
 import {
   ACTIVE_PROVIDER_FILTER,
   VISIBLE_CONTENT_FILTER,
@@ -14,6 +14,7 @@ import { AccountStatus, UsersService } from '../users';
 import type {
   CreateReviewDto,
   HotelRatingDto,
+  ReplyToReviewDto,
   ReviewDto,
   UpdateReviewDto,
 } from './dto/review.dto';
@@ -144,6 +145,52 @@ export class ReviewsService {
   }
 
   /**
+   * HTL-26: the hotel's moderator writes the one public reply to a visible review of their hotel, or
+   * rewrites it (createdAt is kept). 404 for an unknown or hidden review (GEN-10), 403 for anyone who
+   * does not manage that hotel (ACC-11) and for a deactivated hotel (ACC-15). The review's own
+   * updatedAt is left alone: replying does not edit the guest's review.
+   */
+  async reply(
+    user: AuthUser,
+    reviewId: string,
+    dto: ReplyToReviewDto,
+  ): Promise<ReviewDto> {
+    const review = await this.managedReview(user, reviewId);
+    const now = new Date();
+    const updated = await this.reviews
+      .findOneAndUpdate(
+        { _id: review._id, ...VISIBLE_CONTENT_FILTER },
+        {
+          $set: {
+            reply: {
+              text: dto.text,
+              moderatorId: new Types.ObjectId(user.id),
+              createdAt: review.reply?.createdAt ?? now,
+              updatedAt: now,
+            },
+          },
+        },
+        { returnDocument: 'after', runValidators: true, timestamps: false },
+      )
+      .lean<ReviewRow>()
+      .exec();
+    if (!updated) throw notFound();
+    return this.toDto(updated);
+  }
+
+  /** HTL-26: the moderator removes the reply. Removing a reply that is not there changes nothing. */
+  async removeReply(user: AuthUser, reviewId: string): Promise<void> {
+    const review = await this.managedReview(user, reviewId);
+    await this.reviews
+      .updateOne(
+        { _id: review._id },
+        { $set: { reply: null } },
+        { timestamps: false },
+      )
+      .exec();
+  }
+
+  /**
    * HTL-23: the review of one reservation (at most one exists), hidden or not (GEN-10: its author
    * still sees it), or null. The caller has already checked that the reservation is theirs.
    */
@@ -246,6 +293,37 @@ export class ReviewsService {
     return review;
   }
 
+  /**
+   * HTL-26: a visible review of a hotel the caller manages. Hidden reviews answer 404 like unknown ones
+   * (the moderator never sees them listed); the scope is checked before the hotel is read (ACC-11), and
+   * a deactivated hotel is read-only (ACC-15).
+   */
+  private async managedReview(user: AuthUser, reviewId: string) {
+    const review = Types.ObjectId.isValid(reviewId)
+      ? await this.reviews
+          .findOne(
+            { _id: reviewId, ...VISIBLE_CONTENT_FILTER },
+            { hotelId: 1, reply: 1 },
+          )
+          .lean<Pick<ReviewRow, '_id' | 'hotelId' | 'reply'>>()
+          .exec()
+      : null;
+    if (!review) throw notFound();
+    assertProviderScope(user, ProviderType.Hotel, review.hotelId);
+    const hotel = await this.hotels
+      .findOne({ _id: review.hotelId, ...ACTIVE_PROVIDER_FILTER }, { _id: 1 })
+      .lean()
+      .exec();
+    if (!hotel) {
+      throw new AppException(
+        HttpStatus.FORBIDDEN,
+        ErrorCode.FORBIDDEN,
+        'This hotel is deactivated (ACC-15), so its reviews cannot be answered',
+      );
+    }
+    return review;
+  }
+
   private async inTransaction(
     work: (session: ClientSession) => Promise<void>,
   ): Promise<void> {
@@ -286,6 +364,13 @@ function toDto(r: ReviewRow, authors: ReadonlyMap<string, string>): ReviewDto {
     rating: r.rating,
     text: r.text ?? '',
     author: { id: authorId, name: authors.get(authorId) ?? DELETED_USER },
+    reply: r.reply
+      ? {
+          text: r.reply.text,
+          createdAt: r.reply.createdAt,
+          updatedAt: r.reply.updatedAt,
+        }
+      : null,
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
   };

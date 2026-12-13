@@ -25,6 +25,8 @@ export interface AuthUser {
   id: string;
   role: Role;
   assignedProvider?: AssignedProvider;
+  /** ACC-02: true while the account must verify its email and has not yet; booking is blocked until then. */
+  emailUnverified?: boolean;
 }
 
 export const MODERATOR_PROVIDER: Readonly<Partial<Record<Role, ProviderType>>> =

@@ -9,9 +9,12 @@ import {
   type BookingProviders,
   type ConfirmedFlightBooking,
   type FlightBookingsLookup,
+  type LinkableBooking,
+  type LinkableBookings,
   type UpcomingBookings,
 } from '../../common/contracts';
 import { FlightBooking } from './schemas/flight-booking.schema';
+import { FlightChange } from './schemas/flight-change.schema';
 import { HotelReservation } from './schemas/hotel-reservation.schema';
 
 /** A malformed id is a caller bug: fail closed instead of answering "no bookings". */
@@ -27,16 +30,23 @@ function objectId(value: string, what: string): Types.ObjectId {
  * - UPCOMING_BOOKINGS (ACC-12): one provider covering flights and hotels
  * - FLIGHT_BOOKINGS_LOOKUP (FLT-05): who to notify when a flight's schedule changes
  * - BOOKING_PROVIDERS (ACC-15): the airlines or hotel a booking depends on
+ * - LINKABLE_BOOKINGS (ITN-27): the user's own booking, to link it to an itinerary day
  */
 @Injectable()
 export class BookingQueriesService
-  implements UpcomingBookings, FlightBookingsLookup, BookingProviders
+  implements
+    UpcomingBookings,
+    FlightBookingsLookup,
+    BookingProviders,
+    LinkableBookings
 {
   constructor(
     @InjectModel(FlightBooking.name)
     private readonly flights: Model<FlightBooking>,
     @InjectModel(HotelReservation.name)
     private readonly hotels: Model<HotelReservation>,
+    @InjectModel(FlightChange.name)
+    private readonly changes: Model<FlightChange>,
   ) {}
 
   /**
@@ -65,6 +75,18 @@ export class BookingQueriesService
     bookingId: string,
   ): Promise<BookingProviderRefs | null> {
     if (!Types.ObjectId.isValid(bookingId)) return null;
+    if (bookingType === BookingType.FlightChange) {
+      // FLT-27: a change depends on the airline of the booking it changes.
+      const change = await this.changes
+        .findById(bookingId, { bookingId: 1 })
+        .lean()
+        .exec();
+      if (!change) return null;
+      return this.providersOf(
+        BookingType.Flight,
+        change.bookingId.toHexString(),
+      );
+    }
     if (bookingType === BookingType.Flight) {
       const booking = await this.flights
         .findById(bookingId, { 'segments.airlineId': 1 })
@@ -86,6 +108,56 @@ export class BookingQueriesService
     return {
       providerType: ProviderType.Hotel,
       providerIds: [reservation.hotelId.toHexString()],
+    };
+  }
+
+  /** ITN-27: one of the user's own bookings; someone else's answers null, exactly like an unknown id. */
+  async findOwned(
+    userId: string,
+    type: BookingType,
+    bookingId: string,
+  ): Promise<LinkableBooking | null> {
+    if (!Types.ObjectId.isValid(bookingId) || !Types.ObjectId.isValid(userId)) {
+      return null;
+    }
+    const filter = {
+      _id: new Types.ObjectId(bookingId),
+      userId: new Types.ObjectId(userId),
+    };
+    if (type === BookingType.Flight) {
+      const booking = await this.flights
+        .findOne(filter)
+        .lean<FlightBooking & { _id: Types.ObjectId }>()
+        .exec();
+      if (!booking) return null;
+      const outbound = booking.segments.at(0);
+      return {
+        type,
+        id: booking._id.toHexString(),
+        status: booking.status,
+        reference: booking.reference ?? null,
+        totalMinor: booking.totalMinor,
+        currency: booking.currency,
+        fromAirport: outbound?.from,
+        toAirport: outbound?.to,
+      };
+    }
+    const reservation = await this.hotels
+      .findOne(filter)
+      .lean<HotelReservation & { _id: Types.ObjectId }>()
+      .exec();
+    if (!reservation) return null;
+    return {
+      type,
+      id: reservation._id.toHexString(),
+      status: reservation.status,
+      reference: reservation.reference ?? null,
+      totalMinor: reservation.totalMinor,
+      currency: reservation.currency,
+      hotelName: reservation.hotelName,
+      checkIn: reservation.checkIn,
+      checkOut: reservation.checkOut,
+      nights: reservation.nights,
     };
   }
 

@@ -75,8 +75,10 @@ export function DeactivateAccount() {
       </h2>
       <p className="text-sm text-muted-foreground">
         You will be signed out everywhere and will not be able to log in again.
-        Your public posts, itineraries and reviews will be hidden. You cannot
-        deactivate while you have an upcoming confirmed booking.
+        Your public posts and public itineraries will be hidden. Your comments
+        and reviews stay visible as &quot;Deleted user&quot;. You cannot
+        deactivate while you have an upcoming confirmed booking or one still
+        awaiting payment.
       </p>
       {blocked ? (
         <p role="status" className="text-sm">

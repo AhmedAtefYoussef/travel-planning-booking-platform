@@ -123,6 +123,9 @@ describe('Reference data (e2e): GEN-12', () => {
         name: 'Cairo International Airport',
         cityId: 'cairo',
         countryCode: 'EG',
+        // FLT-02: the names ride along with the ids, so a client needs no second call.
+        cityName: 'Cairo',
+        countryName: 'Egypt',
         timeZone: 'Africa/Cairo',
       });
     });

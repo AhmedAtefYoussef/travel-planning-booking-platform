@@ -32,6 +32,11 @@ describe('ACC-11 role sections', () => {
     expect(allowed('/account/change-password')).toEqual(ROLES);
   });
 
+  it('opens the favourites page to USER only (BON-02)', () => {
+    expect(allowed('/account/favourites')).toEqual(['USER']);
+    expect(allowed('/account/favouritesX')).toEqual(ROLES);
+  });
+
   it('opens /checkout and /bookings to USER only', () => {
     expect(allowed('/checkout')).toEqual(['USER']);
     expect(allowed('/bookings/123')).toEqual(['USER']);

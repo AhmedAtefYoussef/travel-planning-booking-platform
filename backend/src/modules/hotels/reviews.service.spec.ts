@@ -1,5 +1,9 @@
 import { Types } from 'mongoose';
-import { Role, type AuthUser } from '../../common/auth/auth.types';
+import {
+  ProviderType,
+  Role,
+  type AuthUser,
+} from '../../common/auth/auth.types';
 import { AccountStatus } from '../users';
 import { ReviewsService } from './reviews.service';
 
@@ -56,6 +60,7 @@ function setup(opts: {
       lean: () => exec({ ...reviewRow(), ...update.$set }),
     })),
     deleteOne: jest.fn(() => exec({ deletedCount: 1 })),
+    updateOne: jest.fn(() => exec({ modifiedCount: 1 })),
     aggregate: jest.fn(() => exec(opts.ratings ?? [{ avg: 3.666, count: 3 }])),
     find: jest.fn(() => {
       const chain = {
@@ -271,5 +276,105 @@ describe('ReviewsService (HTL-23, HTL-24)', () => {
     await expect(
       setup({ hotel: null }).service.listForHotel(HOTEL.toHexString(), 1),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('ReviewsService replies (HTL-26)', () => {
+  const MODERATOR = new Types.ObjectId();
+  const moderator = (hotel = HOTEL): AuthUser => ({
+    id: MODERATOR.toHexString(),
+    role: Role.HotelModerator,
+    assignedProvider: {
+      type: ProviderType.Hotel,
+      providerId: hotel.toHexString(),
+    },
+  });
+  const dto = { text: 'Thank you for staying with us.' };
+
+  it("writes the hotel moderator's reply without touching the review's own updatedAt", async () => {
+    const { service, reviews } = setup({});
+    const review = await service.reply(moderator(), REVIEW.toHexString(), dto);
+    const [filter, update, options] = reviews.findOneAndUpdate.mock
+      .calls[0] as unknown as [
+      object,
+      { $set: { reply: Record<string, unknown> } },
+      object,
+    ];
+    expect(filter).toEqual({ _id: REVIEW, isHidden: { $ne: true } });
+    expect(update.$set.reply).toMatchObject({
+      text: dto.text,
+      moderatorId: MODERATOR,
+    });
+    expect(options).toMatchObject({ timestamps: false, runValidators: true });
+    expect(review.reply).toMatchObject({ text: dto.text });
+    expect(review.updatedAt).toEqual(new Date('2027-11-01T08:00:00Z'));
+  });
+
+  it('keeps the first reply date when the reply is rewritten', async () => {
+    const first = new Date('2026-01-02T09:00:00Z');
+    const { service, reviews } = setup({
+      stored: reviewRow({
+        reply: {
+          text: 'Old',
+          moderatorId: MODERATOR,
+          createdAt: first,
+          updatedAt: first,
+        },
+      }),
+    });
+    const review = await service.reply(moderator(), REVIEW.toHexString(), dto);
+    const update = reviews.findOneAndUpdate.mock.calls[0] as unknown as [
+      object,
+      { $set: { reply: { createdAt: Date; updatedAt: Date } } },
+    ];
+    expect(update[1].$set.reply.createdAt).toBe(first);
+    expect(update[1].$set.reply.updatedAt.getTime()).toBeGreaterThan(
+      first.getTime(),
+    );
+    expect(review.reply?.createdAt).toBe(first);
+  });
+
+  it('refuses a moderator of another hotel (403) and writes nothing', async () => {
+    const { service, reviews } = setup({});
+    await expect(
+      service.reply(moderator(new Types.ObjectId()), REVIEW.toHexString(), dto),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(reviews.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for an unknown or hidden review (GEN-10)', async () => {
+    const { service, reviews } = setup({ stored: null });
+    await expect(
+      service.reply(moderator(), REVIEW.toHexString(), dto),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(reviews.findOne).toHaveBeenCalledWith(
+      { _id: REVIEW.toHexString(), isHidden: { $ne: true } },
+      { hotelId: 1, reply: 1 },
+    );
+  });
+
+  it('refuses a deactivated hotel (403, ACC-15)', async () => {
+    const { service, reviews } = setup({ hotel: null });
+    await expect(
+      service.reply(moderator(), REVIEW.toHexString(), dto),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(reviews.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('removes the reply and leaves the review', async () => {
+    const { service, reviews } = setup({});
+    await service.removeReply(moderator(), REVIEW.toHexString());
+    expect(reviews.updateOne).toHaveBeenCalledWith(
+      { _id: REVIEW },
+      { $set: { reply: null } },
+      { timestamps: false },
+    );
+    expect(reviews.deleteOne).not.toHaveBeenCalled();
+  });
+
+  it('lists a review without a reply as reply: null', async () => {
+    const { service } = setup({ page: [reviewRow()] });
+    const page = await service.listForHotel(HOTEL.toHexString(), 1);
+    expect(page.items[0].reply).toBeNull();
   });
 });

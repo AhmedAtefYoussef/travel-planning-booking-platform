@@ -28,12 +28,18 @@
  *   ITINERARY_BUDGETS (budgets)     ->  itineraries (ITN-07, ITN-09, ITN-21; optional until ITN-14)
  *   CONTENT_MODERATION (moderation) ->  posts, comments, reviews, itineraries register adapters (GEN-09, GEN-10)
  *   PUBLIC_ITINERARIES (itineraries) ->  blog (BLG-12 author page)
+ *   LINKABLE_BOOKINGS (bookings)    ->  budgets (ITN-27: link a booking to an itinerary day)
+ *   MAILER (mail)                   ->  notifications, users (GEN-01-B email via SMTP)
  *
  * Usage:  constructor(@Inject(AUDIT_SERVICE) private readonly audit: AuditService) {}
  * The providing module exports `{ provide: AUDIT_SERVICE, useExisting: AuditLogService }`.
  */
 export const FLIGHT_PAYABLE_BOOKING = Symbol('FLIGHT_PAYABLE_BOOKING');
 export const HOTEL_PAYABLE_BOOKING = Symbol('HOTEL_PAYABLE_BOOKING');
+/** FLT-27: a flight change that costs more is paid like a booking (PAY-01). */
+export const FLIGHT_CHANGE_PAYABLE_BOOKING = Symbol(
+  'FLIGHT_CHANGE_PAYABLE_BOOKING',
+);
 export const REFUNDS_SERVICE = Symbol('REFUNDS_SERVICE');
 export const FLIGHTS_SEARCH = Symbol('FLIGHTS_SEARCH');
 export const FLIGHT_INVENTORY = Symbol('FLIGHT_INVENTORY');
@@ -59,3 +65,5 @@ export const PUBLIC_ITINERARIES = Symbol('PUBLIC_ITINERARIES');
 export const BOOKING_PROVIDERS = Symbol('BOOKING_PROVIDERS');
 export const PROVIDER_HOLDS = Symbol('PROVIDER_HOLDS');
 export const PAYMENT_INTENTS = Symbol('PAYMENT_INTENTS');
+export const LINKABLE_BOOKINGS = Symbol('LINKABLE_BOOKINGS');
+export const MAILER = Symbol('MAILER');

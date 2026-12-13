@@ -36,6 +36,7 @@ const entry: BudgetEntry = {
   amountMinor: 2550,
   currency: 'EGP',
   note: 'Dinner',
+  bookingId: null,
 };
 
 function renderEntries(entries: BudgetEntry[] = [entry]) {
@@ -219,5 +220,35 @@ describe('BudgetEntries (ITN-14)', () => {
     expect(
       screen.getByText('Add a day to the itinerary before adding costs.'),
     ).toBeInTheDocument();
+  });
+  it('marks a row from a linked booking and keeps its amount read-only (ITN-27)', async () => {
+    api.updateEntry.mockResolvedValue({});
+    renderEntries([
+      {
+        ...entry,
+        category: 'ACCOMMODATION',
+        amountMinor: 36000,
+        currency: 'EUR',
+        note: 'Seine View, 3 nights',
+        bookingId: 'h1',
+      },
+    ]);
+    expect(screen.getByText('Booked')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Edit / }));
+    const form = screen
+      .getByRole('button', { name: 'Save changes' })
+      .closest('form')!;
+    expect(within(form).queryByLabelText(/Amount/)).not.toBeInTheDocument();
+    expect(within(form).queryByLabelText(/Currency/)).not.toBeInTheDocument();
+    expect(form).toHaveTextContent(/from the linked booking/);
+    fireEvent.change(within(form).getByLabelText(/Note/), {
+      target: { value: 'Corner room' },
+    });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(api.updateEntry).toHaveBeenCalledWith('e1', {
+        note: 'Corner room',
+      }),
+    );
   });
 });

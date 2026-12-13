@@ -222,6 +222,9 @@ describe('Admin booking list (e2e): ACC-17', () => {
       provider: { type: 'AIRLINE', id: airlineId, name: 'Admin View Air' },
       summary: 'WA100 CAI -> DXB',
       startsAt: expect.stringMatching(/^2029-09-12T/) as string,
+      // GEN-06: each end in its own airport's zone.
+      startsAtTimeZone: 'Africa/Cairo',
+      endsAtTimeZone: 'Asia/Dubai',
       totalMinor: 70_000,
       currency: TEST_ENV.PLATFORM_CURRENCY,
       checkIn: null,

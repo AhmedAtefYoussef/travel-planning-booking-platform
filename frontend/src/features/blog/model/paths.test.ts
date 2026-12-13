@@ -8,6 +8,7 @@ import {
   postPath,
   tagHref,
   tagPath,
+  itineraryHref,
 } from './paths';
 
 describe('blog links (BLG-02)', () => {
@@ -49,6 +50,14 @@ describe('tag and author links (BLG-08, BLG-12)', () => {
     expect(authorHref('u1', { posts: 2 })).toBe('/authors/u1?page=2');
     expect(authorHref('u1', { posts: 2, itineraries: 3 })).toBe(
       '/authors/u1?page=2&itinerariesPage=3',
+    );
+  });
+});
+
+describe('itinerary link (BLG-13)', () => {
+  it('points to the public itinerary page', () => {
+    expect(itineraryHref('64b7f0c2a1b2c3d4e5f60aa1')).toBe(
+      '/itineraries/64b7f0c2a1b2c3d4e5f60aa1',
     );
   });
 });

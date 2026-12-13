@@ -158,6 +158,13 @@ export class FlightBooking {
   @Prop({ type: Date, default: null })
   policiesAcceptedAt!: Date | null;
 
+  /**
+   * FLT-27: the refund of a fare difference that was paid separately, set when the booking is cancelled
+   * after such a change. `refundId` stays the main refund; analytics adds the two.
+   */
+  @Prop({ type: MongooseSchema.Types.ObjectId, default: null })
+  extraRefundId!: Types.ObjectId | null;
+
   // Added by addLifecycle (booking-fields.ts): reference, paymentId, refundId, confirmedAt, cancelledAt, cancelledBy.
   reference!: string | null;
   paymentId!: Types.ObjectId | null;

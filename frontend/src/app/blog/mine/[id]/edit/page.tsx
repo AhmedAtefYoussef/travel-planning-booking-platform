@@ -12,7 +12,10 @@ import {
   PostStatusBadges,
   postPath,
 } from '@/features/blog-editor';
-import { loadMyPost } from '@/features/blog-editor/server';
+import {
+  loadMyPost,
+  loadMyPublicItineraries,
+} from '@/features/blog-editor/server';
 import { Button } from '@/shared/ui/button';
 import { ErrorState } from '@/shared/ui/error-state';
 import { PageHeader } from '@/shared/ui/page-header';
@@ -30,7 +33,8 @@ export async function generateMetadata({
 }
 
 /**
- * BLG-04: the author edits one of their posts: title, body and tags (BLG-08), publishing it or moving
+ * BLG-04: the author edits one of their posts: title, body and tags (BLG-08), the public itinerary
+ * shown with it (BLG-13), publishing it or moving
  * it back to drafts, its photos (BLG-10), or deletes it after confirming (GEN-03). Rendering (brief
  * section 9): dynamic SSR per request behind the /blog/mine guard, with Client Components for the
  * changes. Another user's post looks exactly like an unknown one: the not-found page. As with every
@@ -42,7 +46,10 @@ export default async function EditPostPage({
 }: PageProps<'/blog/mine/[id]/edit'>) {
   const { id } = await params;
   if (!isPostId(id)) notFound();
-  const result = await loadMyPost(id);
+  const [result, itineraries] = await Promise.all([
+    loadMyPost(id),
+    loadMyPublicItineraries(),
+  ]);
   if (!result.ok && result.notFound) notFound();
 
   return (
@@ -81,7 +88,11 @@ export default async function EditPostPage({
               still edit or delete it.
             </p>
           ) : null}
-          <PostForm key={result.data.updatedAt} post={result.data} />
+          <PostForm
+            key={result.data.updatedAt}
+            post={result.data}
+            itineraries={itineraries}
+          />
           <Separator />
           <PostPhotos post={result.data} />
           <Separator />

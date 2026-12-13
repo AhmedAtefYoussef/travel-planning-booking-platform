@@ -43,6 +43,7 @@ const profile: UserProfile = {
   role: 'USER',
   status: 'ACTIVE',
   mustChangePassword: false,
+  emailVerified: true,
   createdAt: '2026-11-11T10:00:00.000Z',
 };
 const currencies = [
@@ -149,6 +150,18 @@ describe('DeactivateAccount (ACC-12, GEN-03)', () => {
     return screen.getByRole('alertdialog');
   }
 
+  it('says what happens to posts, itineraries, comments and reviews', () => {
+    render(<DeactivateAccount />);
+    const notice = screen.getByText(/will be hidden/);
+    expect(notice).toHaveTextContent(
+      /posts and public itineraries will be hidden/,
+    );
+    expect(notice).toHaveTextContent(
+      /comments and reviews stay visible as "Deleted user"/,
+    );
+    expect(notice).not.toHaveTextContent(/reviews will be hidden/);
+  });
+
   it('asks for the password and signs out on success', async () => {
     apiMocks.deactivateAccount.mockResolvedValue(undefined);
     const u = userEvent.setup();
@@ -179,7 +192,7 @@ describe('DeactivateAccount (ACC-12, GEN-03)', () => {
         status: 409,
         code: 'UPCOMING_BOOKINGS_EXIST',
         message:
-          'You have 1 upcoming confirmed booking. Cancel them or wait until your trips are over before deactivating your account.',
+          'You have 1 upcoming or pending booking. Cancel or pay for them, or wait until your trips are over, before deactivating your account.',
       }),
     );
     const u = userEvent.setup();
@@ -188,7 +201,7 @@ describe('DeactivateAccount (ACC-12, GEN-03)', () => {
     await u.type(within(dialog).getByLabelText(/^Password/), 'Travel2026');
     await u.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
     expect(
-      await within(dialog).findByText(/upcoming confirmed booking/),
+      await within(dialog).findByText(/upcoming or pending booking/),
     ).toBeVisible();
     await u.keyboard('{Escape}');
     expect(
@@ -203,7 +216,7 @@ describe('DeactivateAccount (ACC-12, GEN-03)', () => {
         status: 400,
         code: 'VALIDATION_FAILED',
         message: 'Validation failed',
-        fieldErrors: { password: 'password is incorrect' },
+        fieldErrors: { password: 'Password is incorrect' },
       }),
     );
     const u = userEvent.setup();
@@ -212,7 +225,7 @@ describe('DeactivateAccount (ACC-12, GEN-03)', () => {
     await u.type(within(dialog).getByLabelText(/^Password/), 'Wrong2026');
     await u.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
     expect(
-      await within(dialog).findByText('password is incorrect'),
+      await within(dialog).findByText('Password is incorrect'),
     ).toBeVisible();
   });
 });

@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Param,
   Patch,
+  Post,
   Query,
 } from '@nestjs/common';
 import {
@@ -27,10 +28,15 @@ import {
 } from '../../common/pagination/pagination';
 import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe';
 import { ApiErrorResponses } from '../../common/swagger/api-responses.decorator';
-import { HotelRatingDto, ReviewDto, UpdateReviewDto } from './dto/review.dto';
+import {
+  HotelRatingDto,
+  ReplyToReviewDto,
+  ReviewDto,
+  UpdateReviewDto,
+} from './dto/review.dto';
 import { ReviewsService, type HotelReviewsPage } from './reviews.service';
 
-/** HTL-23: the author edits or deletes their review. */
+/** HTL-23: the author edits or deletes their review. HTL-26: the hotel moderator replies to it. */
 @ApiTags('reviews')
 @Controller('reviews')
 export class ReviewsController {
@@ -84,6 +90,57 @@ export class ReviewsController {
     @Param('id', ParseObjectIdPipe) id: string,
   ): Promise<void> {
     return this.reviews.remove(user, id);
+  }
+
+  @Post(':id/reply')
+  @HttpCode(HttpStatus.OK)
+  @Roles(Role.HotelModerator)
+  @ApiOperation({
+    summary: 'HTL-26 Reply to a review of my hotel (bonus)',
+    description:
+      "The hotel's moderator writes the one public reply to a review (1-1000 characters). Sending it again rewrites the reply and keeps its first date. The reply shows under the review in GET /api/hotels/{id}/reviews; the review itself is not changed. 403 for a moderator of another hotel or a deactivated hotel (ACC-15); 404 for an unknown review or one hidden by an admin (GEN-10).",
+  })
+  @ApiParam({ name: 'id', description: 'Review id' })
+  @ApiBody({
+    type: ReplyToReviewDto,
+    examples: {
+      reply: {
+        summary: 'Reply',
+        value: {
+          text: 'Thank you for staying with us. We hope to see you again.',
+        },
+      },
+      invalid: { summary: 'Invalid: empty text (400)', value: { text: '   ' } },
+    },
+  })
+  @ApiOkResponse({ type: ReviewDto, description: 'The review with its reply' })
+  @ApiErrorResponses(400, 404)
+  reply(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: ReplyToReviewDto,
+  ): Promise<ReviewDto> {
+    return this.reviews.reply(user, id, dto);
+  }
+
+  @Delete(':id/reply')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Roles(Role.HotelModerator)
+  @ApiOperation({
+    summary: 'HTL-26 Remove my reply to a review (bonus)',
+    description:
+      "The hotel's moderator removes the reply; the review stays. Same 403 and 404 rules as replying.",
+  })
+  @ApiParam({ name: 'id', description: 'Review id' })
+  @ApiNoContentResponse({
+    description: 'Removed (also when there was no reply)',
+  })
+  @ApiErrorResponses(400, 404)
+  removeReply(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+  ): Promise<void> {
+    return this.reviews.removeReply(user, id);
   }
 }
 

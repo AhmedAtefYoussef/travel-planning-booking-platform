@@ -6,6 +6,7 @@ import { ROUTES } from '@/shared/config/routes';
 import { Card, CardContent } from '@/shared/ui/card';
 import { ErrorState } from '@/shared/ui/error-state';
 import { PageHeader } from '@/shared/ui/page-header';
+import { BackLink } from '@/shared/ui/back-link';
 
 export const metadata: Metadata = {
   title: 'New flight',
@@ -27,6 +28,9 @@ export default async function NewFlightPage() {
   }
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8">
+      <BackLink href={`${ROUTES.airlineDashboard}/flights`}>
+        Back to flights
+      </BackLink>
       <PageHeader
         title="New flight"
         description="Enter times as they read on the clock at each airport. You add cabins next."

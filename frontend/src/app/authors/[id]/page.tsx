@@ -4,6 +4,8 @@ import { Suspense } from 'react';
 import { authorPath, isObjectId, parsePage } from '@/features/blog';
 import { AuthorProfile, getAuthorPage } from '@/features/blog/server';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { ROUTES } from '@/shared/config/routes';
+import { BackLink } from '@/shared/ui/back-link';
 
 type Params = Promise<{ id: string }>;
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -50,6 +52,7 @@ export default function AuthorPageRoute({
 }: PageProps<'/authors/[id]'>) {
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8">
+      <BackLink href={ROUTES.blog}>Back to the blog</BackLink>
       <Suspense fallback={<AuthorSkeleton />}>
         <AuthorSection
           params={params}

@@ -8,6 +8,10 @@ GIU Software Project I (Winter 2026). One web platform for flight and hotel book
 | Controller | NestJS REST controllers, documented in Swagger | `backend/src/modules/*` |
 | View | Next.js (App Router, TypeScript), Milestone 2 | `frontend/` |
 
+**Live:** https://travel-planning-booking-platform-six.vercel.app (API: https://travel-platform-api-one.vercel.app, Swagger UI at `/api/docs`). Hosted on Vercel's free plan against the shared Atlas database; see [`docs/deployment/README.md`](docs/deployment/README.md).
+
+**Final evaluation data:** `npm run eval:reset`, `npm run seed`, `npm run seed:eval -- --date YYYY-MM-DD` and `npm run eval:check` rebuild and verify the Seed List of the final evaluation; see [`docs/evaluation/seed.md`](docs/evaluation/seed.md).
+
 ## Repository layout
 
 ```
@@ -16,21 +20,16 @@ backend/            NestJS API (Milestone 1)
   src/common/       shared infrastructure: validation, errors, pagination, auth decorators, utils, contracts
   src/modules/      one folder per feature module: auth, users, flights, hotels, bookings, payments, reference,
                     audit, health and a development-only diagnostics module
-  scripts/          seed, db:check, OpenAPI generation and the Swagger contract checks used by CI
+  scripts/          seed, db:check, OpenAPI generation and the Swagger contract checks
 frontend/           Next.js app (Milestone 2)
 docs/requirements/  requirements.json (from the official workbook) and traceability.md
 docs/architecture/  ERD and architecture decision records (ADRs)
 docs/api/           API conventions, the Swagger demo script and the exported openapi.json
-docs/setup/         environment and MongoDB Atlas setup
-docs/process/       review checklist
-docs/ONBOARDING.md  first day: clone to first merged PR
 AI_PROMPTS.txt      mandatory AI prompt log (brief section 11.1)
 .env.example        every environment variable the backend needs, without values
 ```
 
 ## Getting started
-
-New to the team? Follow [docs/ONBOARDING.md](docs/ONBOARDING.md): it covers access, `.env`, `db:check`, the Swagger `dev-user` stub and your first PR. The short version:
 
 Prerequisites: Node.js 22 LTS or newer, npm, Git, a MongoDB connection string for the team Atlas cluster (a replica
 set: payments and bookings use transactions) and, for the payment demo, a Stripe account in test mode with the
@@ -39,7 +38,6 @@ set: payments and bookings use transactions) and, for the payment demo, a Stripe
 ```bash
 git clone https://github.com/AhmedAtefYoussef/travel-planning-booking-platform.git
 cd travel-planning-booking-platform
-npm install                     # repo tooling: git hooks and commit linting
 cd backend && npm install
 cp ../.env.example .env         # then fill in MONGODB_URI and the secrets you were given privately
 npm run seed                    # reference data (GEN-12) and the admin account (ACC-18); safe to run again
@@ -75,16 +73,21 @@ required variable, naming it. The file holds placeholders only.
 | `JWT_SECRET` | yes | 32 or more random characters |
 | `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL` | yes | Token lifetimes, e.g. `15m`, `7d` |
 | `SESSION_IDLE_MINUTES` | yes | Idle minutes before a session ends, e.g. `30` |
-| `COOKIE_SECURE` | yes | `true` behind HTTPS, `false` for local http |
+| `COOKIE_SECURE` | yes | `true` (the example default: Chrome, Edge and Firefox keep Secure cookies on `http://localhost`); `false` only for Safari or a plain-http LAN address. Production refuses `false` |
 | `AUTH_STUB` | no (false) | `true` accepts the `x-dev-user` header (local development only); set `false` for the demo and any shared environment |
 | `SWAGGER_ENABLED` | no (on outside production) | serve Swagger UI at `/api/docs`; unset means on in development and test, off in production; set `true` to opt a deployment in (ADR-0006) |
 | `RATE_LIMIT_ENABLED` | no (on outside test) | per-IP request limits: 10 logins or registrations, 20 payments, 120 other requests a minute (ADR-0007); `false` turns them off |
-| `TRUST_PROXY` | no | number of reverse proxies in front of the API, so the rate limit sees client IPs; leave unset when the API is reached directly (ADR-0007) |
-| `PLATFORM_CURRENCY` | yes | The one currency of every price, e.g. `USD` (one of AED, EGP, EUR, GBP, JPY, SAR, USD) |
+| `TRUST_PROXY` | no | who may report the client IP in `X-Forwarded-For` so the rate limit sees client IPs: a number of proxies, or a list such as `loopback,10.0.0.0/8` (safer); leave unset when the API is reached directly. Behind the Next.js server, list its address (ADR-0007) |
+| `PLATFORM_CURRENCY` | yes | The one currency of every price, e.g. `EGP` (the final evaluation currency) (one of AED, EGP, EUR, GBP, JPY, SAR, USD) |
 | `STRIPE_SECRET_KEY` | yes | Stripe test key, `sk_test_...` (live keys are refused) |
 | `STRIPE_WEBHOOK_SECRET` | yes | The `whsec_...` that `stripe listen` prints (see below) |
 | `FX_API_KEY`, `FX_API_BASE_URL` | yes | Exchange-rate service key and URL (ITN-18); server-side only |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | no | SMTP server for email (GEN-01-B). Empty `SMTP_HOST`: no email is sent, only logged. In development use an [Ethereal](https://ethereal.email) test inbox (`smtp.ethereal.email`, port `587`), which catches mail without delivering it |
+| `MAIL_FROM` | no | Sender of every email, e.g. `Travel Platform <no-reply@travel.local>` |
+| `APP_URL` | no (first CORS origin) | Frontend URL used for links in emails, e.g. `http://localhost:3001` |
 | `UPLOAD_DIR` | yes | Where uploaded images are stored, e.g. `./uploads` |
+| `UPLOAD_STORAGE` | no | `disk` (default) or `mongo`: keep images in MongoDB when there is no persistent disk (Vercel) |
+| `CRON_SECRET` | no | Bearer secret of `GET /api/internal/jobs/run`, called by Vercel Cron; unset means that endpoint answers 401 (see `docs/deployment/README.md`) |
 | `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD` | yes | The administrator `npm run seed` creates |
 | `DEMO_PASSWORD` | only for `seed:demo` | The password of the demo moderators and traveller |
 
@@ -170,11 +173,11 @@ shows what is still open.
 
 ## Quality gate
 
-Run this in `backend/` before opening a pull request. CI runs the same checks:
+Run this in `backend/` before opening a pull request. These are the project's quality checks:
 
 ```bash
 npm run verify    # prettier, eslint (0 warnings), tsc, unit + e2e tests, build, Swagger contract, architecture rules
-npm run openapi:export   # after an endpoint or DTO change: CI fails when docs/api/openapi.json is stale
+npm run openapi:export   # after an endpoint or DTO change: keeps docs/api/openapi.json in step with the code
 ```
 
 And in `frontend/`:
@@ -187,6 +190,17 @@ BACKEND_URL=http://127.0.0.1:3100 npm run build && npm run test:e2e   # browser 
 `npm run test:e2e` starts the API itself (`backend/`: `npm run e2e:server`, an in-memory MongoDB seeded with the
 reference and demo data) and `next start`; run `npx playwright install chromium` once first.
 
+## MongoDB Atlas
+
+The database is a shared Atlas cluster (a replica set, so the transactions behind bookings and payments work). Put your own `MONGODB_URI` in `backend/.env` (gitignored; never commit it or paste it into chat, issues or AI tools, brief section 11.2d). From `backend/`, `npm run db:check` should report `writable: yes` and `transactions: supported`, and `GET /api/health` should return `{"status":"ok","db":"up",...}`.
+
+| Symptom | Fix |
+|---|---|
+| `Invalid environment configuration` at startup | The message names the missing or malformed variable; compare with `.env.example` |
+| `querySrv ENOTFOUND` / timeout | Your IP is not on the Atlas access list, or a VPN/firewall blocks port 27017 |
+| `bad auth : authentication failed` | Wrong database user or password (URL-encode special characters in the password) |
+| `transactions: NOT supported` | You are pointing at a standalone local MongoDB; use the Atlas URI |
+
 ## Workflow
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before your first branch. In short: branch from the latest `develop` as `feature/<REQ-ID>-<desc>`, write Conventional Commits, open a PR into `develop` with the template filled in, and get every check green plus a team-leader review.
+Branch from the latest `develop` as `feature/<REQ-ID>-<desc>` (or `fix/`, `docs/`), write Conventional Commits that cite the requirement ID, open a PR into `develop` with the requirement IDs and how to test, and get the team leader's review before merging (brief section 10). Log every AI-assisted change in `AI_PROMPTS.txt` (brief section 11).

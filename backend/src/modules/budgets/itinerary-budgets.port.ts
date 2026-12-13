@@ -19,7 +19,8 @@ interface BudgetRow {
 /**
  * ITINERARY_BUDGETS (common/contracts): what the itineraries module needs from budgets without importing
  * it. Day subtotals (ITN-09) sum each day's rows per currency, unconverted; deleting days or an
- * itinerary (ITN-07, ITN-01) removes their rows; cloning (ITN-21) copies the rows onto the clone's days.
+ * itinerary (ITN-07, ITN-01) removes their rows; cloning (ITN-21) copies the rows onto the clone's days
+ * (a linked booking's row, ITN-27, is copied as a plain amount without the link).
  */
 @Injectable()
 export class ItineraryBudgetsPort implements ItineraryBudgets {
@@ -120,6 +121,8 @@ export class ItineraryBudgetsPort implements ItineraryBudgets {
         delete copy._id;
         delete copy.createdAt;
         delete copy.updatedAt;
+        // ITN-27: the clone keeps the amount but not the link: the booking is not its owner's.
+        copy.bookingId = null;
         return [
           {
             ...copy,

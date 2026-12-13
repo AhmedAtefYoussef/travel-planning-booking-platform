@@ -2,8 +2,18 @@
 import { api, unwrap } from '@/shared/api/client';
 import type { Notification } from '../model/notifications';
 
-export async function fetchUnreadCount(): Promise<number> {
-  const { count } = await unwrap(api.GET('/api/notifications/unread-count'));
+/**
+ * `passive` marks a background poll: the API still checks the session but does not count the request as
+ * activity, so polling cannot keep an abandoned session signed in (ACC-06).
+ */
+export async function fetchUnreadCount(options?: {
+  passive?: boolean;
+}): Promise<number> {
+  const { count } = await unwrap(
+    api.GET('/api/notifications/unread-count', {
+      headers: options?.passive ? { 'x-session-passive': '1' } : undefined,
+    }),
+  );
   return count;
 }
 

@@ -6,7 +6,13 @@ export const ROUTES = {
   home: '/',
   login: '/login',
   register: '/register',
+  // ACC-07
+  forgotPassword: '/forgot-password',
+  resetPassword: '/reset-password',
+  // ACC-02
+  verifyEmail: '/verify-email',
   sessionRefresh: '/session/refresh',
+  busy: '/busy',
 
   flights: '/flights',
   hotels: '/hotels',
@@ -16,6 +22,8 @@ export const ROUTES = {
   account: '/account',
   changePassword: '/account/change-password',
   notifications: '/account/notifications',
+  // BON-02
+  favourites: '/account/favourites',
 
   bookings: '/bookings',
   myItineraries: '/itineraries/mine',
@@ -33,6 +41,7 @@ export const ROUTES = {
 
   // FE-05
   adminBookings: '/admin/bookings',
+  adminAnalytics: '/admin/analytics',
   adminAuditLogs: '/admin/audit-logs',
   adminAccounts: '/admin/accounts',
   adminProviders: '/admin/providers',

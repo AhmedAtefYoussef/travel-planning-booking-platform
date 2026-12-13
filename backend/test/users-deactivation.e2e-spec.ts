@@ -96,7 +96,7 @@ describe('Self-deactivation (e2e): ACC-12', () => {
     const res = await deactivate(me.cookie).expect(409);
     expect(res.body).toMatchObject({
       code: 'UPCOMING_BOOKINGS_EXIST',
-      message: expect.stringContaining('2 upcoming confirmed bookings'),
+      message: expect.stringContaining('2 upcoming or pending bookings'),
     });
     expect((await users.findById(me.userId).lean())?.status).toBe(
       AccountStatus.Active,
@@ -113,7 +113,7 @@ describe('Self-deactivation (e2e): ACC-12', () => {
       password: 'WrongPass1',
     }).expect(400);
     expect(wrong.body.fieldErrors).toEqual([
-      { field: 'password', message: 'password is incorrect' },
+      { field: 'password', message: 'Password is incorrect' },
     ]);
     const missing = await deactivate(me.cookie, {}).expect(400);
     expect(

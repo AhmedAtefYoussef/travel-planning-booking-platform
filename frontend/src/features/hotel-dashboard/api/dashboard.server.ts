@@ -176,3 +176,23 @@ async function getHotelPage(hotelId: string) {
   });
   return data ?? null;
 }
+
+export type ManagedReview = Schemas['ReviewDto'];
+export type ManagedReviews = Page<ManagedReview> & Schemas['HotelRatingDto'];
+
+/**
+ * HTL-26 the hotel's visible reviews with their replies, newest first, 10 per page. The public
+ * HTL-24 list: a deactivated hotel answers 404 (ACC-15), which the page shows as not found.
+ */
+export async function getManagedReviews(
+  hotelId: string,
+  page: number,
+): Promise<ManagedReviews> {
+  const api = await serverApi();
+  const { data, response } = await api.GET('/api/hotels/{id}/reviews', {
+    params: { path: { id: hotelId }, query: { page } },
+  });
+  if (data) return data as ManagedReviews;
+  if (response.status === 404) notFound();
+  throw new Error(`Reviews request failed with ${response.status}`);
+}

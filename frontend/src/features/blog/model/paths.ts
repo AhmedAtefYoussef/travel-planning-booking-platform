@@ -58,3 +58,8 @@ export function postCacheTag(id: string): string {
 export function authorCacheTag(id: string): string {
   return `author:${id}`;
 }
+
+/** The public page of the itinerary attached to a post (BLG-13, ITN-20). */
+export function itineraryHref(id: string): string {
+  return `${ROUTES.itineraries}/${encodeURIComponent(id)}`;
+}

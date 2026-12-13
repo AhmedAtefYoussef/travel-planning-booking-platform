@@ -64,7 +64,7 @@ type PostLike = Pick<
   | 'commentCount'
   | 'createdAt'
   | 'updatedAt'
-> & { _id: Types.ObjectId };
+> & { _id: Types.ObjectId; itineraryId?: Types.ObjectId | null };
 
 /**
  * Blog posts (BLG-01). Rules live here so they hold for any caller (GEN-13): a post is a draft
@@ -164,6 +164,44 @@ export class PostsService {
     if (!updated) throw notFound();
     const dropped = post.images.filter((url) => !updated.images.includes(url));
     await this.discardUnused(dropped);
+    return this.toPost(updated, user.id);
+  }
+
+  /**
+   * BLG-13 (bonus): the author attaches one of their own public itineraries to the post, or detaches it
+   * with null. A private, hidden or missing itinerary, or someone else's, is a 400 on the itineraryId
+   * field, so readers never get a link they cannot open.
+   */
+  async attachItinerary(
+    user: AuthUser,
+    id: string,
+    itineraryId: string | null,
+  ): Promise<PostDto> {
+    const post = await this.loadOwn(user, id);
+    if (
+      itineraryId !== null &&
+      !(await this.itineraries?.publicOfOwner(itineraryId, user.id))
+    ) {
+      throw new ValidationFailedException([
+        {
+          field: 'itineraryId',
+          message: 'Choose one of your public itineraries.',
+        },
+      ]);
+    }
+    const updated = await this.posts
+      .findOneAndUpdate(
+        { _id: id, authorId: post.authorId },
+        {
+          $set: {
+            itineraryId:
+              itineraryId === null ? null : new Types.ObjectId(itineraryId),
+          },
+        },
+        { returnDocument: 'after' },
+      )
+      .exec();
+    if (!updated) throw notFound();
     return this.toPost(updated, user.id);
   }
 
@@ -493,16 +531,29 @@ export class PostsService {
   }
 
   private async toPost(post: PostLike, viewerId?: string): Promise<PostDto> {
-    const [authors, liked] = await Promise.all([
+    const [authors, liked, itinerary] = await Promise.all([
       this.authorsOf([post.authorId]),
       this.likedBy(viewerId, [post._id]),
+      this.attachedItinerary(post),
     ]);
     return {
       ...this.summary(post, authors, liked.has(post._id.toHexString())),
       body: post.body,
       images: post.images,
       updatedAt: post.updatedAt,
+      itinerary,
     };
+  }
+
+  /** BLG-13: the attached itinerary while it is still public; an itinerary made private later drops out. */
+  private async attachedItinerary(
+    post: PostLike,
+  ): Promise<{ id: string; title: string } | null> {
+    if (!post.itineraryId || !this.itineraries) return null;
+    return this.itineraries.publicOfOwner(
+      post.itineraryId.toHexString(),
+      post.authorId.toHexString(),
+    );
   }
 
   /** Deletes uploaded files no post points at any more (a PATCH may copy an uploaded URL into another post). */

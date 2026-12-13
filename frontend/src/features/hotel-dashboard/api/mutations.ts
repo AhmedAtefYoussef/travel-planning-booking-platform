@@ -107,3 +107,20 @@ export const unblockRoomNights = (id: string, roomId: string, body: Ranges) =>
       body,
     }),
   );
+
+/** HTL-26: writes the hotel's public reply to a review, or rewrites it (the first date is kept). */
+export const replyToReview = (reviewId: string, text: string) =>
+  unwrap(
+    api.POST('/api/reviews/{id}/reply', {
+      params: { path: { id: reviewId } },
+      body: { text },
+    }),
+  );
+
+/** HTL-26: removes the hotel's reply; the guest's review stays. */
+export const removeReviewReply = (reviewId: string) =>
+  unwrap(
+    api.DELETE('/api/reviews/{id}/reply', {
+      params: { path: { id: reviewId } },
+    }),
+  );

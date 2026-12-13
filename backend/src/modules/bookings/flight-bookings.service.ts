@@ -1,8 +1,16 @@
+/**
+ * FlightBookingsService: the facade of the flight booking life cycle (hold, confirm, expire, cancel,
+ * e-ticket). Validation and pricing live in flight-booking-plan.ts, status and cancellation rules in
+ * flight-booking-rules.ts, DTOs and notices in flight-booking-views.ts.
+ *
+ * Requirements: FLT-19, FLT-21, FLT-22, FLT-23, FLT-26, GEN-11, PAY-02, ACC-11; FLT-27 pricing for changes.
+ */
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { assertOwner } from '../../common/auth/access';
+import { assertEmailVerified } from '../../common/auth/email-verified';
 import { AuthUser, Role } from '../../common/auth/auth.types';
 import {
   AIRLINE_STATUS,
@@ -22,10 +30,10 @@ import {
   type PayableSnapshot,
   REFUNDS_SERVICE,
   RefundReason,
+  RefundStatus,
   type RefundQuote,
   type RefundRecord,
   type RefundsService,
-  type RefundSummary,
   type NotificationsService,
   type ProviderStatus,
   type ReferenceService,
@@ -33,52 +41,54 @@ import {
 import {
   AppException,
   ValidationFailedException,
-  type FieldError,
 } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
-import { InvalidInputError } from '../../common/errors/invalid-input.error';
 import {
   generateBookingReference,
   isReferenceCollision,
 } from '../../common/utils/booking-reference';
-import { formatMinor, multiplyMinor, sumMinor } from '../../common/utils/money';
 import type { EnvironmentVariables } from '../../config/env.validation';
-import { partyErrors, priceParty } from '../flights';
 import { UsersService } from '../users';
 import type {
   FlightBookingDto,
   FlightBookingRequestDto,
   FlightQuoteDto,
-  PassengerDto,
 } from './dto/flight-booking.dto';
 import { canPrint, renderETicket } from './e-ticket/e-ticket.renderer';
 import { formatLocal, toETicketView } from './e-ticket/e-ticket.view';
 import { airportZones, localTimes } from './flight-local-times';
 import { assertUnpaidHoldsBelowCap, EXPIRY_BATCH } from './hold-limit';
-import { ageOn, passengerTypeOn } from './passenger-age';
+import {
+  buildPlan,
+  returnLegErrors,
+  validatePassengers,
+  type Plan,
+} from './flight-booking-plan';
+import {
+  acceptedTermsFor,
+  assertCancellable,
+  assertTicketed,
+  confirmRefusal,
+  notFound,
+  outboundTerms,
+} from './flight-booking-rules';
+import {
+  cancelledNotice,
+  confirmedNotice,
+  toDto,
+} from './flight-booking-views';
 import {
   cancelConfirmedBooking,
   type CancellationReason,
 } from './booking-cancellation';
+import { FlightChange } from './schemas/flight-change.schema';
 import { HoldGuard } from './schemas/hold-guard.schema';
 import {
   FlightBooking,
   type FlightBookingDocument,
   type FlightSegment,
-  PassengerType,
-  TripType,
 } from './schemas/flight-booking.schema';
 import { runInTransaction } from '../../common/utils/transaction';
-
-/** Everything a quote or a hold needs, validated once. */
-interface Plan {
-  quote: FlightQuoteDto;
-  legs: BookableCabin[];
-  seats: number;
-}
-
-/** No passenger is older than this on the travel date (catches typos such as 1900 for 1990). */
-const MAX_AGE = 120;
 
 /**
  * Flight bookings: FLT-21 summary, FLT-22 seat hold and expiry, FLT-19 passenger details, FLT-26
@@ -97,6 +107,8 @@ export class FlightBookingsService implements PayableBooking {
     private readonly bookings: Model<FlightBooking>,
     @InjectModel(HoldGuard.name)
     private readonly guards: Model<HoldGuard>,
+    @InjectModel(FlightChange.name)
+    private readonly changes: Model<FlightChange>,
     @InjectConnection() private readonly connection: Connection,
     @Inject(FLIGHT_INVENTORY) private readonly inventory: FlightInventory,
     private readonly config: ConfigService<EnvironmentVariables, true>,
@@ -122,6 +134,34 @@ export class FlightBookingsService implements PayableBooking {
     };
   }
 
+  /**
+   * FLT-27: prices these passengers on a trip of one or two legs, exactly like a hold would, but holds
+   * nothing. A flight change costs the difference between two such prices (today's fares of the old and
+   * the new flight), so unrelated fare movements never leak into it.
+   */
+  priceTrip(
+    passengers: readonly FlightBooking['passengers'][number][],
+    legs: readonly { flightId: string; cabinId: string }[],
+    now: Date,
+  ): Promise<Plan> {
+    return this.plan(
+      {
+        outbound: legs[0],
+        return: legs[1],
+        passengers: passengers.map((p) => ({
+          type: p.type,
+          firstName: p.firstName,
+          lastName: p.lastName,
+          dateOfBirth: p.dateOfBirth,
+          documentNumber: p.documentNumber,
+          extraBags: p.extraBags || undefined,
+          extraBagsWeightKg: p.extraBagsWeightKg ?? undefined,
+        })),
+      },
+      now,
+    );
+  }
+
   /** GEN-06: one reference lookup per distinct airport of the given legs. */
   private zonesOf(
     legs: readonly { from: string; to: string }[],
@@ -139,6 +179,7 @@ export class FlightBookingsService implements PayableBooking {
     dto: FlightBookingRequestDto,
     now: Date = new Date(),
   ): Promise<FlightBookingDto> {
+    assertEmailVerified(user); // ACC-02: unverified accounts cannot book
     const { quote, legs, seats } = await this.plan(dto, now);
     const created = await runInTransaction(this.connection, async (session) => {
       // Re-read the clock on every attempt: a retry must not judge holds by a stale time.
@@ -210,9 +251,44 @@ export class FlightBookingsService implements PayableBooking {
     // PAY-03: the refund block, read through REFUNDS_SERVICE (never the payments module).
     return toDto(
       booking,
-      await this.refunds.summaryFor(BookingType.Flight, booking.id),
+      await this.refundBlock(booking),
       await this.zonesOf(booking.segments),
     );
+  }
+
+  /**
+   * PAY-03, FLT-27: the booking's cancellation refund. A fare difference paid for a change has its own
+   * payment and refund (its own slot), so after a cancellation the block adds the two, matching the
+   * refund-quote the user accepted. A change that was refunded (lower fare) is not part of this block.
+   */
+  private async refundBlock(booking: FlightBookingDocument) {
+    const main = await this.refunds.summaryFor(BookingType.Flight, booking.id);
+    if (!main || booking.status !== BookingStatus.Cancelled) return main;
+    const change = await this.changes
+      .findOne({
+        bookingId: booking._id,
+        status: BookingStatus.Confirmed,
+        differenceMinor: { $gt: 0 },
+      })
+      .lean()
+      .exec();
+    const extra = change
+      ? await this.refunds.summaryFor(
+          BookingType.FlightChange,
+          change._id.toHexString(),
+        )
+      : null;
+    if (!extra) return main;
+    const statuses = [main.status, extra.status];
+    return {
+      ...main,
+      amountMinor: main.amountMinor + extra.amountMinor,
+      status: statuses.includes(RefundStatus.Failed)
+        ? RefundStatus.Failed
+        : statuses.includes(RefundStatus.Pending)
+          ? RefundStatus.Pending
+          : RefundStatus.Refunded,
+    };
   }
 
   /**
@@ -235,6 +311,7 @@ export class FlightBookingsService implements PayableBooking {
     for (const { _id } of due) {
       const id = _id.toHexString();
       try {
+        // One transaction per booking: the status change and the seat release commit together or not at all.
         const moved = await runInTransaction(
           this.connection,
           async (session) => {
@@ -243,8 +320,11 @@ export class FlightBookingsService implements PayableBooking {
               id,
               BookingStatus.PendingPayment,
               BookingStatus.Expired,
+              // Re-checked inside the update: a payment that confirmed this booking since the read above
+              // has already left PENDING_PAYMENT, so this matches nothing and the seats stay sold.
               { where: { holdExpiresAt: { $lte: now } }, session },
             );
+            // Only the run that won the transition releases seats; a concurrent run gets false and skips.
             if (done) await this.releaseAll(id, session);
             return done;
           },
@@ -356,6 +436,7 @@ export class FlightBookingsService implements PayableBooking {
 
   /* ----------------------------- FLIGHT_PAYABLE_BOOKING (PAY-01) ----------------------------- */
 
+  /** PAY-01: the booking as the payments module sees it (amount, hold end, accepted policies); someone else's booking is a 404 (ACC-11). */
   async getPayable(
     bookingId: string,
     userId: string,
@@ -397,37 +478,7 @@ export class FlightBookingsService implements PayableBooking {
     now: Date = new Date(),
   ): Promise<void> {
     const paidAt = input.paidAt ?? now;
-    const attempts = session ? 1 : 3;
-    let moved = false;
-    for (let attempt = 1; attempt <= attempts && !moved; attempt++) {
-      try {
-        moved = await transitionBooking(
-          this.bookings,
-          bookingId,
-          BookingStatus.PendingPayment,
-          BookingStatus.Confirmed,
-          {
-            where: { holdExpiresAt: { $gt: paidAt } },
-            set: {
-              paymentId: new Types.ObjectId(input.paymentId),
-              reference: generateBookingReference('FLIGHT'),
-              confirmedAt: now,
-            },
-            session,
-          },
-        );
-        if (!moved) break;
-      } catch (e) {
-        const collision = isReferenceCollision(e);
-        if (!collision || session) throw e;
-        if (attempt === attempts) {
-          throw new Error(
-            `Could not allocate a unique booking reference for ${bookingId}`,
-          );
-        }
-      }
-    }
-    if (moved) {
+    if (await this.confirmTransition(bookingId, input, paidAt, now, session)) {
       // FLT-23: only the call that actually confirmed notifies (a replay returns below without one).
       // Seats need no move: a hold already took them from seatsAvailable (= total - booked - held,
       // one counter, ADR-0002), so a confirmed hold simply keeps them as booked seats.
@@ -445,16 +496,45 @@ export class FlightBookingsService implements PayableBooking {
     ) {
       return; // replayed webhook
     }
-    const holdOver =
-      current.status === BookingStatus.Expired ||
-      (current.status === BookingStatus.PendingPayment &&
-        current.holdExpiresAt <= paidAt);
-    throw new AppException(
-      HttpStatus.CONFLICT,
-      holdOver ? ErrorCode.HOLD_EXPIRED : ErrorCode.INVALID_STATE_TRANSITION,
-      holdOver
-        ? 'The 10-minute hold on this booking has expired'
-        : `This booking is ${current.status} and cannot be confirmed`,
+    throw confirmRefusal(current, paidAt);
+  }
+
+  /**
+   * The conditional PENDING_PAYMENT -> CONFIRMED update (it only matches while the hold is still alive at
+   * `paidAt`), with a fresh reference. Returns false when nothing matched. Without a caller session a
+   * reference collision is retried up to 3 times; inside one it is rethrown for the caller to rerun.
+   */
+  private async confirmTransition(
+    bookingId: string,
+    input: { paymentId: string },
+    paidAt: Date,
+    now: Date,
+    session?: ClientSession,
+  ): Promise<boolean> {
+    const attempts = session ? 1 : 3;
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      try {
+        return await transitionBooking(
+          this.bookings,
+          bookingId,
+          BookingStatus.PendingPayment,
+          BookingStatus.Confirmed,
+          {
+            where: { holdExpiresAt: { $gt: paidAt } },
+            set: {
+              paymentId: new Types.ObjectId(input.paymentId),
+              reference: generateBookingReference('FLIGHT'),
+              confirmedAt: now,
+            },
+            session,
+          },
+        );
+      } catch (e) {
+        if (!isReferenceCollision(e) || session) throw e;
+      }
+    }
+    throw new Error(
+      `Could not allocate a unique booking reference for ${bookingId}`,
     );
   }
 
@@ -478,13 +558,14 @@ export class FlightBookingsService implements PayableBooking {
         `Booking ${bookingId}: airport ${first.from} lookup failed (${e instanceof Error ? e.message : String(e)}); the confirmation notice shows UTC`,
       );
     }
-    const people = b.passengers.length;
     await this.notifications.notify(
       {
         userId: b.userId.toHexString(),
         type: NotificationType.BookingConfirmed,
-        title: `Flight booking ${b.reference} confirmed`,
-        body: `${trip(b.segments)}, departs ${formatLocal(first.departureUtc, airport?.timeZone ?? 'UTC')}; ${people} passenger${people === 1 ? '' : 's'}.`,
+        ...confirmedNotice(
+          b,
+          formatLocal(first.departureUtc, airport?.timeZone ?? 'UTC'),
+        ),
         link: `/bookings/flights/${bookingId}`,
       },
       session,
@@ -501,42 +582,9 @@ export class FlightBookingsService implements PayableBooking {
     now: Date = new Date(),
   ): Promise<{ filename: string; pdf: Buffer }> {
     const booking = await this.ownBooking(user, id);
-    const ticketed =
-      booking.status === BookingStatus.Confirmed ||
-      booking.status === BookingStatus.Completed;
-    if (!ticketed || !booking.reference) {
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCode.BOOKING_NOT_CONFIRMED,
-        `This booking is ${booking.status}; an e-ticket exists only once it is confirmed`,
-      );
-    }
-    const airports = new Map<string, Airport>();
-    for (const code of new Set(
-      booking.segments.flatMap((s) => [s.from, s.to]),
-    )) {
-      const airport = await this.reference.getAirport(code);
-      if (airport) airports.set(code, airport);
-      else
-        this.logger.warn(
-          `E-ticket ${id}: airport ${code} not in reference data`,
-        );
-    }
-    const accepted = booking.policySnapshot?.airlines ?? [];
-    const airlines: (AirlinePolicySnapshot | null)[] = [];
-    for (const [i, s] of booking.segments.entries()) {
-      const snap =
-        accepted[i]?.flightNumber === s.flightNumber
-          ? accepted[i]
-          : accepted.find((a) => a.flightNumber === s.flightNumber);
-      airlines.push(
-        snap ??
-          (await this.inventory.getAirlinePolicy(
-            s.flightId.toHexString(),
-            s.cabinId.toHexString(),
-          )),
-      );
-    }
+    assertTicketed(booking);
+    const airports = await this.ticketAirports(id, booking.segments);
+    const airlines = await this.ticketPolicies(booking);
     const profile = await this.users.findProfile(booking.userId.toHexString());
     const pdf = await renderETicket(
       toETicketView({
@@ -549,6 +597,44 @@ export class FlightBookingsService implements PayableBooking {
       }),
     );
     return { filename: `e-ticket-${booking.reference}.pdf`, pdf };
+  }
+
+  /** GEN-06: the airports of the ticket's segments; one missing from reference data is logged, not fatal. */
+  private async ticketAirports(
+    id: string,
+    segments: readonly FlightSegment[],
+  ): Promise<Map<string, Airport>> {
+    const airports = new Map<string, Airport>();
+    for (const code of new Set(segments.flatMap((s) => [s.from, s.to]))) {
+      const airport = await this.reference.getAirport(code);
+      if (airport) airports.set(code, airport);
+      else
+        this.logger.warn(
+          `E-ticket ${id}: airport ${code} not in reference data`,
+        );
+    }
+    return airports;
+  }
+
+  /**
+   * PAY-02: the airline terms printed per segment: the ones accepted at booking time, falling back to
+   * the airline's current policy only when the snapshot lacks that flight.
+   */
+  private async ticketPolicies(
+    booking: Pick<FlightBooking, 'segments' | 'policySnapshot'>,
+  ): Promise<(AirlinePolicySnapshot | null)[]> {
+    const accepted = booking.policySnapshot?.airlines ?? [];
+    const airlines: (AirlinePolicySnapshot | null)[] = [];
+    for (const [i, s] of booking.segments.entries()) {
+      airlines.push(
+        acceptedTermsFor(accepted, s, i) ??
+          (await this.inventory.getAirlinePolicy(
+            s.flightId.toHexString(),
+            s.cabinId.toHexString(),
+          )),
+      );
+    }
+    return airlines;
   }
 
   /* ------------------------------- FLT-26 cancellation (GEN-11) ------------------------------- */
@@ -566,7 +652,12 @@ export class FlightBookingsService implements PayableBooking {
   ): Promise<RefundQuote> {
     const booking = await this.ownBooking(user, id);
     assertCancellable(booking, now, true);
-    return this.cancellationQuote(booking, RefundReason.UserCancellation, now);
+    const { total } = await this.cancellationQuotes(
+      booking,
+      RefundReason.UserCancellation,
+      now,
+    );
+    return total;
   }
 
   /** FLT-26: the owner cancels; answers the booking details with the refund block (PAY-03). */
@@ -616,7 +707,13 @@ export class FlightBookingsService implements PayableBooking {
           : null;
         if (!booking) throw notFound();
         assertCancellable(booking, now, byUser);
-        const quote = this.cancellationQuote(booking, options.reason, now);
+        const { main, extra, total, change } = await this.cancellationQuotes(
+          booking,
+          options.reason,
+          now,
+          session,
+        );
+        const quote = main;
         if (!booking.paymentId) {
           throw new Error(
             `Confirmed flight booking ${bookingId} has no payment to refund`,
@@ -628,20 +725,25 @@ export class FlightBookingsService implements PayableBooking {
           userId: booking.userId.toHexString(),
           paymentId: booking.paymentId.toHexString(),
           quote,
+          // FLT-27: the fare difference of a change paid separately is refunded against its own payment.
+          extraRefund:
+            extra && change?.paymentId
+              ? {
+                  bookingType: BookingType.FlightChange,
+                  bookingId: String(change._id),
+                  paymentId: change.paymentId.toHexString(),
+                  quote: extra,
+                }
+              : undefined,
           reason: options.reason,
-          release: (s) => this.releaseAll(bookingId, s),
-          notice: byUser
-            ? {
-                title: `Flight booking ${booking.reference} cancelled`,
-                body: `${trip(booking.segments)}, is cancelled and its seats are released. ${refundLine(quote)}`,
-                link: `/bookings/flights/${bookingId}`,
-              }
-            : {
-                // FLT-06: the airline cancelled a flight of this booking.
-                title: `Flight booking ${booking.reference} cancelled by the airline`,
-                body: `The airline cancelled a flight of ${trip(booking.segments)}, so this booking is cancelled. ${refundLine(quote)}`,
-                link: `/bookings/flights/${bookingId}`,
-              },
+          release: async (s) => {
+            await this.releaseAll(bookingId, s);
+            await this.releasePendingChange(bookingId, s);
+          },
+          notice: {
+            ...cancelledNotice(booking, byUser, total),
+            link: `/bookings/flights/${bookingId}`,
+          },
         };
       },
       now,
@@ -660,32 +762,83 @@ export class FlightBookingsService implements PayableBooking {
     > & { _id: Types.ObjectId },
     reason: RefundReason,
     now: Date,
+    paidMinor: number = booking.totalMinor,
   ): RefundQuote {
-    const outbound = booking.segments[0];
-    const accepted = booking.policySnapshot?.airlines;
-    const id = booking._id.toHexString();
-    if (!accepted) {
-      throw new Error(
-        `Confirmed flight booking ${id} has no accepted policy snapshot (PAY-02)`,
-      );
-    }
-    const terms =
-      accepted[0]?.flightNumber === outbound.flightNumber
-        ? accepted[0]
-        : accepted.find((a) => a.flightNumber === outbound.flightNumber);
-    if (!terms) {
-      throw new Error(
-        `Flight booking ${id}: the accepted policy snapshot has no terms for outbound flight ${outbound.flightNumber}`,
-      );
-    }
+    const terms = outboundTerms(booking);
     return this.refunds.quote({
-      paidMinor: booking.totalMinor,
+      paidMinor,
       currency: booking.currency,
       eventStartUtc: booking.startsAt,
       tiers: terms.cancellationTiers,
       reason,
       now,
     });
+  }
+
+  /**
+   * The refund for cancelling now, split by payment (FLT-27). A booking changed to a dearer flight was
+   * paid twice (the original total and the difference), and Stripe refunds one PaymentIntent at a time,
+   * so the tier percentage is applied to each payment in its own refund slot. A cheaper change already
+   * refunded its difference to the original payment, so only the new total remains to be refunded.
+   * `total` is what the user sees: both amounts together at the one tier percentage.
+   */
+  private async cancellationQuotes(
+    booking: Pick<
+      FlightBooking,
+      'segments' | 'startsAt' | 'policySnapshot' | 'totalMinor' | 'currency'
+    > & { _id: Types.ObjectId },
+    reason: RefundReason,
+    now: Date,
+    session?: ClientSession,
+  ) {
+    const change = await this.changes
+      .findOne(
+        { bookingId: booking._id, status: BookingStatus.Confirmed },
+        null,
+        { session },
+      )
+      .lean()
+      .exec();
+    const separate = change && change.differenceMinor > 0 && !!change.paymentId;
+    const mainPaid = separate
+      ? booking.totalMinor - change.differenceMinor
+      : booking.totalMinor;
+    const main = this.cancellationQuote(booking, reason, now, mainPaid);
+    const extra = separate
+      ? this.cancellationQuote(booking, reason, now, change.differenceMinor)
+      : null;
+    const total: RefundQuote = extra
+      ? { ...main, amountMinor: main.amountMinor + extra.amountMinor }
+      : main;
+    return { main, extra, total, change };
+  }
+
+  /**
+   * FLT-27: a change still waiting for its payment dies with the booking it belongs to: it expires and
+   * its held seats go back. A payment Stripe captures later finds it expired and is refunded in full.
+   */
+  private async releasePendingChange(
+    bookingId: string,
+    session: ClientSession,
+  ): Promise<void> {
+    const change = await this.changes
+      .findOneAndUpdate(
+        {
+          bookingId: new Types.ObjectId(bookingId),
+          status: BookingStatus.PendingPayment,
+        },
+        { $set: { status: BookingStatus.Expired, live: false } },
+        { returnDocument: 'before', session },
+      )
+      .lean()
+      .exec();
+    if (!change) return;
+    await this.inventory.releaseSeats(
+      change.newSegment.flightId.toHexString(),
+      change.newSegment.cabinId.toHexString(),
+      change.seats,
+      session,
+    );
   }
 
   /** ACC-11: the caller's own booking; anyone else's is the same 404 as an unknown id. */
@@ -705,6 +858,7 @@ export class FlightBookingsService implements PayableBooking {
    * The booking stays PENDING_PAYMENT so the user can retry until the hold expires (PAY-01). The
    * payments collection keeps the attempt and its error; this side checks the booking and logs.
    */
+  /** PAY-01: records a failed payment attempt in the log only; the hold keeps running. */
   async markPaymentFailed(
     bookingId: string,
     input: { paymentId: string; reason: string },
@@ -768,6 +922,23 @@ export class FlightBookingsService implements PayableBooking {
 
   /** Validates the request against the live flights and prices it; reports every error at once. */
   private async plan(dto: FlightBookingRequestDto, now: Date): Promise<Plan> {
+    const legs = await this.bookableLegs(dto, now);
+    const checked = validatePassengers(dto.passengers, legs, now);
+    const errors = [...returnLegErrors(legs[0], legs[1]), ...checked.errors];
+    if (errors.length) throw new ValidationFailedException(errors);
+    return buildPlan(
+      dto.passengers,
+      legs,
+      checked.counts,
+      this.config.get('PLATFORM_CURRENCY', { infer: true }),
+    );
+  }
+
+  /** The outbound (and return) leg as bookable now: 404 when missing, 409 when it cannot be booked. */
+  private async bookableLegs(
+    dto: FlightBookingRequestDto,
+    now: Date,
+  ): Promise<BookableCabin[]> {
     const outbound = await this.inventory.getBookableCabin(
       dto.outbound.flightId,
       dto.outbound.cabinId,
@@ -793,267 +964,6 @@ export class FlightBookingsService implements PayableBooking {
         throw await this.unavailable(leg, leg.unavailableReason);
       }
     }
-
-    const errors: FieldError[] = [];
-    if (
-      inbound &&
-      (inbound.from !== outbound.to ||
-        inbound.to !== outbound.from ||
-        inbound.departureUtc <= outbound.arrivalUtc)
-    ) {
-      errors.push({
-        field: 'return',
-        message: `The return flight must fly ${outbound.to} -> ${outbound.from} and leave after the outbound flight lands`,
-      });
-    }
-
-    const counts = { adults: 0, children: 0, infants: 0 };
-    const documents = new Map<string, number>();
-    dto.passengers.forEach((p, i) => {
-      try {
-        if (ageOn(p.dateOfBirth, outbound.departureLocalDate) > MAX_AGE) {
-          errors.push({
-            field: `passengers[${i}].dateOfBirth`,
-            message: `A passenger cannot be older than ${MAX_AGE}; check the year of ${p.dateOfBirth}`,
-          });
-        } else if (p.dateOfBirth > latestToday(now)) {
-          errors.push({
-            field: `passengers[${i}].dateOfBirth`,
-            message: `A date of birth cannot be in the future (${p.dateOfBirth})`,
-          });
-        } else {
-          // FLT-12 b: the type must hold on every flight of the trip, because seats and fares are the
-          // same for the whole booking.
-          for (const leg of legs) {
-            const actual = passengerTypeOn(
-              p.dateOfBirth,
-              leg.departureLocalDate,
-            );
-            if (actual !== p.type) {
-              errors.push({
-                field: `passengers[${i}].type`,
-                message:
-                  leg === outbound
-                    ? `A passenger born ${p.dateOfBirth} travels as ${actual} on ${leg.departureLocalDate}, not ${p.type}`
-                    : `This passenger is ${p.type} on the outbound flight but ${actual} on the return (${leg.departureLocalDate}); book the two flights separately`,
-              });
-              break;
-            }
-          }
-        }
-      } catch (e) {
-        if (!(e instanceof InvalidInputError)) throw e;
-        errors.push({
-          field: `passengers[${i}].dateOfBirth`,
-          message: e.message,
-        });
-      }
-      const docKey = p.documentNumber.toUpperCase();
-      const first = documents.get(docKey);
-      if (first !== undefined) {
-        errors.push({
-          field: `passengers[${i}].documentNumber`,
-          message: `The same document number is already used by passenger ${first + 1}`,
-        });
-      } else {
-        documents.set(docKey, i);
-      }
-      if (p.type === PassengerType.Adult) counts.adults++;
-      else if (p.type === PassengerType.Child) counts.children++;
-      else counts.infants++;
-      const bags = p.extraBags ?? 0;
-      const weight = p.extraBagsWeightKg;
-      const weightField = `passengers[${i}].extraBagsWeightKg`;
-      if (bags === 0 && weight !== undefined) {
-        errors.push({
-          field: weightField,
-          message: 'Give extraBagsWeightKg only together with extraBags',
-        });
-      } else if (bags > 0 && weight === undefined) {
-        errors.push({
-          field: weightField,
-          message: 'Give the total weight in kg of the extra bags',
-        });
-      } else if (bags > 0 && weight !== undefined && weight < bags) {
-        errors.push({
-          field: weightField,
-          message: `${bags} extra bag(s) weigh at least ${bags} kg in total`,
-        });
-      }
-      for (const leg of legs) {
-        const max = leg.extraBaggage?.maxExtraBagsPerPassenger ?? 0;
-        if (bags > max) {
-          errors.push({
-            field: `passengers[${i}].extraBags`,
-            message: `Flight ${leg.flightNumber} allows at most ${max} extra bag(s) per passenger`,
-          });
-          break;
-        }
-        // FLT-08: each extra bag has the same weight limit as the cabin's free bags.
-        if (
-          bags > 0 &&
-          weight !== undefined &&
-          weight > bags * leg.maxKgPerBag
-        ) {
-          errors.push({
-            field: weightField,
-            message: `Flight ${leg.flightNumber} allows ${leg.maxKgPerBag} kg per bag, so at most ${bags * leg.maxKgPerBag} kg for ${bags} extra bag(s)`,
-          });
-          break;
-        }
-      }
-    });
-    errors.push(
-      ...partyErrors(counts).map((e) => ({
-        field: 'passengers',
-        message: e.message,
-      })),
-    );
-    if (errors.length) throw new ValidationFailedException(errors);
-
-    const prices = legs.map((leg) => priceParty(leg.fareMinor, counts));
-    const totalBags = dto.passengers.reduce(
-      (n, p) => n + (p.extraBags ?? 0),
-      0,
-    );
-    const extraBagsMinor = sumMinor(
-      legs.map((leg) =>
-        multiplyMinor(leg.extraBaggage?.pricePerBagMinor ?? 0, totalBags),
-      ),
-    );
-    const seats = prices[0].seats;
-    const passengers: PassengerDto[] = dto.passengers.map((p) => ({
-      type: p.type,
-      firstName: p.firstName.trim(),
-      lastName: p.lastName.trim(),
-      dateOfBirth: p.dateOfBirth,
-      documentNumber: p.documentNumber.toUpperCase(),
-      extraBags: p.extraBags ?? 0,
-      extraBagsWeightKg: p.extraBagsWeightKg ?? null,
-    }));
-    return {
-      legs,
-      seats,
-      quote: {
-        tripType: inbound ? TripType.RoundTrip : TripType.OneWay,
-        segments: legs.map((leg, i) => ({
-          flightId: leg.flightId,
-          cabinId: leg.cabinId,
-          cabinClass: leg.cabinClass,
-          flightNumber: leg.flightNumber,
-          from: leg.from,
-          to: leg.to,
-          departureUtc: leg.departureUtc,
-          arrivalUtc: leg.arrivalUtc,
-          seats,
-          fareMinor: leg.fareMinor,
-          infantFareMinor: prices[i].infantFareMinor,
-        })),
-        passengers,
-        fareMinor: outbound.fareMinor,
-        infantFareMinor: prices[0].infantFareMinor,
-        extraBagsMinor,
-        totalMinor: sumMinor([
-          ...prices.map((p) => p.totalMinor),
-          extraBagsMinor,
-        ]),
-        currency: this.config.get('PLATFORM_CURRENCY', { infer: true }),
-      },
-    };
+    return legs;
   }
-}
-
-/**
- * Today's date where it is latest on Earth (UTC+14), YYYY-MM-DD: a baby born today anywhere is never
- * refused, while a date of birth still to come everywhere is.
- */
-function latestToday(now: Date): string {
-  return new Date(now.getTime() + 14 * 3_600_000).toISOString().slice(0, 10);
-}
-
-/** "CDG -> HND -> CDG, flights HQ100 / HQ101": the route and flight numbers shown in notices. */
-function trip(segments: readonly FlightSegment[]): string {
-  const route = [segments[0].from, ...segments.map((s) => s.to)].join(' -> ');
-  const flights = segments.map((s) => s.flightNumber).join(' / ');
-  return `${route}, flight${segments.length > 1 ? 's' : ''} ${flights}`;
-}
-
-/** The refund sentence of the BOOKING_CANCELLED notice (amounts in the platform currency, PAY-04). */
-function refundLine(quote: RefundQuote): string {
-  return quote.amountMinor > 0
-    ? `Refund: ${formatMinor(quote.amountMinor, quote.currency)} ${quote.currency} (${quote.refundPercent}%).`
-    : 'No refund applies under the cancellation policy you accepted.';
-}
-
-/**
- * FLT-26, GEN-11: only a CONFIRMED booking can be cancelled (409 BOOKING_NOT_CONFIRMED), and a user
- * only before the outbound departure (409 CANCELLATION_WINDOW_CLOSED at or after it).
- */
-function assertCancellable(
-  b: Pick<FlightBooking, 'status' | 'startsAt'>,
-  now: Date,
-  beforeDeparture: boolean,
-): void {
-  if (b.status !== BookingStatus.Confirmed) {
-    throw new AppException(
-      HttpStatus.CONFLICT,
-      ErrorCode.BOOKING_NOT_CONFIRMED,
-      `This booking is ${b.status}; only a confirmed booking can be cancelled`,
-    );
-  }
-  if (beforeDeparture && b.startsAt.getTime() <= now.getTime()) {
-    throw new AppException(
-      HttpStatus.CONFLICT,
-      ErrorCode.CANCELLATION_WINDOW_CLOSED,
-      'The flight has already departed, so this booking can no longer be cancelled',
-    );
-  }
-}
-
-function notFound(): AppException {
-  return new AppException(
-    HttpStatus.NOT_FOUND,
-    ErrorCode.NOT_FOUND,
-    'Booking not found',
-  );
-}
-
-function toDto(
-  b: FlightBookingDocument,
-  refund: RefundSummary | null = null,
-  zones: ReadonlyMap<string, string> = new Map(),
-): FlightBookingDto {
-  return {
-    id: b.id,
-    status: b.status,
-    tripType: b.tripType,
-    segments: b.segments.map((s) => ({
-      flightId: s.flightId.toHexString(),
-      cabinId: s.cabinId.toHexString(),
-      cabinClass: s.cabinClass,
-      flightNumber: s.flightNumber,
-      from: s.from,
-      to: s.to,
-      departureUtc: s.departureUtc,
-      arrivalUtc: s.arrivalUtc,
-      ...localTimes(s, zones),
-      seats: s.seats,
-      fareMinor: s.fareMinor,
-    })),
-    passengers: b.passengers.map((p) => ({
-      type: p.type,
-      firstName: p.firstName,
-      lastName: p.lastName,
-      dateOfBirth: p.dateOfBirth,
-      documentNumber: p.documentNumber,
-      extraBags: p.extraBags,
-      extraBagsWeightKg: p.extraBagsWeightKg ?? null,
-    })),
-    totalMinor: b.totalMinor,
-    currency: b.currency,
-    holdExpiresAt: b.holdExpiresAt,
-    reference: b.reference,
-    refund,
-    createdAt: b.createdAt,
-  };
 }

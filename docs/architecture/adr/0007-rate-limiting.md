@@ -29,9 +29,21 @@ in a loop. Every other route was unlimited too.
   `Retry-After` header of at most 60 seconds.
 - **`RATE_LIMIT_ENABLED`**: unset means on everywhere except `NODE_ENV=test`, because the e2e suites log in
   many times a minute from one address. `test/rate-limit.e2e-spec.ts` turns it on for its own app.
-- **`TRUST_PROXY`**: the number of reverse proxies in front of the API. Behind a proxy (a cloud deployment)
-  every request would otherwise share the proxy's IP and one limit. Unset or `0` ignores `X-Forwarded-For`,
-  so a client cannot pick a fresh address by sending that header.
+- **`TRUST_PROXY`**: which sources may report the client's address in `X-Forwarded-For`. Unset or `0` ignores
+  the header, so a client cannot pick a fresh address by sending it. A number trusts that many proxies in
+  front of the API. A comma-separated list trusts only those sources (`loopback`, `linklocal`, `uniquelocal`,
+  an IP or a CIDR range, for example `loopback,10.0.0.0/8`); this is the safer form, because a client that can
+  reach the API directly is not on the list, so its header is ignored. Express then takes the first address
+  from the right that is not trusted.
+- **The Next.js server is one of those sources.** The browser reaches the API through Next.js (the `/api`
+  rewrite, and the server-side calls of `serverApi` and `proxy.ts`), so without this every visitor of a
+  deployment would share one bucket: 10 logins a minute and 120 session lookups a minute for the whole site.
+  The rewrite already passes `X-Forwarded-For` on as received; `serverApi` and `proxy.ts` now do the same
+  (`shared/api/forwarded-for.ts`). Next.js does not add the socket address itself, so a real visitor address
+  needs an edge in front of Next.js (a load balancer or the host) that writes it; with none, the calls count
+  as the Next.js server's own, as before.
+- **Setting it is a deployment decision.** List the address of the Next.js server (or its network) in
+  `TRUST_PROXY`; do not list networks that clients can reach directly.
 
 ## Consequences
 - Counters live in memory, per API process. One instance is all Milestone 1 runs; several instances behind a

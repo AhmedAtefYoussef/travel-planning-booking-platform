@@ -28,6 +28,7 @@ function cabin(over: Partial<BookableCabin> = {}): BookableCabin {
     cabinClass: 'ECONOMY',
     fareMinor: 100_000,
     seatsAvailable: 5,
+    totalSeats: 180,
     extraBaggage: { pricePerBagMinor: 5_000, maxExtraBagsPerPassenger: 2 },
     maxKgPerBag: 23,
     unavailableReason: null,
@@ -178,9 +179,19 @@ function setup(
     refundFor: jest.fn().mockResolvedValue(null),
     summaryFor: jest.fn().mockResolvedValue(null),
   };
+  // FLT-27: no flight change exists for these bookings.
+  const noChanges = {
+    findOne: jest.fn(() => ({
+      lean: () => ({ exec: () => Promise.resolve(null) }),
+    })),
+    findOneAndUpdate: jest.fn(() => ({
+      lean: () => ({ exec: () => Promise.resolve(null) }),
+    })),
+  };
   const service = new FlightBookingsService(
     model as never,
     guards as never,
+    noChanges as never,
     connection as never,
     inventory,
     config as never,

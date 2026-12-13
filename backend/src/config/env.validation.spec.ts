@@ -25,6 +25,28 @@ describe('validateEnv (fail fast, TRVL-130)', () => {
     expect(env.PORT).toBe(3000);
   });
 
+  it.each([
+    [undefined, undefined],
+    ['0', 0],
+    ['2', 2],
+    ['loopback', 'loopback'],
+    ['loopback, 10.0.0.0/8', 'loopback,10.0.0.0/8'],
+  ])('reads TRUST_PROXY=%j as %j (ADR-0007)', (value, expected) => {
+    const env = validateEnv(
+      value === undefined ? base : { ...base, TRUST_PROXY: value },
+    );
+    expect(env.TRUST_PROXY).toBe(expected);
+  });
+
+  it.each(['-1', '1.5', 'yes', '10.0.0.0/40', 'loopback,bogus'])(
+    'refuses TRUST_PROXY=%j with a message that names the accepted forms',
+    (value) => {
+      expect(() => validateEnv({ ...base, TRUST_PROXY: value })).toThrow(
+        /TRUST_PROXY must be a number of proxies/,
+      );
+    },
+  );
+
   it('requires NODE_ENV explicitly', () => {
     const rest: Record<string, string> = { ...base };
     delete rest.NODE_ENV;
@@ -103,5 +125,55 @@ describe('PLATFORM_CURRENCY (PAY-04)', () => {
     expect(
       validateEnv({ ...base, PLATFORM_CURRENCY: code }).PLATFORM_CURRENCY,
     ).toBe(code);
+  });
+});
+
+describe('SMTP settings (GEN-01-B)', () => {
+  it('treats blank email settings as unset, as in .env.example', () => {
+    const env = validateEnv({
+      ...base,
+      SMTP_HOST: '',
+      SMTP_PORT: '',
+      SMTP_SECURE: '',
+      SMTP_USER: '',
+      SMTP_PASS: '',
+      MAIL_FROM: '',
+      APP_URL: '',
+    });
+    expect(env.SMTP_HOST).toBeUndefined();
+    expect(env.SMTP_PORT).toBeUndefined();
+    expect(env.SMTP_SECURE).toBeUndefined();
+    expect(env.MAIL_FROM).toBeUndefined();
+    expect(env.APP_URL).toBeUndefined();
+  });
+
+  it('converts a configured SMTP server', () => {
+    const env = validateEnv({
+      ...base,
+      SMTP_HOST: 'smtp.ethereal.email',
+      SMTP_PORT: '587',
+      SMTP_SECURE: 'false',
+      SMTP_USER: 'someone@ethereal.email',
+      SMTP_PASS: 'secret',
+      MAIL_FROM: 'Travel Platform <no-reply@travel.local>',
+      APP_URL: 'http://localhost:3001',
+    });
+    expect(env).toMatchObject({
+      SMTP_HOST: 'smtp.ethereal.email',
+      SMTP_PORT: 587,
+      SMTP_SECURE: false,
+      APP_URL: 'http://localhost:3001',
+    });
+  });
+
+  it('rejects a bad port, a non-boolean TLS flag and a non-URL APP_URL', () => {
+    expect(() =>
+      validateEnv({
+        ...base,
+        SMTP_PORT: '70000',
+        SMTP_SECURE: 'yes',
+        APP_URL: 'not a url',
+      }),
+    ).toThrow(/SMTP_PORT[\s\S]*SMTP_SECURE[\s\S]*APP_URL/);
   });
 });

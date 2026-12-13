@@ -1,6 +1,6 @@
 /**
  * Boots the Nest app (against a throwaway in-memory MongoDB, no credentials needed) without listening
- * and writes the OpenAPI document. CI runs this, then scripts/check-openapi.ts, on every PR.
+ * and writes the OpenAPI document. Run it, then scripts/check-openapi.ts (`npm run openapi:check`), before every PR.
  * Usage: npm run openapi:generate [-- <outFile>]
  */
 /* eslint-disable @typescript-eslint/no-require-imports */

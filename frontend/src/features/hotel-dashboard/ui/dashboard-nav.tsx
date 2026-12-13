@@ -13,6 +13,7 @@ const TABS = [
   { href: `${BASE}/rooms`, label: 'Rooms', exact: false },
   { href: `${BASE}/calendar`, label: 'Calendar', exact: false },
   { href: `${BASE}/reservations`, label: 'Reservations', exact: false },
+  { href: `${BASE}/reviews`, label: 'Reviews', exact: false },
 ] as const;
 
 /** The areas of the hotel dashboard, always one click away (GEN-15). */

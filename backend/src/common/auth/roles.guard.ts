@@ -21,6 +21,7 @@ export class RolesGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     const targets = [context.getHandler(), context.getClass()];
+    // @Public() routes skip the role check entirely (login, search, webhooks verified by signature).
     if (isPublicRoute(this.reflector, context)) return true;
 
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>(
@@ -29,6 +30,8 @@ export class RolesGuard implements CanActivate {
     );
     if (!roles || roles.length === 0) return true; // any authenticated caller
 
+    // The authentication guard ran first and set request.user; none here means a missing or invalid
+    // session, which is 401 (who are you?), not 403 (you may not).
     const user = context.switchToHttp().getRequest<Request>().user;
     if (!user) {
       throw new AppException(
@@ -37,6 +40,7 @@ export class RolesGuard implements CanActivate {
         'Authentication required',
       );
     }
+    // Signed in but the wrong role: 403. The role comes from the verified session, never from the body.
     if (!roles.includes(user.role)) {
       throw new AppException(
         HttpStatus.FORBIDDEN,

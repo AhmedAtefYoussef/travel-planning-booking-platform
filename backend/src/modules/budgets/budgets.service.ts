@@ -4,12 +4,16 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { isOwner } from '../../common/auth/access';
 import type { AuthUser } from '../../common/auth/auth.types';
+import { BookingStatus, BookingType } from '../../common/contracts';
 import {
   CURRENCY_SERVICE,
+  LINKABLE_BOOKINGS,
   REFERENCE_SERVICE,
 } from '../../common/contracts/tokens';
 import type {
   CurrencyService,
+  LinkableBooking,
+  LinkableBookings,
   ReferenceService,
 } from '../../common/contracts/services.contract';
 import {
@@ -34,9 +38,10 @@ import { UsersService } from '../users';
 import {
   emptyByCategory,
   groupBudgetItems,
-  INTERCITY_TRANSPORT,
   SUMMARY_CATEGORIES,
-  type BudgetItem,
+  entryUpdateSet,
+  summaryItems,
+  transportUpdateSet,
 } from './budget-rules';
 import type {
   BudgetEntryDto,
@@ -45,11 +50,14 @@ import type {
   CreateBudgetEntryDto,
   CreateTransportCostDto,
   DayTotalDto,
+  LinkBookingDto,
+  LinkedBookingDto,
   RateUsedDto,
   TransportCostDto,
   UpdateBudgetEntryDto,
   UpdateTransportCostDto,
 } from './dto/budget.dto';
+import { LinkedBookingType } from './dto/budget.dto';
 import { BudgetCategory, BudgetEntry } from './schemas/budget-entry.schema';
 import { TransportCost, TransportMode } from './schemas/transport-cost.schema';
 
@@ -75,7 +83,8 @@ const ITINERARY_NOT_FOUND = 'Itinerary not found';
  * Itinerary budgets (ITN-14), intercity transport costs (ITN-16) and the converted budget summary
  * (ITN-18). Only the itinerary's owner adds, edits or deletes amounts (ACC-11); a private itinerary
  * answers 404 to anyone else, exactly like an unknown id. Amounts are stored in the currency the user
- * chose and converted only for display (PAY-04), with the newest cached daily rate.
+ * chose and converted only for display (PAY-04), with the newest cached daily rate. Every write also bumps
+ * the itinerary's `updatedAt` (ITN-03).
  */
 @Injectable()
 export class BudgetsService {
@@ -89,6 +98,7 @@ export class BudgetsService {
     private readonly users: UsersService,
     @Inject(CURRENCY_SERVICE) private readonly currency: CurrencyService,
     @Inject(REFERENCE_SERVICE) private readonly reference: ReferenceService,
+    @Inject(LINKABLE_BOOKINGS) private readonly bookings: LinkableBookings,
     private readonly config: ConfigService<EnvironmentVariables, true>,
   ) {}
 
@@ -109,6 +119,7 @@ export class BudgetsService {
       currency: dto.currency,
       note: dto.note ?? '',
     });
+    await this.touchItinerary(itinerary._id);
     return toEntryDto(entry);
   }
 
@@ -118,18 +129,9 @@ export class BudgetsService {
     dto: UpdateBudgetEntryDto,
   ): Promise<BudgetEntryDto> {
     const entry = await this.loadEntry(user, id);
+    assertEditableAmount(entry.bookingId, dto);
     if (dto.currency !== undefined) await this.assertCurrency(dto.currency);
-    // Built field by field from validated values (never the raw body), so no operator can reach the query.
-    const set: Partial<BudgetEntry> = {};
-    if (dto.category !== undefined) {
-      set.category = Object.values(BudgetCategory).find(
-        (c) => c === dto.category,
-      );
-    }
-    if (dto.amountMinor !== undefined)
-      set.amountMinor = Number(dto.amountMinor);
-    if (dto.currency !== undefined) set.currency = String(dto.currency);
-    if (dto.note !== undefined) set.note = String(dto.note);
+    const set = entryUpdateSet(dto);
     const updated = await this.entries
       .findOneAndUpdate(
         { _id: entry._id },
@@ -139,12 +141,14 @@ export class BudgetsService {
       .lean<EntryLike>()
       .exec();
     if (!updated) throw notFound('Budget entry not found');
+    await this.touchItinerary(entry.itineraryId);
     return toEntryDto(updated);
   }
 
   async removeEntry(user: AuthUser, id: string): Promise<void> {
     const entry = await this.loadEntry(user, id);
     await this.entries.deleteOne({ _id: entry._id }).exec();
+    await this.touchItinerary(entry.itineraryId);
   }
 
   async addTransport(
@@ -165,6 +169,7 @@ export class BudgetsService {
       amountMinor: dto.amountMinor,
       currency: dto.currency,
     });
+    await this.touchItinerary(itinerary._id);
     return toTransportDto(cost);
   }
 
@@ -183,25 +188,9 @@ export class BudgetsService {
       cost.itineraryId.toHexString(),
       'Transport cost not found',
     );
-    if (dto.dayId !== undefined) this.assertDay(itinerary, dto.dayId, 'dayId');
-    if (dto.fromCityId !== undefined || dto.toCityId !== undefined) {
-      await this.assertRoute(
-        dto.fromCityId ?? cost.fromCityId,
-        dto.toCityId ?? cost.toCityId,
-      );
-    }
-    if (dto.currency !== undefined) await this.assertCurrency(dto.currency);
-    // Built field by field from validated values (never the raw body), so no operator can reach the query.
-    const set: Partial<TransportCost> = {};
-    if (dto.dayId !== undefined) set.dayId = new Types.ObjectId(dto.dayId);
-    if (dto.mode !== undefined) {
-      set.mode = Object.values(TransportMode).find((m) => m === dto.mode);
-    }
-    if (dto.fromCityId !== undefined) set.fromCityId = String(dto.fromCityId);
-    if (dto.toCityId !== undefined) set.toCityId = String(dto.toCityId);
-    if (dto.amountMinor !== undefined)
-      set.amountMinor = Number(dto.amountMinor);
-    if (dto.currency !== undefined) set.currency = String(dto.currency);
+    assertEditableAmount(cost.bookingId, dto);
+    await this.validateTransportUpdate(itinerary, cost, dto);
+    const set = transportUpdateSet(dto);
     const updated = await this.transports
       .findOneAndUpdate(
         { _id: cost._id },
@@ -211,7 +200,24 @@ export class BudgetsService {
       .lean<TransportLike>()
       .exec();
     if (!updated) throw notFound('Transport cost not found');
+    await this.touchItinerary(itinerary._id);
     return toTransportDto(updated);
+  }
+
+  /** ITN-16: checks only the fields an edit changes (day of this itinerary, known route, supported currency). */
+  private async validateTransportUpdate(
+    itinerary: ItineraryLike,
+    cost: TransportLike,
+    dto: UpdateTransportCostDto,
+  ): Promise<void> {
+    if (dto.dayId !== undefined) this.assertDay(itinerary, dto.dayId, 'dayId');
+    if (dto.fromCityId !== undefined || dto.toCityId !== undefined) {
+      await this.assertRoute(
+        dto.fromCityId ?? cost.fromCityId,
+        dto.toCityId ?? cost.toCityId,
+      );
+    }
+    if (dto.currency !== undefined) await this.assertCurrency(dto.currency);
   }
 
   async removeTransport(user: AuthUser, id: string): Promise<void> {
@@ -220,12 +226,95 @@ export class BudgetsService {
       .lean<TransportLike>()
       .exec();
     if (!cost) throw notFound('Transport cost not found');
-    await this.loadOwned(
+    const itinerary = await this.loadOwned(
       user,
       cost.itineraryId.toHexString(),
       'Transport cost not found',
     );
     await this.transports.deleteOne({ _id: cost._id }).exec();
+    await this.touchItinerary(itinerary._id);
+  }
+
+  /**
+   * ITN-27: links one of the caller's Confirmed (or Completed) bookings to a day of their itinerary,
+   * feeding the budget. A flight becomes an intercity transport cost (ITN-16) from the outbound leg's
+   * departure city to its arrival city; a hotel stay becomes an ACCOMMODATION budget entry (ITN-14).
+   * Both keep the booking's total and currency, so the summary (ITN-18) converts them like any amount.
+   * Someone else's booking answers 404 like an unknown one (ACC-11); a booking is linked once (409).
+   */
+  async linkBooking(
+    user: AuthUser,
+    itineraryId: string,
+    dto: LinkBookingDto,
+  ): Promise<LinkedBookingDto> {
+    const itinerary = await this.loadOwned(user, itineraryId);
+    this.assertDay(itinerary, dto.dayId, 'dayId');
+    const type =
+      dto.type === LinkedBookingType.Flight
+        ? BookingType.Flight
+        : BookingType.Hotel;
+    const booking = await this.bookings.findOwned(user.id, type, dto.bookingId);
+    if (!booking) throw notFound('Booking not found');
+    if (
+      booking.status !== BookingStatus.Confirmed &&
+      booking.status !== BookingStatus.Completed
+    ) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCode.BOOKING_NOT_CONFIRMED,
+        'Only a Confirmed or Completed booking can be linked to an itinerary',
+      );
+    }
+    const linked = {
+      itineraryId: itinerary._id,
+      bookingId: new Types.ObjectId(booking.id),
+    };
+    const [inEntries, inTransports] = await Promise.all([
+      this.entries.exists(linked).exec(),
+      this.transports.exists(linked).exec(),
+    ]);
+    if (inEntries || inTransports) throw alreadyLinked();
+    const dayId = new Types.ObjectId(dto.dayId);
+    try {
+      if (type === BookingType.Flight) {
+        const route = await this.flightRoute(booking);
+        const cost = await this.transports.create({
+          ...linked,
+          dayId,
+          mode: TransportMode.Flight,
+          fromCityId: route.fromCityId,
+          toCityId: route.toCityId,
+          amountMinor: booking.totalMinor,
+          currency: booking.currency,
+        });
+        await this.touchItinerary(itinerary._id);
+        return {
+          type: dto.type,
+          bookingId: booking.id,
+          transportCost: toTransportDto(cost),
+          budgetEntry: null,
+        };
+      }
+      const entry = await this.entries.create({
+        ...linked,
+        dayId,
+        category: BudgetCategory.Accommodation,
+        amountMinor: booking.totalMinor,
+        currency: booking.currency,
+        note: hotelNote(booking),
+      });
+      await this.touchItinerary(itinerary._id);
+      return {
+        type: dto.type,
+        bookingId: booking.id,
+        transportCost: null,
+        budgetEntry: toEntryDto(entry),
+      };
+    } catch (error) {
+      // Two requests linking the same booking at once: the unique index lets only one through.
+      if ((error as { code?: number }).code === 11000) throw alreadyLinked();
+      throw error;
+    }
   }
 
   /** ITN-14: the itinerary's budget entries, oldest first, 10 per page (GEN-05). Same read access as the summary. */
@@ -290,27 +379,12 @@ export class BudgetsService {
         .exec(),
     ]);
 
-    const platform = this.config.get('PLATFORM_CURRENCY', { infer: true });
-    const items: BudgetItem[] = [
-      ...entries.map((e) => ({
-        dayId: e.dayId.toHexString(),
-        category: e.category,
-        amountMinor: e.amountMinor,
-        currency: e.currency,
-      })),
-      ...activities.map((a) => ({
-        dayId: a.dayId.toHexString(),
-        category: BudgetCategory.Activities,
-        amountMinor: a.costMinor ?? 0,
-        currency: a.currency ?? platform,
-      })),
-      ...transports.map((t) => ({
-        dayId: t.dayId.toHexString(),
-        category: INTERCITY_TRANSPORT,
-        amountMinor: t.amountMinor,
-        currency: t.currency,
-      })),
-    ];
+    const items = summaryItems(
+      entries,
+      transports,
+      activities,
+      this.config.get('PLATFORM_CURRENCY', { infer: true }),
+    );
 
     const days = [...itinerary.days].sort((a, b) => a.order - b.order);
     const byDay = new Map<string, DayTotalDto>(
@@ -368,6 +442,20 @@ export class BudgetsService {
         : null,
       rates: rateList,
     };
+  }
+
+  /**
+   * ITN-03: a budget entry or transport cost change counts as an edit of its itinerary, so it moves up
+   * the "most recently updated" list. Sets `updatedAt` alone and leaves the rest of the document as is.
+   */
+  private async touchItinerary(itineraryId: Types.ObjectId): Promise<void> {
+    await this.itineraries
+      .updateOne(
+        { _id: itineraryId },
+        { $set: { updatedAt: new Date() } },
+        { timestamps: false },
+      )
+      .exec();
   }
 
   /** The caller's own itinerary; anyone else gets 404, like an unknown id (ACC-11). */
@@ -457,6 +545,24 @@ export class BudgetsService {
     if (errors.length) throw new ValidationFailedException(errors);
   }
 
+  /** ITN-27: the cities of a flight booking's outbound leg, from the reference airports (GEN-06). */
+  private async flightRoute(
+    booking: LinkableBooking,
+  ): Promise<{ fromCityId: string; toCityId: string }> {
+    const [from, to] = await Promise.all([
+      this.reference.getAirport(booking.fromAirport ?? ''),
+      this.reference.getAirport(booking.toAirport ?? ''),
+    ]);
+    if (!from || !to) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCode.CONFLICT,
+        "The booking's airports are not in the reference data",
+      );
+    }
+    return { fromCityId: from.cityId, toCityId: to.cityId };
+  }
+
   private async assertCurrency(code: string): Promise<void> {
     const supported = await this.currency.supportedCurrencies();
     if (!supported.includes(code)) {
@@ -476,6 +582,35 @@ export class BudgetsService {
       this.config.get('PLATFORM_CURRENCY', { infer: true })
     );
   }
+}
+
+function alreadyLinked(): AppException {
+  return new AppException(
+    HttpStatus.CONFLICT,
+    ErrorCode.BOOKING_ALREADY_LINKED,
+    'This booking is already linked to this itinerary',
+  );
+}
+
+/** ITN-27: a linked row's amount and currency are the booking's; delete the row to unlink it instead. */
+function assertEditableAmount(
+  bookingId: Types.ObjectId | null | undefined,
+  dto: { amountMinor?: number; currency?: string },
+): void {
+  if (!bookingId) return;
+  if (dto.amountMinor === undefined && dto.currency === undefined) return;
+  throw new AppException(
+    HttpStatus.CONFLICT,
+    ErrorCode.LINKED_BOOKING_READ_ONLY,
+    'The amount and currency come from the linked booking; delete this row to unlink it',
+  );
+}
+
+/** ITN-27: the note of a linked hotel stay, e.g. "Nile Hotel, 3 nights (2027-03-01 to 2027-03-04)". */
+function hotelNote(booking: LinkableBooking): string {
+  const nights = booking.nights ?? 0;
+  const note = `${booking.hotelName ?? 'Hotel'}, ${nights} night${nights === 1 ? '' : 's'} (${booking.checkIn ?? ''} to ${booking.checkOut ?? ''})`;
+  return note.slice(0, 200);
 }
 
 function notFound(message: string): AppException {
@@ -517,6 +652,7 @@ function toEntryDto(e: EntryLike): BudgetEntryDto {
     amountMinor: e.amountMinor,
     currency: e.currency,
     note: e.note ?? '',
+    bookingId: e.bookingId ? e.bookingId.toHexString() : null,
   };
 }
 
@@ -530,5 +666,6 @@ function toTransportDto(t: TransportLike): TransportCostDto {
     toCityId: t.toCityId,
     amountMinor: t.amountMinor,
     currency: t.currency,
+    bookingId: t.bookingId ? t.bookingId.toHexString() : null,
   };
 }

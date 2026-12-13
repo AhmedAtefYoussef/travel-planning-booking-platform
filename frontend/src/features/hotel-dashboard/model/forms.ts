@@ -173,3 +173,17 @@ export function refundFor(
     .sort((a, b) => b.daysBefore - a.daysBefore)[0];
   return applicable ? applicable.refundPercent : 0;
 }
+
+// HTL-26 review replies --------------------------------------------------------------------------
+
+/** The API's ReplyToReviewDto limit (the same as a review's text). */
+export const MAX_REPLY_TEXT = 1000;
+
+export const replySchema = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(1, 'Write a reply first.')
+    .max(MAX_REPLY_TEXT, `Use at most ${MAX_REPLY_TEXT} characters.`),
+});
+export type ReplyInput = z.input<typeof replySchema>;

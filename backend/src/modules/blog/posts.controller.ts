@@ -51,6 +51,7 @@ import {
   PostDto,
   PostSummaryDto,
   UpdatePostDto,
+  AttachItineraryDto,
 } from './dto/post.dto';
 import { LikesService } from './likes.service';
 import { PostsService } from './posts.service';
@@ -187,6 +188,39 @@ export class PostsController {
     @Body() dto: UpdatePostDto,
   ): Promise<PostDto> {
     return this.posts.update(user, id, dto);
+  }
+
+  @Patch(':id/itinerary')
+  @Roles(Role.User)
+  @ApiOperation({
+    summary:
+      'BLG-13 Author attaches one of their itineraries to a post (bonus)',
+    description:
+      "Send an itineraryId of one of the author's own itineraries to attach it, or null to detach it. Only the author may do this; someone else's itinerary is refused with 400 on itineraryId.",
+  })
+  @ApiParam(POST_ID_PARAM)
+  @ApiBody({
+    type: AttachItineraryDto,
+    examples: {
+      attach: {
+        summary: 'Attach an itinerary',
+        value: { itineraryId: '665f1c2b9b1e8a0012345678' },
+      },
+      detach: { summary: 'Detach it', value: { itineraryId: null } },
+      invalid: {
+        summary: 'Invalid: not an id',
+        value: { itineraryId: 'cairo-trip' },
+      },
+    },
+  })
+  @ApiOkResponse({ type: PostDto })
+  @ApiErrorResponses(400, 404)
+  attachItinerary(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: AttachItineraryDto,
+  ): Promise<PostDto> {
+    return this.posts.attachItinerary(user, id, dto.itineraryId);
   }
 
   @Delete(':id')

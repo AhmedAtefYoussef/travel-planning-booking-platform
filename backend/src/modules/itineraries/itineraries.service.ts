@@ -39,6 +39,8 @@ import {
   ItineraryVisibility,
 } from './schemas/itinerary.schema';
 import { runInTransaction } from '../../common/utils/transaction';
+import { canPrint, renderTextPdf } from '../../common/pdf/text-pdf';
+import { itineraryPdfFilename, itineraryPdfLines } from './itinerary-pdf';
 
 const EDITABLE_FIELDS = [
   'title',
@@ -113,6 +115,23 @@ export class ItinerariesService {
   /** ITN-03: full details of one of the caller's itineraries. */
   async getMine(user: AuthUser, id: string): Promise<ItineraryDto> {
     return this.toDetail(await this.loadOwned(user, id));
+  }
+
+  /**
+   * ITN-28: one of the caller's itineraries as a PDF: the same details as ITN-03 (days, cities, notes,
+   * activities) plus the per-city budget subtotals. Read-only.
+   */
+  async exportPdf(
+    user: AuthUser,
+    id: string,
+  ): Promise<{ filename: string; pdf: Buffer }> {
+    const itinerary = await this.getMine(user, id);
+    const exportedOn = new Date().toISOString().slice(0, 10);
+    const pdf = await renderTextPdf(
+      itineraryPdfLines(itinerary, canPrint, exportedOn),
+      { Title: 'Itinerary', Subject: 'Travel itinerary' },
+    );
+    return { filename: itineraryPdfFilename(itinerary), pdf };
   }
 
   /**

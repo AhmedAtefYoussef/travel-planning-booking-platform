@@ -94,6 +94,14 @@ export function LoginForm() {
           />
         )}
       </FormField>
+      <p className="-mt-2 text-right text-sm">
+        <Link
+          className="font-medium text-primary underline-offset-4 hover:underline"
+          href={ROUTES.forgotPassword}
+        >
+          Forgot your password?
+        </Link>
+      </p>
       <Button type="submit" disabled={isSubmitting || leaving}>
         {isSubmitting || leaving ? <Spinner label="Signing in" /> : null}
         Log in

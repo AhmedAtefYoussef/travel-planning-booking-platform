@@ -47,7 +47,12 @@ describe('BLG-08 tags', () => {
 });
 
 describe('BLG-01 post fields', () => {
-  const valid = { title: 'A week in Cairo', body: 'Day one.', tags: [] };
+  const valid = {
+    title: 'A week in Cairo',
+    body: 'Day one.',
+    tags: [],
+    itineraryId: '',
+  };
 
   it('accepts a title and body, trimming them', () => {
     expect(postSchema.parse({ ...valid, title: '  Hi  ' }).title).toBe('Hi');

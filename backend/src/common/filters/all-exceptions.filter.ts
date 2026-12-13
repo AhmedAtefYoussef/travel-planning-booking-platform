@@ -67,72 +67,21 @@ export class AllExceptionsFilter implements ExceptionFilter {
     res.status(n.status).json(body);
   }
 
+  /**
+   * Maps any thrown value to status, code, message and field errors (GEN-02). The first matching
+   * kind wins; unknown errors become a generic 500 so internals never leak.
+   */
   normalize(exception: unknown): Normalized {
-    if (exception instanceof AppException) {
-      return {
-        status: exception.getStatus(),
-        code: exception.code,
-        message: exception.message,
-        fieldErrors: exception.fieldErrors,
-      };
-    }
-
-    if (exception instanceof HttpException) {
-      const status = exception.getStatus();
-      return {
-        status,
-        code:
-          DEFAULT_CODES[status] ??
-          (status >= 500 ? ErrorCode.INTERNAL_ERROR : ErrorCode.BAD_REQUEST),
-        message: status >= 500 ? 'Internal server error' : messageOf(exception),
-      };
-    }
-
-    if (isDuplicateKeyError(exception)) {
-      const fields = Object.keys(
-        exception.keyValue ?? exception.keyPattern ?? {},
-      );
-      return {
-        status: HttpStatus.CONFLICT,
-        code: ErrorCode.DUPLICATE_KEY,
-        message: fields.length
-          ? `A record with this ${fields.join(', ')} already exists`
-          : 'A record with these values already exists',
-        fieldErrors: fields.map((field) => ({
-          field,
-          message: `${field} already exists`,
-        })),
-      };
-    }
-
+    if (exception instanceof AppException) return fromApp(exception);
+    if (exception instanceof HttpException) return fromHttp(exception);
+    if (isDuplicateKeyError(exception)) return fromDuplicateKey(exception);
     if (exception instanceof MongooseError.CastError) {
       // Usually an unvalidated id from the client; logged because it can also hide a server-side bug.
       this.logger.warn(`CastError on ${exception.path}: ${exception.kind}`);
-      return {
-        status: HttpStatus.BAD_REQUEST,
-        code:
-          exception.kind === 'ObjectId'
-            ? ErrorCode.INVALID_ID
-            : ErrorCode.BAD_REQUEST,
-        message: `Invalid value for ${exception.path}`,
-        fieldErrors: [
-          { field: exception.path, message: `${exception.path} is invalid` },
-        ],
-      };
+      return fromCastError(exception);
     }
-
-    if (exception instanceof MongooseError.ValidationError) {
-      return {
-        status: HttpStatus.BAD_REQUEST,
-        code: ErrorCode.VALIDATION_FAILED,
-        message: 'Validation failed',
-        fieldErrors: Object.entries(exception.errors).map(([field, err]) => ({
-          field,
-          message: err.message,
-        })),
-      };
-    }
-
+    if (exception instanceof MongooseError.ValidationError)
+      return fromMongooseValidation(exception);
     if (exception instanceof InvalidInputError) {
       return {
         status: HttpStatus.BAD_REQUEST,
@@ -140,28 +89,96 @@ export class AllExceptionsFilter implements ExceptionFilter {
         message: exception.message,
       };
     }
-
     // Errors raised by Express middleware before Nest routing (malformed JSON, body too large).
-    if (isClientHttpError(exception)) {
-      const status = exception.status;
-      return {
-        status,
-        code: DEFAULT_CODES[status] ?? ErrorCode.BAD_REQUEST,
-        message:
-          exception.type === 'entity.parse.failed'
-            ? 'Malformed JSON request body'
-            : exception.type === 'entity.too.large'
-              ? 'Request body is too large'
-              : 'Bad request',
-      };
-    }
-
+    if (isClientHttpError(exception)) return fromClientHttp(exception);
     return {
       status: HttpStatus.INTERNAL_SERVER_ERROR,
       code: ErrorCode.INTERNAL_ERROR,
       message: 'Internal server error',
     };
   }
+}
+
+function fromApp(exception: AppException): Normalized {
+  return {
+    status: exception.getStatus(),
+    code: exception.code,
+    message: exception.message,
+    fieldErrors: exception.fieldErrors,
+  };
+}
+
+/** Nest HttpExceptions: 5xx messages are hidden, others keep their own text. */
+function fromHttp(exception: HttpException): Normalized {
+  const status = exception.getStatus();
+  return {
+    status,
+    code:
+      DEFAULT_CODES[status] ??
+      (status >= 500 ? ErrorCode.INTERNAL_ERROR : ErrorCode.BAD_REQUEST),
+    message: status >= 500 ? 'Internal server error' : messageOf(exception),
+  };
+}
+
+/** MongoDB E11000 -> 409 DUPLICATE_KEY naming the fields. */
+function fromDuplicateKey(exception: DuplicateKeyError): Normalized {
+  const fields = Object.keys(exception.keyValue ?? exception.keyPattern ?? {});
+  return {
+    status: HttpStatus.CONFLICT,
+    code: ErrorCode.DUPLICATE_KEY,
+    message: fields.length
+      ? `A record with this ${fields.join(', ')} already exists`
+      : 'A record with these values already exists',
+    fieldErrors: fields.map((field) => ({
+      field,
+      message: `${field} already exists`,
+    })),
+  };
+}
+
+function fromCastError(exception: MongooseError.CastError): Normalized {
+  return {
+    status: HttpStatus.BAD_REQUEST,
+    code:
+      exception.kind === 'ObjectId'
+        ? ErrorCode.INVALID_ID
+        : ErrorCode.BAD_REQUEST,
+    message: `Invalid value for ${exception.path}`,
+    fieldErrors: [
+      { field: exception.path, message: `${exception.path} is invalid` },
+    ],
+  };
+}
+
+function fromMongooseValidation(
+  exception: MongooseError.ValidationError,
+): Normalized {
+  return {
+    status: HttpStatus.BAD_REQUEST,
+    code: ErrorCode.VALIDATION_FAILED,
+    message: 'Validation failed',
+    fieldErrors: Object.entries(exception.errors).map(([field, err]) => ({
+      field,
+      message: err.message,
+    })),
+  };
+}
+
+/** Body-parser errors: malformed JSON and oversized bodies get their own messages. */
+function fromClientHttp(exception: {
+  status: number;
+  type?: string;
+}): Normalized {
+  const status = exception.status;
+  const messages = new Map([
+    ['entity.parse.failed', 'Malformed JSON request body'],
+    ['entity.too.large', 'Request body is too large'],
+  ]);
+  return {
+    status,
+    code: DEFAULT_CODES[status] ?? ErrorCode.BAD_REQUEST,
+    message: messages.get(exception.type ?? '') ?? 'Bad request',
+  };
 }
 
 function messageOf(exception: HttpException): string {

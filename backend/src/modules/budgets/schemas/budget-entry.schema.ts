@@ -52,6 +52,13 @@ export class BudgetEntry {
   @Prop({ type: String, default: '', trim: true, maxlength: 200 })
   note!: string;
 
+  /**
+   * ITN-27: the hotel reservation this row was created from, or null for an amount the user typed. Its amount
+   * and currency come from the booking and cannot be edited; deleting the row unlinks the booking.
+   */
+  @Prop({ type: MongooseSchema.Types.ObjectId, default: null })
+  bookingId!: Types.ObjectId | null;
+
   createdAt!: Date;
   updatedAt!: Date;
 }
@@ -59,3 +66,11 @@ export class BudgetEntry {
 export type BudgetEntryDocument = HydratedDocument<BudgetEntry>;
 export const BudgetEntrySchema = SchemaFactory.createForClass(BudgetEntry);
 BudgetEntrySchema.index({ itineraryId: 1, dayId: 1 });
+// ITN-27: a booking is linked to an itinerary at most once.
+BudgetEntrySchema.index(
+  { itineraryId: 1, bookingId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { bookingId: { $type: 'objectId' } },
+  },
+);

@@ -5,9 +5,11 @@ import {
   sectionFor,
   withNext,
 } from '@/features/auth';
+import { landingAfterLogin } from '@/features/account';
 import { readServerEnv } from '@/shared/config/env';
 import { MAX_PROXY_BODY_BYTES } from '@/shared/config/upload-limits';
 import type { UserProfile } from '@/shared/api/types';
+import { forwardedFor } from '@/shared/api/forwarded-for';
 
 /**
  * Route protection that runs before rendering, so the browser gets real HTTP statuses: a 307 to sign
@@ -20,6 +22,9 @@ import type { UserProfile } from '@/shared/api/types';
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   if (pathname.startsWith('/api/')) return limitRequestBody(request);
+  if (pathname === '/login' || pathname === '/register') {
+    return (await signedInAwayFromSignIn(request)) ?? NextResponse.next();
+  }
   const section = sectionFor(pathname);
   if (!section) return (await missingResource(request)) ?? NextResponse.next();
 
@@ -44,6 +49,25 @@ export async function proxy(request: NextRequest) {
     return notFoundResponse(request);
   }
   return (await missingResource(request)) ?? NextResponse.next();
+}
+
+/**
+ * ACC-04 / ACC-10: someone who is already signed in has nothing to do on the log-in or register page, so
+ * they are sent on before it renders (to `?next=` or their role's home page, like after a login). The
+ * page's own check stays as a fallback. A guest, an expired cookie or an unreachable API gets the page.
+ */
+async function signedInAwayFromSignIn(request: NextRequest) {
+  if (!request.cookies.has('access_token')) return undefined;
+  const user = await currentUser(request);
+  if (user === 'unauthenticated' || user === 'unavailable') return undefined;
+  return redirectTo(
+    request,
+    landingAfterLogin({
+      next: request.nextUrl.searchParams.get('next'),
+      role: user.role,
+      mustChangePassword: user.mustChangePassword,
+    }),
+  );
 }
 
 /**
@@ -79,7 +103,10 @@ async function missingResource(request: NextRequest) {
     if (!MONGO_ID.test(id)) return notFoundResponse(request);
     try {
       const res = await fetch(`${readServerEnv().BACKEND_URL}${api}${id}`, {
-        headers: { cookie: request.headers.get('cookie') ?? '' },
+        headers: {
+          cookie: request.headers.get('cookie') ?? '',
+          ...forwardedFor(request.headers.get('x-forwarded-for')),
+        },
         cache: 'no-store',
         // A slow API must not hold up the page: on timeout the page renders as before.
         signal: AbortSignal.timeout(PRECHECK_TIMEOUT_MS),
@@ -134,7 +161,10 @@ async function currentUser(
 ): Promise<UserProfile | 'unauthenticated' | 'unavailable'> {
   try {
     const res = await fetch(`${readServerEnv().BACKEND_URL}/api/auth/me`, {
-      headers: { cookie: request.headers.get('cookie') ?? '' },
+      headers: {
+        cookie: request.headers.get('cookie') ?? '',
+        ...forwardedFor(request.headers.get('x-forwarded-for')),
+      },
       cache: 'no-store',
     });
     if (res.status === 401 || res.status === 403) return 'unauthenticated';
@@ -151,6 +181,8 @@ function redirectTo(request: NextRequest, path: string) {
 
 export const config = {
   matcher: [
+    '/login',
+    '/register',
     '/account/:path*',
     '/admin/:path*',
     '/bookings/:path*',

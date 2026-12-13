@@ -56,15 +56,50 @@ export class HotelSearchService implements HotelsSearch {
     return this.find(query);
   }
 
+  /**
+   * HTL-11/HTL-12: validate, load the active hotels of the place that can be held, keep those that
+   * fit the request and the price and rating filters, sort and return one page of 10 (GEN-05).
+   */
   async find(
     query: HotelSearchQueryDto | HotelSearchQuery,
   ): Promise<Page<HotelSearchResultDto>> {
     const where = placeOf(query);
-    const { minPriceMinor, maxPriceMinor, minRating } = checkFilters(query);
+    const filters = checkFilters(query);
     const nights = checkStay(query);
     // A quick bound before any hotel is read; each hotel's own local date is checked below.
     if (query.checkIn < todayIn(EARLIEST_ZONE)) throw pastCheckIn();
 
+    const open = await this.openHotels(where, query.checkIn);
+    const ids = open.map((h) => h._id);
+    const [free, ratings] = await Promise.all([
+      this.details.freeRoomsOf(ids, nights),
+      this.details.visibleRatings(ids),
+    ]);
+    const results: HotelSearchResultDto[] = [];
+    for (const hotel of open) {
+      const id = hotel._id.toHexString();
+      const result = toSearchResult(
+        hotel,
+        free.get(id) ?? [],
+        ratings.get(id)?.avg ?? null,
+        query,
+        nights.length,
+        filters,
+      );
+      if (result) results.push(result);
+    }
+    results.sort(comparatorFor(query.sort));
+    return pageOf(results, query.page ?? 1);
+  }
+
+  /**
+   * Active hotels of the city or country whose city has a time zone (a hotel without one cannot be
+   * held, 503, so it is not offered) and whose local "today" is not after checkIn (HTL-11).
+   */
+  private async openHotels(
+    where: { cityId?: string; countryCode?: string },
+    checkIn: string,
+  ): Promise<HotelLean[]> {
     const hotels = await this.hotelModel
       .find(
         { ...where, ...ACTIVE_PROVIDER_FILTER },
@@ -72,7 +107,6 @@ export class HotelSearchService implements HotelsSearch {
       )
       .lean<HotelLean[]>()
       .exec();
-    // A hotel whose city has no time zone cannot be held (503), so it is not offered at all.
     const zones = await this.hotels.timeZonesOf([
       ...new Set(hotels.map((h) => h.cityId)),
     ]);
@@ -87,70 +121,97 @@ export class HotelSearchService implements HotelsSearch {
         `Hotel search skipped ${hotels.length - zoned.length} hotel(s) in cities without a time zone: ${cityIds.join(', ')}`,
       );
     }
-    const startsOk = checkInNotPast(zoned, zones, query.checkIn);
+    const startsOk = checkInNotPast(zoned, zones, checkIn);
     const open = zoned.filter((h) => startsOk.has(h.cityId));
     if (where.cityId && zoned.length > 0 && open.length === 0) {
       throw pastCheckIn();
     }
-
-    const ids = open.map((h) => h._id);
-    const [free, ratings] = await Promise.all([
-      this.details.freeRoomsOf(ids, nights),
-      this.details.visibleRatings(ids),
-    ]);
-    const results: HotelSearchResultDto[] = [];
-    for (const hotel of open) {
-      const rooms = free.get(hotel._id.toHexString()) ?? [];
-      // HTL-11: the hotel must be able to satisfy the whole request (rooms and guests).
-      const perNight = cheapestFit(rooms, query.rooms, query.guests);
-      if (perNight === null) continue;
-      // HTL-12: the price of the cheapest qualifying room, inclusive bounds (see cheapestQualifyingRoom).
-      const roomPerNight = cheapestQualifyingRoom(
-        rooms,
-        query.rooms,
-        query.guests,
-      ) as number;
-      if (minPriceMinor !== undefined && roomPerNight < minPriceMinor) continue;
-      if (maxPriceMinor !== undefined && roomPerNight > maxPriceMinor) continue;
-      const rating = ratings.get(hotel._id.toHexString())?.avg ?? null;
-      // HTL-12: unrated hotels are excluded when a rating filter is set.
-      if (minRating !== undefined && (rating === null || rating < minRating)) {
-        continue;
-      }
-      results.push({
-        hotelId: hotel._id.toHexString(),
-        name: hotel.name,
-        cityId: hotel.cityId,
-        countryCode: hotel.countryCode,
-        starClass: hotel.starClass ?? null,
-        photo: hotel.photos?.[0] ?? null,
-        averageRating: rating,
-        fromPricePerNightMinor: perNight,
-        fromPriceMinor: perNight * nights.length,
-        cheapestRoomPerNight: roomPerNight,
-        freeRooms: rooms.length,
-      });
-    }
-    // HTL-12: price sort uses the cheapest qualifying room's nightly price (always set here).
-    const roomPrice = (r: HotelSearchResultDto) =>
-      r.cheapestRoomPerNight ?? r.fromPricePerNightMinor;
-    const byPrice = (a: HotelSearchResultDto, b: HotelSearchResultDto) =>
-      roomPrice(a) - roomPrice(b) || a.name.localeCompare(b.name);
-    results.sort(
-      query.sort === 'rating'
-        ? (a, b) =>
-            (b.averageRating ?? -1) - (a.averageRating ?? -1) || byPrice(a, b)
-        : byPrice,
-    );
-    const page = query.page ?? 1;
-    return {
-      items: results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-      page,
-      limit: PAGE_SIZE,
-      total: results.length,
-      totalPages: Math.ceil(results.length / PAGE_SIZE),
-    };
+    return open;
   }
+}
+
+interface SearchFilters {
+  minPriceMinor?: number;
+  maxPriceMinor?: number;
+  minRating?: number;
+}
+
+/**
+ * One hotel's result row, or null when it cannot satisfy the request (HTL-11: rooms and guests) or
+ * falls outside the HTL-12 filters: the cheapest qualifying room's nightly price within the inclusive
+ * bounds, and the visible average rating at least minRating (unrated hotels are excluded when a
+ * rating filter is set).
+ */
+function toSearchResult(
+  hotel: HotelLean,
+  rooms: FreeRoom[],
+  rating: number | null,
+  query: { rooms: number; guests: number },
+  nightCount: number,
+  filters: SearchFilters,
+): HotelSearchResultDto | null {
+  const perNight = cheapestFit(rooms, query.rooms, query.guests);
+  if (perNight === null) return null;
+  const roomPerNight = cheapestQualifyingRoom(
+    rooms,
+    query.rooms,
+    query.guests,
+  ) as number;
+  if (!withinFilters(roomPerNight, rating, filters)) return null;
+  return {
+    hotelId: hotel._id.toHexString(),
+    name: hotel.name,
+    cityId: hotel.cityId,
+    countryCode: hotel.countryCode,
+    starClass: hotel.starClass ?? null,
+    photo: hotel.photos?.[0] ?? null,
+    averageRating: rating,
+    fromPricePerNightMinor: perNight,
+    fromPriceMinor: perNight * nightCount,
+    cheapestRoomPerNight: roomPerNight,
+    freeRooms: rooms.length,
+  };
+}
+
+/** HTL-12 price (inclusive) and rating filters. */
+function withinFilters(
+  roomPerNight: number,
+  rating: number | null,
+  { minPriceMinor, maxPriceMinor, minRating }: SearchFilters,
+): boolean {
+  if (minPriceMinor !== undefined && roomPerNight < minPriceMinor) return false;
+  if (maxPriceMinor !== undefined && roomPerNight > maxPriceMinor) return false;
+  return minRating === undefined || (rating !== null && rating >= minRating);
+}
+
+/**
+ * HTL-12 sort: price (default) uses the cheapest qualifying room's nightly price, rating puts the
+ * best rated first (unrated last); ties fall back to price, then name.
+ */
+function comparatorFor(
+  sort: string | undefined,
+): (a: HotelSearchResultDto, b: HotelSearchResultDto) => number {
+  const roomPrice = (r: HotelSearchResultDto) =>
+    r.cheapestRoomPerNight ?? r.fromPricePerNightMinor;
+  const byPrice = (a: HotelSearchResultDto, b: HotelSearchResultDto) =>
+    roomPrice(a) - roomPrice(b) || a.name.localeCompare(b.name);
+  if (sort !== 'rating') return byPrice;
+  return (a, b) =>
+    (b.averageRating ?? -1) - (a.averageRating ?? -1) || byPrice(a, b);
+}
+
+/** GEN-05: 10 per page. */
+function pageOf(
+  results: HotelSearchResultDto[],
+  page: number,
+): Page<HotelSearchResultDto> {
+  return {
+    items: results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    page,
+    limit: PAGE_SIZE,
+    total: results.length,
+    totalPages: Math.ceil(results.length / PAGE_SIZE),
+  };
 }
 
 /** The city ids (all with a known zone) whose local "today" is on or before checkIn. */

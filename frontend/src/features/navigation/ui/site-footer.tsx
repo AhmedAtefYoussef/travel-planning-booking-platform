@@ -5,7 +5,7 @@ import { FOOTER_GROUPS } from '../model/nav';
 /** Site footer with a grouped site map (GEN-14): two columns on phones, a row from `sm` up. */
 export function SiteFooter() {
   return (
-    <footer className="mt-auto border-t">
+    <footer className="mt-auto border-t print:hidden">
       <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-8 text-sm text-muted-foreground sm:grid-cols-[1fr_auto] sm:items-start">
         <p>Travel Platform · GIU Software Project I, Winter 2026</p>
         <nav

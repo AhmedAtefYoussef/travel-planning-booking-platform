@@ -27,6 +27,7 @@ export const PROTECTED_SECTIONS: readonly {
   { prefix: '/checkout', roles: ['USER'] },
   { prefix: '/itineraries/mine', roles: ['USER'] },
   { prefix: '/blog/mine', roles: ['USER'] },
+  { prefix: '/account/favourites', roles: ['USER'] },
   { prefix: '/account', roles: null },
 ];
 

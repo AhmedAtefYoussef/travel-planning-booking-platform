@@ -19,7 +19,10 @@ const reviewDate = new Intl.DateTimeFormat('en', {
   timeZone: 'UTC',
 });
 
-/** HTL-24 rating summary and reviews, newest first, 10 per page (GEN-05). Server-safe. */
+/**
+ * HTL-24 rating summary and reviews, newest first, 10 per page (GEN-05), each with the hotel's reply
+ * when it has one (HTL-26). Server-safe.
+ */
 export function HotelReviews({ reviews, hrefFor }: HotelReviewsProps) {
   const { ratingAvg, ratingCount, items } = reviews;
   return (
@@ -82,7 +85,7 @@ export function HotelReviews({ reviews, hrefFor }: HotelReviewsProps) {
                     aria-hidden="true"
                     className={
                       n <= review.rating
-                        ? 'size-4 fill-current text-amber-500'
+                        ? 'size-4 fill-current text-warning'
                         : 'size-4 text-muted-foreground'
                     }
                   />
@@ -92,6 +95,14 @@ export function HotelReviews({ reviews, hrefFor }: HotelReviewsProps) {
                 <p className="leading-relaxed whitespace-pre-line">
                   {review.text}
                 </p>
+              ) : null}
+              {review.reply ? (
+                <div className="grid gap-1 rounded-lg border-l-4 border-primary bg-muted/50 p-3 text-sm">
+                  <p className="font-medium">Reply from the hotel</p>
+                  <p className="leading-relaxed whitespace-pre-line">
+                    {review.reply.text}
+                  </p>
+                </div>
               ) : null}
               <div className="flex justify-end">
                 <ReportAction

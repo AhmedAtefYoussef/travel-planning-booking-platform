@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Types, type Model } from 'mongoose';
+import { Types, type ClientSession, type Model } from 'mongoose';
 import { Role } from '../../common/auth/auth.types';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
@@ -57,6 +57,51 @@ export class UsersService {
       }
       throw error;
     }
+  }
+
+  /** ACC-02: from now on this account must verify its email before booking (a link was just emailed). */
+  async requireEmailVerification(userId: string): Promise<void> {
+    await this.users
+      .updateOne(
+        { _id: new Types.ObjectId(userId), emailVerifiedAt: null },
+        { $set: { emailVerificationRequired: true } },
+      )
+      .exec();
+  }
+
+  /**
+   * ACC-02: stamps the verification time once. Returns false when the account is gone or was already
+   * verified, so a link opened twice is harmless.
+   */
+  async markEmailVerified(userId: string, now: Date): Promise<boolean> {
+    const result = await this.users
+      .updateOne(
+        {
+          _id: new Types.ObjectId(userId),
+          emailVerifiedAt: { $exists: false },
+        },
+        { $set: { emailVerifiedAt: now } },
+      )
+      .exec();
+    return result.modifiedCount === 1;
+  }
+
+  /** ACC-02: what the resend endpoint needs about an account. */
+  async findVerificationState(userId: string): Promise<{
+    email: string;
+    name: string;
+    verified: boolean;
+  } | null> {
+    const user = await this.users
+      .findById(userId)
+      .select('email name emailVerificationRequired emailVerifiedAt')
+      .lean();
+    if (!user) return null;
+    return {
+      email: user.email,
+      name: user.name,
+      verified: !user.emailVerificationRequired || !!user.emailVerifiedAt,
+    };
   }
 
   /** ACC-04: looks an account up by email (case-insensitive, emails are stored lowercased). */
@@ -253,6 +298,26 @@ export class UsersService {
    * ACC-08 (and ACC-07a/ACC-13 later): stores a new password hash. `mustChangePassword` is cleared when
    * the owner chose the password, and set when an admin issued a temporary one.
    */
+  /**
+   * ACC-07: a reset sets a password the user chose, so it also clears a forced change and an ACC-05
+   * lock. Only ACTIVE accounts; returns false when the account is missing or not active.
+   */
+  async resetPassword(
+    id: string,
+    passwordHash: string,
+    session?: ClientSession,
+  ): Promise<boolean> {
+    const res = await this.users.updateOne(
+      { _id: new Types.ObjectId(id), status: AccountStatus.Active },
+      {
+        $set: { passwordHash, mustChangePassword: false, failedLoginCount: 0 },
+        $unset: { lockedUntil: 1 },
+      },
+      { session },
+    );
+    return res.matchedCount === 1;
+  }
+
   async setPassword(
     id: string,
     passwordHash: string,

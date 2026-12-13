@@ -15,7 +15,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/shared/ui/sheet';
-import { ACCOUNT_LINKS, PUBLIC_LINKS, roleLinks } from '../model/nav';
+import { PUBLIC_LINKS, accountLinks, roleLinks } from '../model/nav';
 import { AccountMenu } from './account-menu';
 import { NavItem } from './nav-link';
 import { SignInLink } from './sign-in-link';
@@ -36,7 +36,7 @@ export function SiteHeader() {
   const close = () => setOpen(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
+    <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75 print:hidden">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-4 px-4">
         <Link
           href={ROUTES.home}
@@ -84,7 +84,7 @@ export function SiteHeader() {
                 <div className="my-2 border-t" />
                 {state.status === 'authenticated' ? (
                   <>
-                    {ACCOUNT_LINKS.map((link) => (
+                    {accountLinks(state.user.role).map((link) => (
                       <NavItem key={link.href} link={link} onNavigate={close} />
                     ))}
                     <Button

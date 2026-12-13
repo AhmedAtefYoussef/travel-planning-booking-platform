@@ -30,6 +30,16 @@ export interface CancellationPlan {
   paymentId: string;
   /** From the booking's accepted policy snapshot (PAY-02), never the provider's current policy. */
   quote: RefundQuote;
+  /**
+   * FLT-27: a flight change that was paid separately has its own payment and refund slot, so its share is
+   * refunded against its own payment (Stripe refunds one PaymentIntent at a time).
+   */
+  extraRefund?: {
+    bookingType: BookingType;
+    bookingId: string;
+    paymentId: string;
+    quote: RefundQuote;
+  };
   reason: CancellationReason;
   /** Gives the inventory back (seats of every flight segment, room nights) inside the transaction. */
   release: (session: ClientSession) => Promise<void>;
@@ -103,6 +113,23 @@ export async function cancelConfirmedBooking(
       },
       session,
     );
+    if (p.extraRefund) {
+      // Same reason and transaction. `refundId` keeps the main refund; the extra one is linked beside it so
+      // the booking's totals (details, analytics) can add the two.
+      const extra = await deps.refunds.refundFor(
+        { ...p.extraRefund, userId: p.userId, reason: p.reason },
+        session,
+      );
+      if (extra) {
+        await deps.model
+          .updateOne(
+            { _id: p.bookingId },
+            { $set: { extraRefundId: new Types.ObjectId(extra.refundId) } },
+            { session },
+          )
+          .exec();
+      }
+    }
     if (refund) {
       await deps.model
         .updateOne(

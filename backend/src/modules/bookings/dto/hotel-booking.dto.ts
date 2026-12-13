@@ -117,7 +117,7 @@ export class HotelReservationDto {
     nullable: true,
     example: '14:00',
     description:
-      'HTL-09: check-in time (HH:mm, hotel local) from the policies accepted at booking; null when the booking has no policy snapshot',
+      'HTL-09: check-in time (HH:mm, hotel local) from the policies accepted at booking, or the times the hotel had when the hold was made until then; null only when the hotel has none',
   })
   checkInTime?: string | null;
   @ApiPropertyOptional({
@@ -125,7 +125,7 @@ export class HotelReservationDto {
     nullable: true,
     example: '12:00',
     description:
-      'HTL-09: check-out time (HH:mm, hotel local) from the policies accepted at booking; null when the booking has no policy snapshot',
+      'HTL-09: check-out time (HH:mm, hotel local) from the policies accepted at booking, or the times the hotel had when the hold was made until then; null only when the hotel has none',
   })
   checkOutTime?: string | null;
   @ApiProperty({ type: [ReservedRoomDto] }) rooms!: ReservedRoomDto[];

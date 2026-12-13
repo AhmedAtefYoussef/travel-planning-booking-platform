@@ -19,6 +19,7 @@ const review = (n: number, rating: number) => ({
   author: { id: `u${n}`, name: n === 2 ? 'Deleted user' : `Guest ${n}` },
   createdAt: '2028-03-20T10:00:00.000Z',
   updatedAt: '2028-03-20T10:00:00.000Z',
+  reply: null as Reviews['items'][number]['reply'],
 });
 
 const reviews = (over: Partial<Reviews>): Reviews => ({
@@ -113,5 +114,25 @@ describe('HotelReviews empty state (HTL-24, GEN-04)', () => {
     expect(
       screen.getAllByRole('link', { name: /Log in to report review by/ }),
     ).toHaveLength(2);
+  });
+
+  it("HTL-26 shows the hotel's reply under the review it answers", () => {
+    const answered = {
+      ...review(1, 5),
+      reply: {
+        text: 'Thank you, see you soon!',
+        createdAt: '2028-03-21T10:00:00.000Z',
+        updatedAt: '2028-03-21T10:00:00.000Z',
+      },
+    };
+    render(
+      <HotelReviews
+        reviews={reviews({ items: [answered, review(2, 4)] })}
+        hrefFor={hrefFor}
+      />,
+    );
+    expect(screen.getAllByText('Reply from the hotel')).toHaveLength(1);
+    const item = screen.getByText('Review 1').closest('li');
+    expect(item).toHaveTextContent('Thank you, see you soon!');
   });
 });

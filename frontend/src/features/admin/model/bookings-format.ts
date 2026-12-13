@@ -2,11 +2,19 @@
 import { formatCalendarDate, formatInZone } from '@/shared/lib/format';
 import type { AdminBooking } from './types';
 
-/** Hotels show their local check-in/out days; flights show first departure and last arrival in UTC. */
+/**
+ * Hotels show their local check-in/out days; flights show first departure and last arrival in the
+ * local time of their airports (GEN-06), falling back to UTC for an end whose zone the API did not send.
+ */
 export function bookingTravelDates(booking: AdminBooking): string {
   if (booking.checkIn && booking.checkOut)
     return `${formatCalendarDate(booking.checkIn)} – ${formatCalendarDate(booking.checkOut)}`;
-  return `${formatInZone(booking.startsAt, 'UTC')} – ${formatInZone(booking.endsAt, 'UTC')}`;
+  const start = formatInZone(
+    booking.startsAt,
+    booking.startsAtTimeZone ?? 'UTC',
+  );
+  const end = formatInZone(booking.endsAt, booking.endsAtTimeZone ?? 'UTC');
+  return `${start} – ${end}`;
 }
 
 /** The day a booking was made, in UTC. */

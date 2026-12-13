@@ -1,6 +1,6 @@
 /**
  * The only door to Stripe (ADR-0003). The real adapter (HttpStripeGateway) calls Stripe's REST API in
- * test mode; e2e tests replace it with an in-memory fake, so CI never touches the network.
+ * test mode; e2e tests replace it with an in-memory fake, so tests never touch the network.
  */
 export const STRIPE_GATEWAY = Symbol('STRIPE_GATEWAY');
 

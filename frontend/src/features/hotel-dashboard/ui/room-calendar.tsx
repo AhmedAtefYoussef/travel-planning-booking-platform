@@ -177,11 +177,20 @@ export function RoomCalendar({ base, window, rooms }: RoomCalendarProps) {
                           title={text}
                           className={cn(
                             // relative: keeps the sr-only text inside the scroll box, so only the grid scrolls
-                            'relative flex h-8 min-w-9 items-center justify-center rounded text-xs font-semibold',
+                            'relative flex min-w-9 flex-col items-center justify-center rounded text-xs font-semibold',
+                            night.reference ? 'min-h-10 px-1 py-0.5' : 'h-8',
                             status.tone,
                           )}
                         >
                           <span aria-hidden="true">{status.short}</span>
+                          {night.reference ? (
+                            <span
+                              aria-hidden="true"
+                              className="text-[10px] leading-none font-normal whitespace-nowrap"
+                            >
+                              {night.reference}
+                            </span>
+                          ) : null}
                           <span className="sr-only">{text}</span>
                         </span>
                       </td>

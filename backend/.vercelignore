@@ -1,0 +1,7 @@
+/dist
+/node_modules
+/coverage
+/uploads
+/uploads-e2e
+.env*
+.vercel

@@ -18,6 +18,8 @@ export enum RefundReason {
    * expired first, or it is gone). A capture can't be cancelled, so the payment is refunded in full.
    */
   HoldExpired = 'HOLD_EXPIRED',
+  /** FLT-27: the new flight costs less, so the difference goes back to the original payment. */
+  FareDifference = 'FARE_DIFFERENCE',
 }
 
 export enum RefundStatus {
@@ -55,6 +57,11 @@ export interface RefundRequest {
   paymentId: string;
   quote: RefundQuote;
   reason: RefundReason;
+  /**
+   * FLT-27: when the payment belongs to the parent flight booking rather than to `bookingId` (a fare
+   * refund filed in the change's own slot), the parent's id.
+   */
+  parentBookingId?: string;
 }
 
 export interface RefundRecord {

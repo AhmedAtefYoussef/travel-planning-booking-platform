@@ -71,10 +71,10 @@ describe('DeactivationService (ACC-12)', () => {
     expect(sessions.revokeAllForUser).toHaveBeenCalledWith(caller.id, {}, NOW);
   });
 
-  it('is blocked with 409 while there are upcoming Confirmed bookings', async () => {
+  it('is blocked with 409 while there are upcoming Confirmed or Pending Payment bookings', async () => {
     for (const [count, text] of [
-      [1, '1 upcoming confirmed booking.'],
-      [3, '3 upcoming confirmed bookings.'],
+      [1, '1 upcoming or pending booking.'],
+      [3, '3 upcoming or pending bookings.'],
     ] as const) {
       const { service, users, sessions } = setup({ upcoming: count });
       const e = await failure(service.deactivate(caller, 'Travel2026', NOW));
@@ -91,7 +91,7 @@ describe('DeactivationService (ACC-12)', () => {
     const e = await failure(service.deactivate(caller, 'WrongPass1', NOW));
     expect(e.getStatus()).toBe(400);
     expect(e.fieldErrors).toEqual([
-      { field: 'password', message: 'password is incorrect' },
+      { field: 'password', message: 'Password is incorrect' },
     ]);
     expect(bookings.countUpcomingConfirmed).not.toHaveBeenCalled();
     expect(users.updateOne).not.toHaveBeenCalled();

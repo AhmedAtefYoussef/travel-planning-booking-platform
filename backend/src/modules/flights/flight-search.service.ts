@@ -1,8 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, PipelineStage, Types } from 'mongoose';
+import { Model } from 'mongoose';
 import {
-  ACTIVE_PROVIDER_FILTER,
   REFERENCE_SERVICE,
   type Airport,
   type CabinClass,
@@ -16,12 +15,7 @@ import {
   type FieldError,
 } from '../../common/errors/app.exception';
 import { InvalidInputError } from '../../common/errors/invalid-input.error';
-import {
-  PAGE_SIZE,
-  type Page,
-  skipFor,
-  toPage,
-} from '../../common/pagination/pagination';
+import { type Page, toPage } from '../../common/pagination/pagination';
 import {
   durationMinutes,
   localDayRangeUtc,
@@ -31,9 +25,9 @@ import type {
   FlightSearchResultDto,
   FlightSort,
 } from './dto/flight-search.dto';
+import { buildSearchPipeline, type SearchRow } from './flight-search-pipeline';
 import { partyErrors, priceParty, type Party } from './flight-pricing';
-import { AIRLINES_COLLECTION } from './schemas/airline.schema';
-import { CABIN_CLASSES, Flight, FlightStatus } from './schemas/flight.schema';
+import { CABIN_CLASSES, Flight } from './schemas/flight.schema';
 
 /** What every search needs (FLT-11, FLT-12, FLT-15). */
 export interface SearchCriteria {
@@ -51,48 +45,6 @@ export interface SearchCriteria {
   maxPriceMinor?: number;
   /** FLT-15; default 'departure'. */
   sort?: FlightSort;
-}
-
-/**
- * FLT-15 sorts, all ascending. "price" is the fare per passenger (the same order as the total, since
- * every row is for the same party). Ties are broken by departure, then fare, then ids, so pages
- * never overlap or skip rows.
- */
-const SORT_STAGES: Record<FlightSort, Record<string, 1>> = {
-  departure: {
-    departureUtc: 1,
-    'cabin.priceMinor': 1,
-    _id: 1,
-    'cabin._id': 1,
-  },
-  price: { 'cabin.priceMinor': 1, departureUtc: 1, _id: 1, 'cabin._id': 1 },
-  duration: {
-    durationMs: 1,
-    departureUtc: 1,
-    'cabin.priceMinor': 1,
-    _id: 1,
-    'cabin._id': 1,
-  },
-};
-
-interface SearchRow {
-  _id: Types.ObjectId;
-  airlineId: Types.ObjectId;
-  flightNumber: string;
-  from: string;
-  to: string;
-  departureUtc: Date;
-  arrivalUtc: Date;
-  airline: { name: string; code: string };
-  cabin: {
-    _id: Types.ObjectId;
-    class: CabinClass;
-    seatsAvailable: number;
-    priceMinor: number;
-    freeBags: number;
-    maxKgPerBag: number;
-  };
-  durationMs: number;
 }
 
 /**
@@ -161,141 +113,41 @@ export class FlightSearchService implements FlightsSearch {
     };
   }
 
+  /**
+   * FLT-11/FLT-12/FLT-15: one page of one-way results. Validates everything first so all errors come
+   * back together (GEN-02), then runs the aggregation (10 per page, GEN-05).
+   */
   async searchOneWay(
     criteria: SearchCriteria,
     now: Date = new Date(),
   ): Promise<Page<FlightSearchResultDto>> {
     const from = criteria.from.trim().toUpperCase();
     const to = criteria.to.trim().toUpperCase();
-    const errors: FieldError[] = [];
     const [origin, destination] = await Promise.all([
       this.reference.getAirport(from),
       this.reference.getAirport(to),
     ]);
-    if (!origin)
-      errors.push({
-        field: 'from',
-        message: `Unknown airport "${from}" (see GET /api/airports)`,
-      });
-    if (!destination)
-      errors.push({
-        field: 'to',
-        message: `Unknown airport "${to}" (see GET /api/airports)`,
-      });
-    if (from === to)
-      errors.push({
-        field: 'to',
-        message: 'Departure and arrival airports must differ',
-      });
-    // FLT-12 party rules and cabin class; checked here so contract callers get them too.
-    errors.push(...partyErrors(criteria.party));
-    if (
-      criteria.cabinClass !== undefined &&
-      !CABIN_CLASSES.includes(criteria.cabinClass)
-    ) {
-      errors.push({
-        field: 'cabinClass',
-        message: `cabinClass must be one of: ${CABIN_CLASSES.join(', ')}`,
-      });
-    }
-    // FLT-15: min > max is an error, not an empty result; checked here so contract callers get it too.
-    const { minPriceMinor, maxPriceMinor } = criteria;
-    if (
-      minPriceMinor !== undefined &&
-      maxPriceMinor !== undefined &&
-      minPriceMinor > maxPriceMinor
-    ) {
-      errors.push({
-        field: 'maxPriceMinor',
-        message: `maxPriceMinor (${maxPriceMinor}) must be greater than or equal to minPriceMinor (${minPriceMinor})`,
-      });
-    }
-
-    let day: { start: Date; end: Date } | null = null;
-    try {
-      // With an unknown airport there is no zone, but an impossible date (2028-13-40) is still reported
-      // together with the airport error (GEN-02); UTC is enough to tell whether the date exists.
-      const range = localDayRangeUtc(
-        criteria.departureDate,
-        origin?.timeZone ?? 'UTC',
-      );
-      if (origin) day = range;
-    } catch (e) {
-      if (!(e instanceof InvalidInputError)) throw e;
-      errors.push({ field: 'departureDate', message: e.message });
-    }
+    const errors = [
+      ...airportErrors(from, to, origin, destination),
+      ...criteriaErrors(criteria),
+    ];
+    const day = localDay(criteria.departureDate, origin, errors);
     if (errors.length || !origin || !destination || !day) {
       throw new ValidationFailedException(errors);
     }
     const { party } = criteria;
-    const seats = party.adults + (party.children ?? 0);
-
-    const pipeline: PipelineStage[] = [
-      {
-        $match: {
-          from,
-          to,
-          status: FlightStatus.Scheduled,
-          // The local day includes its first instant (a 00:00 departure) but not the next midnight;
-          // flights later today are still searchable, ones that already left are not.
-          departureUtc: { $gte: day.start, $lt: day.end, $gt: now },
-        },
-      },
-      {
-        $lookup: {
-          // The airlines collection (airline.schema.ts); joined to apply the active-provider filter.
-          from: AIRLINES_COLLECTION,
-          localField: 'airlineId',
-          foreignField: '_id',
-          as: 'airline',
-        },
-      },
-      { $unwind: '$airline' },
-      {
-        $match: Object.fromEntries(
-          Object.entries(ACTIVE_PROVIDER_FILTER).map(([k, v]) => [
-            `airline.${k}`,
-            v,
-          ]),
-        ),
-      },
-      { $unwind: '$cabins' },
-      {
-        $match: {
-          // Infants take no seat (FLT-12).
-          'cabins.seatsAvailable': { $gte: seats },
-          ...(criteria.cabinClass
-            ? { 'cabins.class': criteria.cabinClass }
-            : {}),
-        },
-      },
-      {
-        $addFields: {
-          durationMs: { $subtract: ['$arrivalUtc', '$departureUtc'] },
-        },
-      },
-      ...priceRangeStage(minPriceMinor, maxPriceMinor),
-      {
-        $project: {
-          airlineId: 1,
-          flightNumber: 1,
-          from: 1,
-          to: 1,
-          departureUtc: 1,
-          arrivalUtc: 1,
-          airline: { name: '$airline.name', code: '$airline.code' },
-          cabin: '$cabins',
-          durationMs: 1,
-        },
-      },
-      { $sort: SORT_STAGES[criteria.sort ?? 'departure'] },
-      {
-        $facet: {
-          items: [{ $skip: skipFor(criteria.page) }, { $limit: PAGE_SIZE }],
-          total: [{ $count: 'n' }],
-        },
-      },
-    ];
+    const pipeline = buildSearchPipeline({
+      from,
+      to,
+      day,
+      now,
+      seats: party.adults + (party.children ?? 0),
+      cabinClass: criteria.cabinClass,
+      minPriceMinor: criteria.minPriceMinor,
+      maxPriceMinor: criteria.maxPriceMinor,
+      sort: criteria.sort,
+      page: criteria.page,
+    });
     const [result] = await this.flights
       .aggregate<{ items: SearchRow[]; total: { n: number }[] }>(pipeline)
       .exec();
@@ -355,19 +207,79 @@ export class FlightSearchService implements FlightsSearch {
   }
 }
 
+/** FLT-02/FLT-11: both airports seeded and different. */
+function airportErrors(
+  from: string,
+  to: string,
+  origin: Airport | null | undefined,
+  destination: Airport | null | undefined,
+): FieldError[] {
+  const errors: FieldError[] = [];
+  if (!origin)
+    errors.push({
+      field: 'from',
+      message: `Unknown airport "${from}" (see GET /api/airports)`,
+    });
+  if (!destination)
+    errors.push({
+      field: 'to',
+      message: `Unknown airport "${to}" (see GET /api/airports)`,
+    });
+  if (from === to)
+    errors.push({
+      field: 'to',
+      message: 'Departure and arrival airports must differ',
+    });
+  return errors;
+}
+
 /**
- * FLT-15 inclusive price range on the fare per passenger (decided in PR #17: it is the price users
- * compare and the one shown next to each result); no stage when neither bound is given.
+ * FLT-12 party rules and cabin class, FLT-15 price range (min > max is an error, not an empty
+ * result); checked here so contract callers get them too.
  */
-function priceRangeStage(
-  min: number | undefined,
-  max: number | undefined,
-): PipelineStage[] {
-  if (min === undefined && max === undefined) return [];
-  const range: { $gte?: number; $lte?: number } = {};
-  if (min !== undefined) range.$gte = min;
-  if (max !== undefined) range.$lte = max;
-  return [{ $match: { 'cabins.priceMinor': range } }];
+function criteriaErrors(criteria: SearchCriteria): FieldError[] {
+  const errors: FieldError[] = [...partyErrors(criteria.party)];
+  if (
+    criteria.cabinClass !== undefined &&
+    !CABIN_CLASSES.includes(criteria.cabinClass)
+  ) {
+    errors.push({
+      field: 'cabinClass',
+      message: `cabinClass must be one of: ${CABIN_CLASSES.join(', ')}`,
+    });
+  }
+  const { minPriceMinor, maxPriceMinor } = criteria;
+  if (
+    minPriceMinor !== undefined &&
+    maxPriceMinor !== undefined &&
+    minPriceMinor > maxPriceMinor
+  ) {
+    errors.push({
+      field: 'maxPriceMinor',
+      message: `maxPriceMinor (${maxPriceMinor}) must be greater than or equal to minPriceMinor (${minPriceMinor})`,
+    });
+  }
+  return errors;
+}
+
+/**
+ * The local calendar day at the departure airport as UTC bounds (GEN-06). With an unknown airport
+ * there is no zone, but an impossible date (2028-13-40) is still reported together with the airport
+ * error (GEN-02); UTC is enough to tell whether the date exists. Pushes onto `errors`.
+ */
+function localDay(
+  date: string,
+  origin: Airport | null | undefined,
+  errors: FieldError[],
+): { start: Date; end: Date } | null {
+  try {
+    const range = localDayRangeUtc(date, origin?.timeZone ?? 'UTC');
+    return origin ? range : null;
+  } catch (e) {
+    if (!(e instanceof InvalidInputError)) throw e;
+    errors.push({ field: 'departureDate', message: e.message });
+    return null;
+  }
 }
 
 function toResult(

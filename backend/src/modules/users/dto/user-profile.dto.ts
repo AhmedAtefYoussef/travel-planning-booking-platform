@@ -46,6 +46,13 @@ export class UserProfileDto {
   })
   mustChangePassword!: boolean;
 
+  @ApiProperty({
+    example: true,
+    description:
+      'ACC-02: false while the account must verify its email and has not yet (booking is blocked until it does). Always true for accounts that never had to verify.',
+  })
+  emailVerified!: boolean;
+
   @ApiPropertyOptional({ type: AssignedProviderDto })
   assignedProvider?: AssignedProviderDto;
 
@@ -70,6 +77,7 @@ export function toUserProfile(user: UserLike): UserProfileDto {
       ? { preferredCurrency: user.preferredCurrency }
       : {}),
     mustChangePassword: user.mustChangePassword,
+    emailVerified: !user.emailVerificationRequired || !!user.emailVerifiedAt,
     ...(user.assignedProvider
       ? {
           assignedProvider: {

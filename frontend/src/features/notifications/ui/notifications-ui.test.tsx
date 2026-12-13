@@ -138,6 +138,29 @@ describe('NotificationBell (FE-04)', () => {
     expect(calls()).toBe(atLimit + 2);
   });
 
+  it('marks timer polls as passive so they do not renew the idle window, but not user-driven refreshes (ACC-06)', async () => {
+    vi.useFakeTimers();
+    apiMocks.fetchUnreadCount.mockResolvedValue(1);
+    render(<NotificationBell intervalMs={60_000} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(apiMocks.fetchUnreadCount).toHaveBeenLastCalledWith(undefined);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(apiMocks.fetchUnreadCount).toHaveBeenLastCalledWith({
+      passive: true,
+    });
+    act(() => {
+      window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(apiMocks.fetchUnreadCount).toHaveBeenLastCalledWith(undefined);
+  });
+
   it('keeps the last count when a poll fails', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     apiMocks.fetchUnreadCount

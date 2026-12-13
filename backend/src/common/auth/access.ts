@@ -43,6 +43,7 @@ export function isOwner(
   options: OwnershipOptions = {},
 ): boolean {
   if (options.bypassRoles?.includes(user.role)) return true;
+  // Compare as strings: ownerId may be an ObjectId or a string. A missing owner never matches anyone.
   const owner = idOf(ownerId);
   return owner !== null && owner === user.id;
 }
@@ -57,6 +58,7 @@ export function assertOwner(
   options: OwnershipOptions = {},
 ): void {
   if (isOwner(user, ownerId, options)) return;
+  // 404 with the same message as an unknown id, so a stranger cannot tell a private booking exists.
   if (options.notFound) {
     throw new AppException(
       HttpStatus.NOT_FOUND,
@@ -77,6 +79,8 @@ export function ownerFilter(
   field = 'userId',
   options: Pick<OwnershipOptions, 'bypassRoles'> = {},
 ): Record<string, Types.ObjectId> {
+  // An empty filter means every owner (admin views); otherwise the query itself is scoped to the caller,
+  // so another user's documents are never read, not merely hidden afterwards.
   if (options.bypassRoles?.includes(user.role)) return {};
   return { [field]: new Types.ObjectId(user.id) };
 }

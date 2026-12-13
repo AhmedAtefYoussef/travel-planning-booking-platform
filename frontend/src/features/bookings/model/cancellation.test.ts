@@ -70,7 +70,23 @@ describe('canCancelHotel', () => {
 
   it('is true for a confirmed stay that has not begun', () => {
     expect(canCancelHotel(stay('CONFIRMED', '2027-06-12'), NOW)).toBe(true);
-    expect(canCancelHotel(stay('CONFIRMED', '2027-06-10'), NOW)).toBe(true);
+  });
+
+  it('is false on the check-in day itself: the API refuses once it has begun (HTL-21)', () => {
+    expect(canCancelHotel(stay('CONFIRMED', '2027-06-10'), NOW)).toBe(false);
+    // 22:30 UTC is already the next day in Cairo, so a 2027-06-11 check-in has begun there.
+    expect(
+      canCancelHotel(
+        { ...stay('CONFIRMED', '2027-06-11'), timeZone: 'Africa/Cairo' },
+        NOW,
+      ),
+    ).toBe(false);
+    expect(
+      canCancelHotel(
+        { ...stay('CONFIRMED', '2027-06-11'), timeZone: 'UTC' },
+        NOW,
+      ),
+    ).toBe(true);
   });
 
   it('is false after the check-in day or for other statuses', () => {

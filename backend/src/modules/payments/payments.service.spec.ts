@@ -82,6 +82,7 @@ function setup(due: unknown[] = []) {
     stripe,
     flights as never,
     {} as never,
+    {} as never,
     config as never,
     refunds as never,
     providers,

@@ -444,4 +444,81 @@ describe('Hotel reviews (e2e): HTL-23, HTL-24', () => {
       .set('Cookie', owner.cookie)
       .expect(400);
   });
+
+  it('HTL-26 lets the hotel moderator reply, rewrite and remove the reply; nobody else may', async () => {
+    const guest = await loginAs(app, Role.User);
+    const id = await stay(guest);
+    const created = await review(guest, id, {
+      rating: 4,
+      text: 'Lovely staff.',
+    }).expect(201);
+    const reviewId = created.body.id as string;
+    const replyTo = (
+      who: LoggedIn | null,
+      body: object = { text: 'Thank you!' },
+    ) => {
+      const req = http().post(`/api/reviews/${reviewId}/reply`);
+      if (who) req.set('Cookie', who.cookie);
+      return req.send(body);
+    };
+    const moderator = await loginAs(app, Role.HotelModerator, {
+      providerId: hotelId,
+    });
+    const otherModerator = await loginAs(app, Role.HotelModerator, {
+      providerId: new Types.ObjectId().toHexString(),
+    });
+
+    const first = await replyTo(moderator, {
+      text: '  Thank you, see you soon.  ',
+    }).expect(200);
+    expect(first.body).toMatchObject({
+      id: reviewId,
+      text: 'Lovely staff.',
+      reply: { text: 'Thank you, see you soon.' },
+    });
+    expect(first.body.updatedAt).toBe(created.body.updatedAt);
+    const listed = (await summary()).body.items.find(
+      (r: { id: string }) => r.id === reviewId,
+    );
+    expect(listed.reply.text).toBe('Thank you, see you soon.');
+
+    const again = await replyTo(moderator, { text: 'Edited reply' }).expect(
+      200,
+    );
+    expect(again.body.reply.text).toBe('Edited reply');
+    expect(again.body.reply.createdAt).toBe(first.body.reply.createdAt);
+
+    // ACC-11: other moderators, travellers and anonymous callers cannot reply.
+    await replyTo(otherModerator).expect(403);
+    await replyTo(guest).expect(403);
+    await replyTo(null).expect(401);
+    // GEN-02: empty or too long text.
+    const empty = await replyTo(moderator, { text: '   ' }).expect(400);
+    expect(empty.body.fieldErrors).toEqual([
+      { field: 'text', message: 'text must not be empty' },
+    ]);
+    await replyTo(moderator, { text: 'x'.repeat(1001) }).expect(400);
+    // 404 for an unknown review and for one hidden by an admin (GEN-10).
+    await http()
+      .post(`/api/reviews/${new Types.ObjectId().toHexString()}/reply`)
+      .set('Cookie', moderator.cookie)
+      .send({ text: 'Hi' })
+      .expect(404);
+    await reviews.updateOne({ _id: reviewId }, { $set: { isHidden: true } });
+    await replyTo(moderator).expect(404);
+    await reviews.updateOne({ _id: reviewId }, { $set: { isHidden: false } });
+    // ACC-15: a deactivated hotel is read-only.
+    await hotels.updateOne({ _id: hotelId }, { $set: { isActive: false } });
+    await replyTo(moderator).expect(403);
+    await hotels.updateOne({ _id: hotelId }, { $set: { isActive: true } });
+
+    await http()
+      .delete(`/api/reviews/${reviewId}/reply`)
+      .set('Cookie', moderator.cookie)
+      .expect(204);
+    const after = (await summary()).body.items.find(
+      (r: { id: string }) => r.id === reviewId,
+    );
+    expect(after).toMatchObject({ text: 'Lovely staff.', reply: null });
+  });
 });

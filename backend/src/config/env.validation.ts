@@ -13,8 +13,12 @@ import {
   Max,
   Min,
   MinLength,
+  Validate,
+  ValidatorConstraint,
+  ValidatorConstraintInterface,
   validateSync,
 } from 'class-validator';
+import { parseTrustProxy } from '../common/security/trust-proxy';
 
 export enum NodeEnv {
   Development = 'development',
@@ -25,6 +29,17 @@ export enum NodeEnv {
 const toBoolean = ({ value }: { value: unknown }): unknown =>
   value === 'true' ? true : value === 'false' ? false : value;
 const DURATION = /^\d+(ms|s|m|h|d)$/;
+
+@ValidatorConstraint({ name: 'isTrustProxy' })
+class IsTrustProxy implements ValidatorConstraintInterface {
+  validate(value: unknown): boolean {
+    return parseTrustProxy(value) !== null;
+  }
+
+  defaultMessage(): string {
+    return 'TRUST_PROXY must be a number of proxies (0, 1, ...) or a list of addresses: loopback, linklocal, uniquelocal, an IP or a CIDR range, separated by commas';
+  }
+}
 
 /**
  * Every variable listed in .env.example. The app refuses to start when one is missing or malformed
@@ -44,6 +59,10 @@ export const PLATFORM_CURRENCIES: readonly string[] = [
   'SAR',
   'USD',
 ];
+
+/** An empty `KEY=` line in .env means "not set" for the optional email settings. */
+const blankToUndefined = ({ value }: { value: unknown }): unknown =>
+  value === '' ? undefined : value;
 
 export class EnvironmentVariables {
   /** Required (no default): a deployment that forgets it must not silently run as development. */
@@ -110,14 +129,16 @@ export class EnvironmentVariables {
   RATE_LIMIT_ENABLED?: boolean;
 
   /**
-   * Number of reverse proxies in front of the API (Express "trust proxy"), so the rate limit sees the
-   * client's IP instead of the proxy's. Unset or 0 when the API is reached directly.
+   * Which sources may report the client's IP in X-Forwarded-For (Express "trust proxy"), so the rate limit
+   * sees the client instead of the proxy: a number of proxies, or a list such as `loopback,10.0.0.0/8`
+   * (safer, see trust-proxy.ts). Unset or 0 when the API is reached directly.
    */
   @IsOptional()
-  @Transform(({ value }) => Number(value))
-  @IsInt()
-  @Min(0)
-  TRUST_PROXY?: number;
+  @Transform(
+    ({ value }: { value: unknown }): unknown => parseTrustProxy(value) ?? value,
+  )
+  @Validate(IsTrustProxy)
+  TRUST_PROXY?: number | string;
 
   @IsIn(PLATFORM_CURRENCIES, {
     message: `PLATFORM_CURRENCY must be one of the seeded currencies: ${PLATFORM_CURRENCIES.join(', ')} (PAY-04)`,
@@ -146,8 +167,65 @@ export class EnvironmentVariables {
   @IsNotEmpty()
   UPLOAD_DIR!: string;
 
+  /** Where uploaded images live: `disk` (UPLOAD_DIR, the default) or `mongo` (no persistent disk needed). */
+  @IsOptional()
+  @IsIn(['disk', 'mongo'])
+  UPLOAD_STORAGE?: 'disk' | 'mongo';
+
+  /** Bearer secret of the scheduler that calls GET /api/internal/jobs/run (Vercel Cron). Unset: refused. */
+  @IsOptional()
+  @IsString()
+  @MinLength(16)
+  CRON_SECRET?: string;
+
   @IsEmail()
   ADMIN_SEED_EMAIL!: string;
+
+  /**
+   * GEN-01-B email via SMTP. Unset SMTP_HOST: no email is sent (each one is logged instead). In development
+   * use a test inbox such as Ethereal (smtp.ethereal.email, port 587), which catches mail and never delivers.
+   */
+  @Transform(blankToUndefined, { toClassOnly: true })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  SMTP_HOST?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => (value === '' ? undefined : Number(value)))
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  SMTP_PORT?: number;
+
+  /** true for implicit TLS (usually port 465); false uses STARTTLS when the server offers it. */
+  @IsOptional()
+  @Transform((args) => (args.value === '' ? undefined : toBoolean(args)))
+  @IsBoolean()
+  SMTP_SECURE?: boolean;
+
+  @Transform(blankToUndefined, { toClassOnly: true })
+  @IsOptional()
+  @IsString()
+  SMTP_USER?: string;
+
+  @Transform(blankToUndefined, { toClassOnly: true })
+  @IsOptional()
+  @IsString()
+  SMTP_PASS?: string;
+
+  /** Sender, e.g. "Travel Platform <no-reply@travel.example>". */
+  @Transform(blankToUndefined, { toClassOnly: true })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  MAIL_FROM?: string;
+
+  /** Frontend base URL used for links in emails; defaults to the first CORS origin. */
+  @Transform(blankToUndefined, { toClassOnly: true })
+  @IsOptional()
+  @IsUrl({ require_tld: false, protocols: ['http', 'https'] })
+  APP_URL?: string;
 
   @IsString()
   @MinLength(8)

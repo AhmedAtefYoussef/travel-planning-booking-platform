@@ -88,6 +88,32 @@ export const CHANGE_PASSWORD_FIELDS = [
   'confirmPassword',
 ] as const;
 
+/** ACC-07: ask for a reset link. */
+export const forgotPasswordSchema = z.object({ email });
+export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
+export const FORGOT_PASSWORD_FIELDS = ['email'] as const;
+
+/** ACC-07: choose a new password from the emailed link. */
+export const resetPasswordSchema = z
+  .object({
+    newPassword: newPasswordSchema,
+    confirmPassword: z.string().min(1, 'Repeat the new password.'),
+  })
+  .refine((v) => v.confirmPassword === v.newPassword, {
+    path: ['confirmPassword'],
+    message: 'The two new passwords do not match.',
+  });
+export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
+export const RESET_PASSWORD_FIELDS = [
+  'newPassword',
+  'confirmPassword',
+] as const;
+
+/** The API's reset tokens are 43 base64url characters; anything else cannot be a link we sent. */
+export function isResetToken(value: string | null): value is string {
+  return value !== null && /^[A-Za-z0-9_-]{43}$/.test(value);
+}
+
 /**
  * ACC-09. The API cannot remove a phone number once saved (null is rejected), so an empty phone is
  * allowed only when there was none before.

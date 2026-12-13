@@ -3,11 +3,13 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   Param,
   Patch,
   Post,
   Query,
+  StreamableFile,
 } from '@nestjs/common';
 import {
   ApiBody,
@@ -16,6 +18,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser, Roles } from '../../common/auth/auth.decorators';
@@ -119,6 +122,43 @@ export class ItinerariesController {
     @Param('id', ParseObjectIdPipe) id: string,
   ): Promise<ItineraryDto> {
     return this.itineraries.getMine(user, id);
+  }
+
+  @Get(':id/pdf')
+  @Roles(Role.User)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    summary: 'ITN-28 Export one of my itineraries as a PDF',
+    description: `The itinerary as an A4 PDF: title, dates and countries, then every day in order with its date, city and notes, and its activities with time, cost and description, then the budget subtotal of each city group (ITN-09). Text in a script the PDF font cannot show (e.g. Arabic) is replaced by a short note. Sent as an attachment named itinerary-<id>.pdf, never cached. ${OWNER_ONLY}`,
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Itinerary id',
+    examples: {
+      valid: {
+        summary: 'One of your itineraries',
+        value: '6af0eaaec77901aa9f228658',
+      },
+      invalid: { summary: 'Invalid: not an id (400)', value: 'not-an-id' },
+    },
+  })
+  @ApiProduces('application/pdf')
+  @ApiOkResponse({
+    description: 'The itinerary PDF',
+    content: {
+      'application/pdf': { schema: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiErrorResponses(400, 404)
+  async exportPdf(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseObjectIdPipe) id: string,
+  ): Promise<StreamableFile> {
+    const { filename, pdf } = await this.itineraries.exportPdf(user, id);
+    return new StreamableFile(pdf, {
+      type: 'application/pdf',
+      disposition: `attachment; filename="${filename}"`,
+    });
   }
 
   @Patch(':id')

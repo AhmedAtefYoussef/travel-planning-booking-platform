@@ -33,6 +33,8 @@ const ATTRACTION_FIELDS = {
   name: 1,
   cityId: 1,
 } as const;
+/** Names added to each airport in GET /api/airports (FLT-02); null if the reference row is missing. */
+type AirportNames = { cityName: string | null; countryName: string | null };
 const CURRENCY_FIELDS = { _id: 0, code: 1, name: 1, minorUnits: 1 } as const;
 
 /**
@@ -160,11 +162,38 @@ export class ReferenceDataService implements ReferenceService {
   }
 
   /** GET /api/airports (FLT-02): the predefined airport list, sorted by IATA code. */
-  pageAirports(page: number): Promise<Page<AirportInfo>> {
-    return paginate(this.airports, {}, page, {
+  async pageAirports(page: number): Promise<Page<AirportInfo & AirportNames>> {
+    const result = await paginate(this.airports, {}, page, {
       sort: { iataCode: 1 },
       projection: AIRPORT_FIELDS,
     });
+    // A client shows "Cairo, Egypt", not ids: add the names of this page's cities and countries.
+    const [cities, countries] = await Promise.all([
+      this.cities
+        .find(
+          { cityId: { $in: result.items.map((a) => a.cityId) } },
+          CITY_FIELDS,
+        )
+        .lean<CityInfo[]>()
+        .exec(),
+      this.countries
+        .find(
+          { code: { $in: result.items.map((a) => a.countryCode) } },
+          COUNTRY_FIELDS,
+        )
+        .lean<CountryInfo[]>()
+        .exec(),
+    ]);
+    const cityName = new Map(cities.map((c) => [c.cityId, c.name]));
+    const countryName = new Map(countries.map((c) => [c.code, c.name]));
+    return {
+      ...result,
+      items: result.items.map((a) => ({
+        ...a,
+        cityName: cityName.get(a.cityId) ?? null,
+        countryName: countryName.get(a.countryCode) ?? null,
+      })),
+    };
   }
 
   /** GET /api/currencies: sorted by code. */

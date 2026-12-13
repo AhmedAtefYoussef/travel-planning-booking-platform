@@ -4,6 +4,7 @@ import { ROUTES } from '@/shared/config/routes';
 import { ErrorState } from '@/shared/ui/error-state';
 import { loadProfile } from '../api/account.server';
 import { DeactivateAccount } from './deactivate-account';
+import { ResendVerification } from './resend-verification';
 import { ProfileForm } from './profile-form';
 
 /**
@@ -27,6 +28,7 @@ export async function ProfileView() {
   const { profile, currencies } = result.data;
   return (
     <div className="grid gap-8">
+      {profile.emailVerified ? null : <ResendVerification />}
       <ProfileForm
         profile={profile}
         currencies={currencies}

@@ -5,11 +5,13 @@ import {
   HttpCode,
   Patch,
   Post,
+  Query,
   Req,
   Res,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  ApiAcceptedResponse,
   ApiBody,
   ApiCreatedResponse,
   ApiNoContentResponse,
@@ -40,7 +42,18 @@ import { UserProfileDto } from '../users';
 import { AuthService, type LoginResult } from './auth.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto, LoginResponseDto } from './dto/login.dto';
+import {
+  ForgotPasswordDto,
+  ForgotPasswordResponseDto,
+  ResetForgottenPasswordDto,
+} from './dto/forgot-password.dto';
 import { RegisterDto } from './dto/register.dto';
+import { EmailVerificationService } from './email-verification.service';
+import {
+  VerifyEmailQueryDto,
+  VerifyEmailResponseDto,
+} from './dto/verify-email.dto';
+import { PasswordResetService } from './password-reset.service';
 
 /** A cookie value as a non-empty string, or undefined. */
 function cookie(req: Request, name: string): string | undefined {
@@ -48,7 +61,7 @@ function cookie(req: Request, name: string): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined;
 }
 
-/** Authentication and account entry points (ACC-01, ACC-04, ACC-19; ACC-06 follows). */
+/** Authentication and account entry points (ACC-01, ACC-04..ACC-08, ACC-19). */
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
@@ -56,6 +69,8 @@ export class AuthController {
 
   constructor(
     private readonly auth: AuthService,
+    private readonly resets: PasswordResetService,
+    private readonly verification: EmailVerificationService,
     config: ConfigService<EnvironmentVariables, true>,
   ) {
     this.secureCookies = config.get('COOKIE_SECURE', { infer: true });
@@ -110,8 +125,49 @@ export class AuthController {
     description: 'The new account (never includes the password)',
   })
   @ApiErrorResponses(400, 409, 429)
-  register(@Body() dto: RegisterDto): Promise<UserProfileDto> {
-    return this.auth.register(dto);
+  async register(@Body() dto: RegisterDto): Promise<UserProfileDto> {
+    const profile = await this.auth.register(dto);
+    // ACC-02: with SMTP configured, email a verification link in the background (never delays or fails sign-up).
+    this.verification.start(profile);
+    return profile;
+  }
+
+  @Get('verify-email')
+  @CredentialsRateLimit()
+  @Public()
+  @ApiOperation({
+    summary: 'ACC-02 (bonus) Verify my email with the emailed link',
+    description:
+      'The token from the verification email sent after registration (the link opens /verify-email, which calls this). ' +
+      'It works once and for 24 hours; a newer link cancels the older one. A token that is unknown, used, replaced or expired returns 400 with a `token` field error. ' +
+      'Until the email is verified the account can search and plan but cannot create a flight or hotel booking (403 EMAIL_NOT_VERIFIED). ' +
+      'Registrations while SMTP (GEN-01-B) is not configured are not flagged, so a deployment without a mail server never blocks anyone.',
+  })
+  @ApiOkResponse({ type: VerifyEmailResponseDto })
+  @ApiErrorResponses(400, 429)
+  async verifyEmail(
+    @Query() query: VerifyEmailQueryDto,
+  ): Promise<VerifyEmailResponseDto> {
+    await this.verification.verify(query.token);
+    return { message: 'Your email is verified. You can now book.' };
+  }
+
+  @Post('resend-verification')
+  @CredentialsRateLimit()
+  @Roles()
+  @HttpCode(202)
+  @ApiOperation({
+    summary: 'ACC-02 (bonus) Send me a new verification link',
+    description:
+      'For a logged-in account that has not verified its email: emails a new link and cancels the older one. Already verified: 409. SMTP not configured: 503. One IP may call this at most 10 times a minute (429).',
+  })
+  @ApiAcceptedResponse({ type: VerifyEmailResponseDto })
+  @ApiErrorResponses(401, 409, 429, 503)
+  async resendVerification(
+    @CurrentUser() user: AuthUser,
+  ): Promise<VerifyEmailResponseDto> {
+    await this.verification.resend(user.id);
+    return { message: 'We sent a new verification link to your email.' };
   }
 
   @Post('login')
@@ -228,6 +284,67 @@ export class AuthController {
 
   private clearAuthCookies(res: Response): void {
     clearAuthCookies(res, this.secureCookies);
+  }
+
+  @Post('forgot-password')
+  @CredentialsRateLimit()
+  @Public()
+  @HttpCode(202)
+  @ApiOperation({
+    summary: 'ACC-07 Request a password reset link by email',
+    description:
+      'For a user who is not logged in. If an ACTIVE account uses this email, it is emailed a link to /reset-password that works once, for 30 minutes; a newer request cancels the older link. ' +
+      'The answer is always the same 202 and message, whether or not the email belongs to an account, and the email is sent in the background, so neither the response nor its timing reveals which accounts exist. ' +
+      'Needs SMTP (GEN-01-B); without it the request still answers 202 but no email can be sent. One IP may call this at most 10 times a minute (429 with Retry-After), like login.',
+  })
+  @ApiBody({
+    type: ForgotPasswordDto,
+    examples: {
+      valid: { summary: 'Any email', value: { email: 'mona@example.com' } },
+      missing: { summary: 'Invalid: no email (400)', value: {} },
+    },
+  })
+  @ApiAcceptedResponse({ type: ForgotPasswordResponseDto })
+  @ApiErrorResponses(400, 429)
+  forgotPassword(@Body() dto: ForgotPasswordDto): ForgotPasswordResponseDto {
+    return this.resets.requestReset(dto.email);
+  }
+
+  @Post('reset-password')
+  @CredentialsRateLimit()
+  @Public()
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'ACC-07 Set a new password with the emailed reset link',
+    description:
+      'The token from the link and a new password that meets the ACC-01 rules (8+ characters with a letter and a digit). ' +
+      'A token that is unknown, already used, replaced by a newer request or older than 30 minutes returns 400 with a `token` field error; a weak password returns 400 with a `newPassword` field error. ' +
+      'On success the link stops working, every session of the account is logged out, and an ACC-05 lock or a forced password change (ACC-07a, ACC-13) is cleared. ' +
+      'One IP may call this at most 10 times a minute (429 with Retry-After).',
+  })
+  @ApiBody({
+    type: ResetForgottenPasswordDto,
+    examples: {
+      valid: {
+        summary: 'Token from the email and a new password',
+        value: {
+          token: 'EXAMPLE_token_from_the_reset_email_link_xxx',
+          newPassword: 'Journey2027',
+        },
+      },
+      weak: {
+        summary: 'Rejected: new password without a digit',
+        value: {
+          token: 'EXAMPLE_token_from_the_reset_email_link_xxx',
+          newPassword: 'onlyletters',
+        },
+      },
+    },
+  })
+  @ApiNoContentResponse({ description: 'Password reset; log in with it' })
+  @ApiErrorResponses(400, 429)
+  resetPassword(@Body() dto: ResetForgottenPasswordDto): Promise<void> {
+    return this.resets.reset(dto.token, dto.newPassword);
   }
 
   @Patch('change-password')

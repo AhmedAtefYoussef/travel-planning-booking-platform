@@ -2,18 +2,30 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { push, refresh, toast, createPost, updatePost, refreshPublicPost } =
-  vi.hoisted(() => ({
-    push: vi.fn(),
-    refresh: vi.fn(),
-    toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() },
-    createPost: vi.fn(),
-    updatePost: vi.fn(),
-    refreshPublicPost: vi.fn(),
-  }));
+const {
+  push,
+  refresh,
+  toast,
+  createPost,
+  updatePost,
+  attachItinerary,
+  refreshPublicPost,
+} = vi.hoisted(() => ({
+  push: vi.fn(),
+  refresh: vi.fn(),
+  toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() },
+  createPost: vi.fn(),
+  updatePost: vi.fn(),
+  attachItinerary: vi.fn(),
+  refreshPublicPost: vi.fn(),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh }) }));
 vi.mock('sonner', () => ({ toast }));
-vi.mock('../api/editor-api', () => ({ createPost, updatePost }));
+vi.mock('../api/editor-api', () => ({
+  createPost,
+  updatePost,
+  attachItinerary,
+}));
 vi.mock('../api/refresh-post.action', () => ({ refreshPublicPost }));
 
 import { ApiError } from '@/shared/api/errors';
@@ -37,6 +49,7 @@ const post = (over: Partial<MyPost> = {}): MyPost => ({
   commentCount: 0,
   likedByMe: false,
   isHidden: false,
+  itinerary: null,
   ...over,
 });
 const validation = (fieldErrors: Record<string, string>) =>
@@ -272,5 +285,119 @@ describe('PostForm: unsaved changes (GEN-14)', () => {
     expect(leaving()).toBe(true);
     await user.clear(screen.getByLabelText(/Title/));
     expect(leaving()).toBe(false);
+  });
+});
+
+describe('PostForm: showing an itinerary with the post (BLG-13)', () => {
+  const CAIRO = { id: '64b7f0c2a1b2c3d4e5f60aa1', title: 'Four days in Cairo' };
+  const NILE = { id: '64b7f0c2a1b2c3d4e5f60aa2', title: 'Down the Nile' };
+  const picker = () => screen.getByRole('combobox', { name: /Itinerary/ });
+
+  it('offers only the public itineraries it is given, with None first', () => {
+    render(<PostForm itineraries={[CAIRO, NILE]} />);
+    const options = Array.from(
+      (picker() as HTMLSelectElement).options,
+      (o) => o.textContent,
+    );
+    expect(options).toEqual(['None', 'Four days in Cairo', 'Down the Nile']);
+  });
+
+  it('explains how to get an itinerary to choose when there is none', () => {
+    render(<PostForm />);
+    expect(
+      screen.getByText(/Make one of your itineraries public/),
+    ).toBeInTheDocument();
+  });
+
+  it('attaches the chosen itinerary once the new post exists', async () => {
+    const user = userEvent.setup();
+    createPost.mockResolvedValue(post());
+    attachItinerary.mockResolvedValue(post({ itinerary: CAIRO }));
+    render(<PostForm itineraries={[CAIRO]} />);
+    await user.type(screen.getByLabelText(/Title/), 'A week in Cairo');
+    await user.type(screen.getByLabelText(/Your story/), 'Day one.');
+    await user.selectOptions(picker(), CAIRO.id);
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(attachItinerary).toHaveBeenCalledWith(ID, CAIRO.id),
+    );
+    expect(createPost.mock.invocationCallOrder[0]).toBeLessThan(
+      attachItinerary.mock.invocationCallOrder[0],
+    );
+    expect(push).toHaveBeenCalledWith('/blog/mine');
+  });
+
+  it('keeps a new post and opens its editor when attaching fails', async () => {
+    const user = userEvent.setup();
+    createPost.mockResolvedValue(post());
+    attachItinerary.mockRejectedValue(
+      validation({ itineraryId: 'Choose one of your public itineraries.' }),
+    );
+    render(<PostForm itineraries={[CAIRO]} />);
+    await user.type(screen.getByLabelText(/Title/), 'A week in Cairo');
+    await user.type(screen.getByLabelText(/Your story/), 'Day one.');
+    await user.selectOptions(picker(), CAIRO.id);
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith(`/blog/mine/${ID}/edit`),
+    );
+    expect(toast.error).toHaveBeenCalled();
+  });
+
+  it('changes only the itinerary on an edit, then refreshes the public page', async () => {
+    const user = userEvent.setup();
+    attachItinerary.mockResolvedValue(post({ itinerary: NILE }));
+    render(
+      <PostForm
+        post={post({ itinerary: CAIRO })}
+        itineraries={[CAIRO, NILE]}
+      />,
+    );
+    expect(picker()).toHaveValue(CAIRO.id);
+    await user.selectOptions(picker(), NILE.id);
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(attachItinerary).toHaveBeenCalledWith(ID, NILE.id),
+    );
+    expect(updatePost).not.toHaveBeenCalled();
+    expect(refreshPublicPost).toHaveBeenCalledWith(ID);
+  });
+
+  it('detaches with None', async () => {
+    const user = userEvent.setup();
+    attachItinerary.mockResolvedValue(post());
+    render(
+      <PostForm post={post({ itinerary: CAIRO })} itineraries={[CAIRO]} />,
+    );
+    await user.selectOptions(picker(), '');
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(attachItinerary).toHaveBeenCalledWith(ID, null));
+  });
+
+  it("shows the API's refusal on the itinerary field", async () => {
+    const user = userEvent.setup();
+    attachItinerary.mockRejectedValue(
+      validation({ itineraryId: 'Choose one of your public itineraries.' }),
+    );
+    render(<PostForm post={post()} itineraries={[CAIRO]} />);
+    await user.selectOptions(picker(), CAIRO.id);
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(
+      await screen.findByText('Choose one of your public itineraries.'),
+    ).toBeInTheDocument();
+  });
+
+  it('counts a changed itinerary as an unsaved change (GEN-14)', async () => {
+    const user = userEvent.setup();
+    render(<PostForm post={post()} itineraries={[CAIRO]} />);
+    expect(screen.getByRole('link', { name: 'Cancel' })).toBeInTheDocument();
+    await user.selectOptions(picker(), CAIRO.id);
+    expect(screen.queryByRole('link', { name: 'Cancel' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+  });
+
+  it('still offers the attached itinerary when the list does not include it', () => {
+    render(<PostForm post={post({ itinerary: CAIRO })} />);
+    expect(picker()).toHaveValue(CAIRO.id);
   });
 });

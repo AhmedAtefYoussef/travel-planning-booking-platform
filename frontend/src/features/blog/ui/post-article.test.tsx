@@ -19,6 +19,7 @@ const post = (over: Partial<Post> = {}): Post => ({
   commentCount: 0,
   likedByMe: false,
   isHidden: false,
+  itinerary: null,
   ...over,
 });
 
@@ -81,5 +82,43 @@ describe('PostArticle (BLG-02)', () => {
       screen.queryByRole('list', { name: 'Photos' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
+});
+
+describe('PostArticle: the attached itinerary (BLG-13)', () => {
+  it('links to the public itinerary between the text and the footer', () => {
+    render(
+      <PostArticle
+        post={post({
+          itinerary: {
+            id: '64b7f0c2a1b2c3d4e5f60aa1',
+            title: 'Four days in Cairo',
+          },
+        })}
+        footer={<p>Likes</p>}
+      />,
+    );
+    const card = screen.getByRole('region', {
+      name: 'The itinerary behind this post',
+    });
+    expect(
+      within(card).getByRole('link', { name: 'Four days in Cairo' }),
+    ).toHaveAttribute('href', '/itineraries/64b7f0c2a1b2c3d4e5f60aa1');
+    const lastParagraph = screen.getByText('Day two.');
+    const footer = screen.getByText('Likes');
+    expect(
+      lastParagraph.compareDocumentPosition(card) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      card.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('shows nothing when no public itinerary is attached', () => {
+    render(<PostArticle post={post()} />);
+    expect(
+      screen.queryByRole('region', { name: 'The itinerary behind this post' }),
+    ).toBeNull();
   });
 });

@@ -22,17 +22,28 @@ export class SessionValidatorService implements SessionValidator {
     @InjectModel(User.name) private readonly users: Model<User>,
   ) {}
 
-  async touch(sessionId: string, userId: string): Promise<SessionCheck> {
-    if (!(await this.sessions.touch(sessionId, userId)))
-      return { valid: false };
+  async touch(
+    sessionId: string,
+    userId: string,
+    options?: { passive?: boolean },
+  ): Promise<SessionCheck> {
+    const usable = options?.passive
+      ? await this.sessions.touch(sessionId, userId, new Date(), options)
+      : await this.sessions.touch(sessionId, userId);
+    if (!usable) return { valid: false };
     const user = await this.users
       .findById(userId)
-      .select('role status assignedProvider mustChangePassword')
+      .select(
+        'role status assignedProvider mustChangePassword emailVerificationRequired emailVerifiedAt',
+      )
       .lean();
     if (!user) return { valid: false };
     const authUser: AuthUser = {
       id: userId,
       role: user.role,
+      ...(user.emailVerificationRequired && !user.emailVerifiedAt
+        ? { emailUnverified: true }
+        : {}),
       ...(user.assignedProvider
         ? {
             assignedProvider: {

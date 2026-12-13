@@ -276,7 +276,12 @@ describe('Reference data equals the official records (vv): GEN-12', () => {
   it('GET /api/airports returns exactly the 8 official airports with their IANA zones', async () => {
     const res = await http().get('/api/airports').expect(200);
     expect(res.body).toEqual({
-      items: [...AIRPORTS].sort(byKey('iataCode')),
+      // The official columns are unchanged; cityName and countryName are the names of cityId / countryCode.
+      items: [...AIRPORTS].sort(byKey('iataCode')).map((a) => ({
+        ...a,
+        cityName: CITIES.find((c) => c.cityId === a.cityId)!.name,
+        countryName: COUNTRIES.find((c) => c.code === a.countryCode)!.name,
+      })),
       page: 1,
       limit: 10,
       total: 8,
@@ -659,6 +664,11 @@ describe('Fixed page size of 10 on every list (vv): GEN-05', () => {
    * page check: ITN-25 hands `page` to HTL-11's HOTELS_SEARCH (/api/hotels/search above).
    */
   const DELEGATED_TO_ANOTHER_SEARCH = ['/api/itineraries/{id}/hotels'];
+  /**
+   * Lists whose two-page behaviour (10 per page, GEN-05) is asserted in their own module's e2e spec
+   * because they need per-user data: BON-02 /api/favourites (test/favourites.e2e-spec.ts).
+   */
+  const PAGED_IN_OWN_SPEC = ['/api/favourites'];
 
   const get = (url: string, headers: Record<string, string> = {}) =>
     http().get(url).set(headers);
@@ -787,6 +797,7 @@ describe('Fixed page size of 10 on every list (vv): GEN-05', () => {
       [
         ...LISTS.map((l) => l.docPath ?? l.url.split('?')[0]),
         ...DELEGATED_TO_ANOTHER_SEARCH,
+        ...PAGED_IN_OWN_SPEC,
       ].sort(),
     );
   });
@@ -977,10 +988,17 @@ describe('Backend enforcement and salted hashes (vv): GEN-13', () => {
     ).toEqual(
       [
         'GET /api/health',
+        // Vercel Cron: public to the guards, authenticated by the CRON_SECRET bearer inside the handler.
+        'GET /api/internal/jobs/run',
         'POST /api/auth/register',
         'POST /api/auth/login',
         'POST /api/auth/refresh',
         'POST /api/auth/logout',
+        // ACC-07: a user who forgot the password is not logged in.
+        'POST /api/auth/forgot-password',
+        'POST /api/auth/reset-password',
+        // ACC-02: the emailed verification link is opened before login.
+        'GET /api/auth/verify-email',
         'GET /api/countries',
         'GET /api/cities',
         'GET /api/airports',

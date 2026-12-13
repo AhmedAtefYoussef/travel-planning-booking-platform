@@ -23,6 +23,7 @@ const profile = (overrides: Partial<UserProfileDto> = {}): UserProfileDto => ({
   role: Role.User,
   status: AccountStatus.Active,
   mustChangePassword: false,
+  emailVerified: true,
   createdAt: '2026-11-11T10:00:00.000Z',
   ...overrides,
 });
@@ -486,7 +487,7 @@ describe('AuthService.changePassword (ACC-08)', () => {
     const e = await failure(service.changePassword(caller, SESSION_ID, dto));
     expect(e.getStatus()).toBe(400);
     expect(e.fieldErrors).toEqual([
-      { field: 'currentPassword', message: 'currentPassword is incorrect' },
+      { field: 'currentPassword', message: 'Current password is incorrect' },
     ]);
     expect(users.setPassword).not.toHaveBeenCalled();
     expect(sessions.revokeAllForUser).not.toHaveBeenCalled();

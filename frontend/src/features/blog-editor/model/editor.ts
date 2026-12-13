@@ -6,6 +6,9 @@ export type MyPost = Schemas['PostDto'];
 export type MyPostSummary = Schemas['PostSummaryDto'];
 export type PostStatus = MyPost['status'];
 
+/** BLG-13: one of the author's public itineraries, as offered in the editor's picker. */
+export type ItineraryOption = { id: string; title: string };
+
 /**
  * The API's limits (BLG-01, BLG-08, GEN-08). The API stays the authority (GEN-13); these only let the
  * form explain a problem before anything is sent.
@@ -66,6 +69,8 @@ export const postSchema = z.object({
   tags: z
     .array(z.string().max(TAG_MAX))
     .max(TAGS_MAX, `A post can have at most ${TAGS_MAX} tags.`),
+  /** BLG-13: the attached itinerary's id, or '' for none. */
+  itineraryId: z.string(),
 });
 export type PostValues = z.input<typeof postSchema>;
 

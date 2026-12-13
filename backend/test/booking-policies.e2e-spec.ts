@@ -251,6 +251,19 @@ describe('Booking policies (e2e): PAY-02, PAY-04', () => {
       });
     });
 
+    it('HTL-09: the pending hold and its GET already carry the hotel check-in and check-out times', async () => {
+      const id = await holdHotel(owner);
+      const res = await http()
+        .get(`/api/hotel-bookings/${id}`)
+        .set('Cookie', owner.cookie)
+        .expect(200);
+      expect(res.body).toMatchObject({
+        status: 'PENDING_PAYMENT',
+        checkInTime: '14:00',
+        checkOutTime: '12:00',
+      });
+    });
+
     it('answers 404 to anyone but the owner, 400 for an unknown type, 401 signed out', async () => {
       const id = await holdHotel(owner);
       await policies(other, 'hotel', id).expect(404);

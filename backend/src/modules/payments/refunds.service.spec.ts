@@ -81,6 +81,10 @@ function setup(nodeEnv = 'test') {
     createRefund: jest.fn(),
   };
   const refunds = {
+    // FLT-27 cap: no other refund on the payment, so the total is empty.
+    aggregate: jest.fn((): { session: () => unknown } => ({
+      session: () => exec([]),
+    })),
     updateOne: jest.fn(() =>
       exec({ matchedCount: 1, modifiedCount: 1, upsertedCount: 1 }),
     ),
@@ -191,6 +195,17 @@ describe('RefundsServiceImpl (PAY-03, PAY-04)', () => {
       ).rejects.toThrow(/PAY-04/);
       expect(refunds.updateOne).not.toHaveBeenCalled();
       expect(notifications.notify).not.toHaveBeenCalled();
+    });
+
+    it('FLT-27 refuses a refund that would take the refunds of one payment above what was paid', async () => {
+      const { service, refunds } = setup();
+      refunds.aggregate.mockReturnValue({
+        session: () => exec([{ total: 6_000 }]),
+      });
+      await expect(
+        service.refundFor(request({ amountMinor: 4_001 })),
+      ).rejects.toThrow(/above the 10000 paid/);
+      expect(refunds.updateOne).not.toHaveBeenCalled();
     });
 
     it('PAY-03 refuses more than was paid, or a payment that is not the booking’s succeeded one', async () => {

@@ -270,6 +270,55 @@ describe('Logout, refresh and idle expiry (e2e): ACC-06', () => {
         .expect(200);
     });
 
+    it('a passive background poll does not renew idle time, and cannot keep an idle session alive', async () => {
+      const login = await loggedIn();
+      await idleFor(login, 20);
+      await http()
+        .get('/api/notifications/unread-count')
+        .set('Cookie', login.access)
+        .set('x-session-passive', '1')
+        .expect(200);
+      const polled = await sessionOf(login);
+      // Still about 20 minutes idle: the poll did not write lastActivityAt.
+      expect(Date.now() - polled!.lastActivityAt.getTime()).toBeGreaterThan(
+        19 * MINUTE,
+      );
+      // 11 more idle minutes (31 in total): the poll is refused like any request.
+      await idleFor(login, 31);
+      await http()
+        .get('/api/notifications/unread-count')
+        .set('Cookie', login.access)
+        .set('x-session-passive', '1')
+        .expect(401);
+    });
+
+    it('the same request without the marker still renews idle time', async () => {
+      const login = await loggedIn();
+      await idleFor(login, 20);
+      await http()
+        .get('/api/notifications/unread-count')
+        .set('Cookie', login.access)
+        .expect(200);
+      const touched = await sessionOf(login);
+      expect(Date.now() - touched!.lastActivityAt.getTime()).toBeLessThan(
+        MINUTE,
+      );
+    });
+
+    it('the passive marker is ignored on a request that changes data', async () => {
+      const login = await loggedIn();
+      await idleFor(login, 20);
+      await http()
+        .patch('/api/notifications/read-all')
+        .set('Cookie', login.access)
+        .set('x-session-passive', '1')
+        .expect(200);
+      const touched = await sessionOf(login);
+      expect(Date.now() - touched!.lastActivityAt.getTime()).toBeLessThan(
+        MINUTE,
+      );
+    });
+
     it('refresh does not renew idle time: a timer-driven refresh cannot keep an idle session alive', async () => {
       const login = await loggedIn();
       await idleFor(login, 20);

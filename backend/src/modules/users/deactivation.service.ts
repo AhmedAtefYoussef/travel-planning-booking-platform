@@ -14,8 +14,9 @@ import { SessionsService } from './sessions.service';
 
 /**
  * ACC-12: a registered user deactivates their own account. The password is the confirmation. It is
- * refused while the user has upcoming Confirmed bookings (UPCOMING_BOOKINGS, provided by the bookings
- * modules). On success the account is DEACTIVATED and every session is revoked, so the user is logged
+ * refused while the user has upcoming Confirmed bookings or Pending Payment holds still within their
+ * 10 minutes (UPCOMING_BOOKINGS, provided by the bookings modules; the count covers both, so the message
+ * says "upcoming or pending"). On success the account is DEACTIVATED and every session is revoked, so the user is logged
  * out everywhere and can no longer log in (ACC-04 answers a deactivated account with the generic 401).
  */
 @Injectable()
@@ -49,7 +50,7 @@ export class DeactivationService {
         HttpStatus.BAD_REQUEST,
         ErrorCode.VALIDATION_FAILED,
         'Validation failed',
-        [{ field: 'password', message: 'password is incorrect' }],
+        [{ field: 'password', message: 'Password is incorrect' }],
       );
     }
 
@@ -58,8 +59,8 @@ export class DeactivationService {
       throw new AppException(
         HttpStatus.CONFLICT,
         ErrorCode.UPCOMING_BOOKINGS_EXIST,
-        `You have ${upcoming} upcoming confirmed booking${upcoming === 1 ? '' : 's'}. ` +
-          'Cancel them or wait until your trips are over before deactivating your account.',
+        `You have ${upcoming} upcoming or pending booking${upcoming === 1 ? '' : 's'}. ` +
+          'Cancel or pay for them, or wait until your trips are over, before deactivating your account.',
       );
     }
 

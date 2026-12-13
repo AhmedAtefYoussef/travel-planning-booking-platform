@@ -33,7 +33,7 @@ class DocumentedController {
 }
 
 describe('Swagger helpers', () => {
-  it('produce a document that satisfies the openapi-contract CI rules', async () => {
+  it('produce a document that satisfies the openapi-contract rules', async () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [DocumentedController],
     }).compile();

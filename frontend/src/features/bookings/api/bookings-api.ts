@@ -6,6 +6,7 @@ import type {
   HotelBookingDetails,
   HotelReview,
   RefundQuote,
+  SeatMap,
 } from '../model/types';
 
 /** FLT-26: what cancelling this flight booking would refund now (409 when it cannot be cancelled). */
@@ -75,4 +76,26 @@ export function updateReview(
 
 export async function deleteReview(id: string): Promise<void> {
   await unwrap(api.DELETE('/api/reviews/{id}', { params: { path: { id } } }));
+}
+
+/** FLT-28: the seat map of one segment of the caller's flight booking. */
+export function getSeatMap(id: string, segment: number): Promise<SeatMap> {
+  return unwrap(
+    api.GET('/api/flight-bookings/{id}/seats', {
+      params: { path: { id }, query: { segment } },
+    }),
+  );
+}
+
+/** FLT-28: picks (or changes) one passenger's seat on one segment; 409 SEAT_TAKEN when it just went. */
+export function selectSeat(
+  id: string,
+  body: { segmentIndex: number; passengerIndex: number; seat: string },
+): Promise<SeatMap> {
+  return unwrap(
+    api.PATCH('/api/flight-bookings/{id}/seat', {
+      params: { path: { id } },
+      body,
+    }),
+  );
 }

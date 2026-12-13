@@ -9,6 +9,7 @@ import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { InAppNotificationsService } from './notifications.service';
 import {
+  EmailStatus,
   NotificationSchema,
   type Notification,
 } from './schemas/notification.schema';
@@ -79,7 +80,54 @@ describe('notifications schema indexes (GEN-01)', () => {
     expect(NotificationSchema.indexes().map(([keys]) => keys)).toEqual([
       { userId: 1, readAt: 1, createdAt: -1 },
       { userId: 1, createdAt: -1, _id: -1 },
+      // GEN-01-B: the email outbox, partial on pending entries only.
+      { 'email.nextAttemptAt': 1 },
     ]);
+  });
+});
+
+describe('InAppNotificationsService email outbox: GEN-01-B', () => {
+  const inputOf = (): NotificationInput => ({
+    userId: new Types.ObjectId().toHexString(),
+    type: NotificationType.BookingConfirmed,
+    title: 'Booking confirmed',
+    body: 'Your booking is confirmed.',
+  });
+
+  it('GEN-01-B queues a pending email with each notification while SMTP is on', async () => {
+    const model = { insertMany: jest.fn().mockResolvedValue([]) };
+    const mailer = { enabled: true, appUrl: jest.fn(), send: jest.fn() };
+    const service = new InAppNotificationsService(model as never, mailer);
+    const session = {} as ClientSession;
+    await service.notifyMany([inputOf(), inputOf()], session);
+    const [docs, options] = model.insertMany.mock.calls[0] as [
+      { email: unknown }[],
+      unknown,
+    ];
+    expect(options).toEqual({ session });
+    for (const doc of docs) {
+      expect(doc.email).toEqual({
+        status: EmailStatus.Pending,
+        attempts: 0,
+        nextAttemptAt: expect.any(Date) as Date,
+        sentAt: null,
+        lastError: null,
+      });
+    }
+    expect(mailer.send).not.toHaveBeenCalled();
+  });
+
+  it('GEN-01-B queues no email while SMTP is off or no mailer is provided', async () => {
+    for (const mailer of [{ enabled: false }, undefined]) {
+      const model = { insertMany: jest.fn().mockResolvedValue([]) };
+      const service = new InAppNotificationsService(
+        model as never,
+        mailer as never,
+      );
+      await service.notify(inputOf());
+      const [[doc]] = model.insertMany.mock.calls[0] as [object[]];
+      expect(doc).not.toHaveProperty('email');
+    }
   });
 });
 

@@ -4,6 +4,7 @@ import { toApiError } from '@/shared/api/errors';
 import { serverApi } from '@/shared/api/server';
 import type { Page, Schemas } from '@/shared/api/types';
 import type { BudgetEntry } from '../model/entries';
+import { linkableBookings, type LinkableBooking } from '../model/links';
 import type { TransportCost } from '../model/transport';
 
 export type BudgetSummary = Schemas['BudgetSummaryDto'];
@@ -98,3 +99,36 @@ export const loadCurrencies = cache(async (): Promise<Currency[]> => {
   }
   return currencies;
 });
+
+/**
+ * ITN-27: the traveller's bookings that can be linked to an itinerary day: the first page of their
+ * upcoming and past flights and hotels (10 each, GEN-05), Confirmed or Completed only. Optional on
+ * the budget page: when the lists cannot be read, the picker explains it and the rest still works.
+ */
+export async function loadLinkableBookings(): Promise<
+  LinkableBooking[] | null
+> {
+  try {
+    const api = await serverApi();
+    const groups = ['UPCOMING', 'PAST'] as const;
+    const [flights, hotels] = await Promise.all([
+      Promise.all(
+        groups.map((group) =>
+          api.GET('/api/flight-bookings', { params: { query: { group } } }),
+        ),
+      ),
+      Promise.all(
+        groups.map((group) =>
+          api.GET('/api/hotel-bookings', { params: { query: { group } } }),
+        ),
+      ),
+    ]);
+    if ([...flights, ...hotels].some((result) => !result.data)) return null;
+    return linkableBookings(
+      flights.flatMap((result) => result.data?.items ?? []),
+      hotels.flatMap((result) => result.data?.items ?? []),
+    );
+  } catch {
+    return null;
+  }
+}
