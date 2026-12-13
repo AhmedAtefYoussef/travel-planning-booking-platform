@@ -1,3 +1,7 @@
+/**
+ * Admin bookings listing (ACC-17): a read-only, paged view over flight bookings and hotel
+ * reservations together. Requirement: ACC-17 (with GEN-05 paging, GEN-06 local time zones).
+ */
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, type PipelineStage, Types } from 'mongoose';
@@ -113,6 +117,7 @@ export class AdminBookingsService {
 
   private readonly logger = new Logger(AdminBookingsService.name);
 
+  /** ACC-17: one page of bookings of both kinds, newest first (GEN-05); rejects a `to` earlier than `from`. */
   async list(query: AdminBookingsQueryDto): Promise<Page<AdminBookingDto>> {
     if (query.from && query.to && query.to < query.from) {
       throw new ValidationFailedException([
@@ -231,6 +236,47 @@ function endpointCodes(rows: readonly BookingRow[]): string[] {
   });
 }
 
+/** The one-line description of what was booked: flight legs, or the reserved room numbers. */
+function summaryOf(r: BookingRow): string {
+  if (r.type !== BookingType.Flight) {
+    return `${r.roomNumbers?.length ?? 0} room(s): ${(r.roomNumbers ?? []).join(', ')}`;
+  }
+  return (r.segments ?? [])
+    .map((s) => `${s.flightNumber} ${s.from} -> ${s.to}`)
+    .join(', ');
+}
+
+/** The airline or hotel the row belongs to; an airline missing from the directory reads "Unknown airline". */
+function providerOf(
+  r: BookingRow,
+  airlines: ReadonlyMap<string, string>,
+): AdminBookingDto['provider'] {
+  const id = r.providerId.toHexString();
+  if (r.type === BookingType.Flight) {
+    return {
+      type: ProviderType.Airline,
+      id,
+      name: airlines.get(id) ?? 'Unknown airline',
+    };
+  }
+  return { type: ProviderType.Hotel, id, name: r.hotelName ?? '' };
+}
+
+/** GEN-06: the time zones of a flight's first departure and last arrival airports (absent when unknown). */
+function zonesOf(
+  r: BookingRow,
+  zones: ReadonlyMap<string, string>,
+): { startsAtTimeZone?: string; endsAtTimeZone?: string } {
+  const ends = r.type === BookingType.Flight ? flightEnds(r) : null;
+  const startZone = ends && zones.get(ends.from);
+  const endZone = ends && zones.get(ends.to);
+  return {
+    ...(startZone && { startsAtTimeZone: startZone }),
+    ...(endZone && { endsAtTimeZone: endZone }),
+  };
+}
+
+/** Maps one aggregated row to the admin list item; a deleted account shows as "Deleted user". */
 function toDto(
   r: BookingRow,
   users: ReadonlyMap<string, { name: string; email: string }>,
@@ -238,12 +284,7 @@ function toDto(
   zones: ReadonlyMap<string, string>,
 ): AdminBookingDto {
   const userId = r.userId.toHexString();
-  const providerId = r.providerId.toHexString();
   const user = users.get(userId);
-  const flight = r.type === BookingType.Flight;
-  const ends = flight ? flightEnds(r) : null;
-  const startZone = ends && zones.get(ends.from);
-  const endZone = ends && zones.get(ends.to);
   return {
     id: r._id.toHexString(),
     type: r.type,
@@ -254,22 +295,11 @@ function toDto(
       name: user?.name ?? DELETED_USER,
       email: user?.email ?? null,
     },
-    provider: {
-      type: flight ? ProviderType.Airline : ProviderType.Hotel,
-      id: providerId,
-      name: flight
-        ? (airlines.get(providerId) ?? 'Unknown airline')
-        : (r.hotelName ?? ''),
-    },
-    summary: flight
-      ? (r.segments ?? [])
-          .map((s) => `${s.flightNumber} ${s.from} -> ${s.to}`)
-          .join(', ')
-      : `${r.roomNumbers?.length ?? 0} room(s): ${(r.roomNumbers ?? []).join(', ')}`,
+    provider: providerOf(r, airlines),
+    summary: summaryOf(r),
     startsAt: r.startsAt,
     endsAt: r.endsAt,
-    ...(startZone && { startsAtTimeZone: startZone }),
-    ...(endZone && { endsAtTimeZone: endZone }),
+    ...zonesOf(r, zones),
     checkIn: r.checkIn ?? null,
     checkOut: r.checkOut ?? null,
     totalMinor: r.totalMinor,
