@@ -23,6 +23,7 @@ export class FlightInventoryService implements FlightInventory {
     @InjectModel(Airline.name) private readonly airlines: Model<Airline>,
   ) {}
 
+  /** FLT-22: the cabin with its fare, seats and why it cannot be booked (null reason = bookable). */
   async getBookableCabin(
     flightId: string,
     cabinId: string,
@@ -39,14 +40,7 @@ export class FlightInventoryService implements FlightInventory {
       .lean()
       .exec();
 
-    let unavailableReason: string | null = null;
-    if (flight.status !== FlightStatus.Scheduled) {
-      unavailableReason = `Flight ${flight.flightNumber} is ${flight.status.toLowerCase()} and cannot be booked`;
-    } else if (flight.departureUtc <= now) {
-      unavailableReason = `Flight ${flight.flightNumber} has already departed`;
-    } else if (!airline?.isActive) {
-      unavailableReason = `The airline of flight ${flight.flightNumber} is not taking bookings`;
-    }
+    const unavailableReason = unavailableReasonOf(flight, airline, now);
     const extra = airline?.policy?.extraBaggage;
     return {
       flightId,
@@ -159,4 +153,19 @@ export class FlightInventoryService implements FlightInventory {
       .exec();
     return res.matchedCount === 1;
   }
+}
+
+/** Why a flight cannot be booked now (FLT-30 status/departure, ACC-15 inactive airline), or null. */
+function unavailableReasonOf(
+  flight: Pick<Flight, 'status' | 'flightNumber' | 'departureUtc'>,
+  airline: Pick<Airline, 'isActive'> | null,
+  now: Date,
+): string | null {
+  if (flight.status !== FlightStatus.Scheduled)
+    return `Flight ${flight.flightNumber} is ${flight.status.toLowerCase()} and cannot be booked`;
+  if (flight.departureUtc <= now)
+    return `Flight ${flight.flightNumber} has already departed`;
+  if (!airline?.isActive)
+    return `The airline of flight ${flight.flightNumber} is not taking bookings`;
+  return null;
 }
