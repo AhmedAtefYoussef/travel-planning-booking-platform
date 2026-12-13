@@ -37,15 +37,18 @@ export function canCancelFlight(
 }
 
 /**
- * Whether to offer "Cancel booking" for a hotel stay (HTL-21): confirmed and the check-in day (in the
- * hotel's zone) not over. The exact check-in time is left to the API (409 once the stay has begun).
+ * Whether to offer "Cancel booking" for a hotel stay (HTL-21): confirmed and strictly before the
+ * check-in day in the hotel's zone. The API treats the start of that local day as the check-in instant
+ * (startsAt) and refuses once it has passed, so the button must vanish at midnight of the check-in day,
+ * not at its end. Still only a hint: the API stays the authority and answers 409.
  */
 export function canCancelHotel(
   booking: Pick<HotelBookingDetails, 'status' | 'checkIn' | 'timeZone'>,
   now: Date,
 ): boolean {
   if (booking.status !== 'CONFIRMED') return false;
-  return todayInZone(now, booking.timeZone) <= booking.checkIn;
+  // YYYY-MM-DD strings compare in calendar order.
+  return todayInZone(now, booking.timeZone) < booking.checkIn;
 }
 
 function moment(kind: BookingKind): string {
