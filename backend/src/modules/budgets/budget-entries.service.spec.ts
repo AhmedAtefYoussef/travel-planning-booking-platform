@@ -71,6 +71,7 @@ describe('BudgetsService budget entries and summary (ITN-14, ITN-18)', () => {
   const activities = { find: jest.fn(() => q<unknown[]>([])) };
   const itineraries = {
     findById: jest.fn(() => q<typeof itinerary | null>(itinerary)),
+    updateOne: jest.fn(() => q({ modifiedCount: 1 })),
   };
   const currency = {
     supportedCurrencies: jest.fn(() => Promise.resolve(['EGP', 'EUR', 'USD'])),
@@ -187,6 +188,33 @@ describe('BudgetsService budget entries and summary (ITN-14, ITN-18)', () => {
   it('deletes the owner’s entry', async () => {
     await service.removeEntry(owner, entry._id.toHexString());
     expect(entries.deleteOne).toHaveBeenCalledWith({ _id: entry._id });
+  });
+
+  it('bumps the itinerary updatedAt when an entry is added, edited or deleted (ITN-03)', async () => {
+    await service.addEntry(
+      owner,
+      itinerary._id.toHexString(),
+      day1.toHexString(),
+      { category: BudgetCategory.Food, amountMinor: 500, currency: 'EGP' },
+    );
+    expect(itineraries.updateOne).toHaveBeenLastCalledWith(
+      { _id: itinerary._id },
+      { $set: { updatedAt: expect.any(Date) as Date } },
+      { timestamps: false },
+    );
+    itineraries.updateOne.mockClear();
+    await service.updateEntry(owner, entry._id.toHexString(), { note: 'x' });
+    expect(itineraries.updateOne).toHaveBeenCalledTimes(1);
+    itineraries.updateOne.mockClear();
+    await service.removeEntry(owner, entry._id.toHexString());
+    expect(itineraries.updateOne).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not bump the itinerary when the edit is refused (ITN-03)', async () => {
+    await expect(
+      service.removeEntry(stranger, entry._id.toHexString()),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(itineraries.updateOne).not.toHaveBeenCalled();
   });
 
   it('totals by category and day in the platform currency, converting other currencies once per group', async () => {
