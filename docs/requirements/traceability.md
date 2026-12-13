@@ -1,5 +1,7 @@
 # Requirements traceability matrix (TRVL-134)
 
+Per-requirement endpoint, schema, rule and error detail: [specification.md](specification.md).
+
 Requirement ID -> endpoint(s) -> owner -> Jira -> PR -> status, for all 115 workbook IDs
 (104 mandatory, 11 bonus).
 **Update the row in the same PR that implements or changes a requirement.** Every workbook ID must have a row.
