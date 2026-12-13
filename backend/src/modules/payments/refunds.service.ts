@@ -1,3 +1,8 @@
+/**
+ * PAY-03 / PAY-04 refunds: REFUNDS_SERVICE, the Stripe outbox dispatcher and the refund.* webhook handler
+ * (ADR-0003). The pure rules live beside it: refund-status.ts (status mapping, back-off), refund-request.ts
+ * (validation and the Stripe request) and refund-notices.ts (notifications and DTO).
+ */
 import {
   HttpStatus,
   Inject,
@@ -14,10 +19,8 @@ import {
   BookingType,
   computeRefundQuote,
   NOTIFICATIONS_SERVICE,
-  NotificationType,
   RefundReason,
   RefundStatus,
-  type NotificationInput,
   type NotificationsService,
   type RefundQuote,
   type RefundQuoteInput,
@@ -28,17 +31,29 @@ import {
 } from '../../common/contracts';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
-import { formatMinor } from '../../common/utils/money';
 import {
   NodeEnv,
   type EnvironmentVariables,
 } from '../../config/env.validation';
 import type { RefundDto } from './dto/refund.dto';
+import { DUPLICATE_KEY, errorStack } from './payment-support';
 import {
-  Payment,
-  PaymentStatus,
-  type PaymentDocument,
-} from './schemas/payment.schema';
+  assertPaymentCovers,
+  assertRefundAmount,
+  refundSubject,
+  stripeRefundRequest,
+} from './refund-request';
+import {
+  fromStripe,
+  isLateFailure,
+  isRefundTerminal,
+  mayApply,
+  refundBackoffMs,
+  REFUND_EVENTS,
+  stripeFailureReason,
+} from './refund-status';
+import { issuedNotice, toRefundDto, updatedNotice } from './refund-notices';
+import { Payment, type PaymentDocument } from './schemas/payment.schema';
 import { Refund, type RefundDocument } from './schemas/refund.schema';
 import {
   STRIPE_GATEWAY,
@@ -49,31 +64,15 @@ import {
 } from './stripe-gateway';
 import { runInTransaction } from '../../common/utils/transaction';
 
+export { REFUND_EVENTS };
+
 /** The dispatcher's batch size. */
 const BATCH = 100;
-/** Back-off for a refund Stripe did not take: 1, 2, 4 ... minutes, at most an hour. */
-const MAX_BACKOFF_MS = 60 * 60_000;
 /** The outbox kick runs this long after refundFor, well after the caller's transaction commits. */
 const KICK_DELAY_MS = 1_000;
-const DUPLICATE_KEY = 11000;
 const NOT_FOUND_MESSAGE = 'Refund not found';
 
-/** The refund events the webhook applies (PAY-03). */
-export const REFUND_EVENTS: readonly string[] = [
-  'refund.created',
-  'refund.updated',
-  'refund.failed',
-];
-
-/**
- * Refund refusals that are about this charge, not our setup: sending the refund again can never succeed.
- * Anything else (a revoked key, missing permissions, an outage) leaves the refund PENDING for the job.
- */
-const TERMINAL_REFUND_CODES = new Set([
-  'charge_already_refunded',
-  'charge_disputed',
-  'charge_expired_for_capture',
-]);
+type EventObject = StripeWebhookEvent['data']['object'];
 
 /**
  * PAY-03 / PAY-04 (TRVL-69, TRVL-109, TRVL-161): REFUNDS_SERVICE.
@@ -102,6 +101,7 @@ export class RefundsServiceImpl
     private readonly config: ConfigService<EnvironmentVariables, true>,
   ) {}
 
+  /** Stops a pending dispatcher kick so the process can exit. */
   onApplicationShutdown(): void {
     if (this.kick) clearTimeout(this.kick);
     this.kick = undefined;
@@ -109,87 +109,94 @@ export class RefundsServiceImpl
 
   /* --------------------------------- REFUNDS_SERVICE contract --------------------------------- */
 
+  /** PAY-03: the refund a cancellation would give (pure; nothing is recorded). */
   quote(input: RefundQuoteInput): RefundQuote {
     return computeRefundQuote(input);
   }
 
+  /**
+   * PAY-03 / PAY-04: records the refund of a booking (idempotent per booking slot) as PENDING with its
+   * REFUND_ISSUED notice, inside the caller's session, and kicks the outbox dispatcher after commit. Only
+   * a positive amount is a refund: nothing is recorded or sent for 0%.
+   */
   async refundFor(
     request: RefundRequest,
     session?: ClientSession,
   ): Promise<RefundRecord | null> {
-    const { quote } = request;
-    // Only a positive amount is a refund (PAY-03): nothing is recorded or sent for 0%.
-    if (quote.amountMinor === 0) return null;
-    const what = `${request.bookingType} booking ${request.bookingId}`;
-    const currency = this.platformCurrency();
-    if (quote.currency !== currency) {
-      throw new Error(
-        `PAY-04: the refund for ${what} is in ${quote.currency}, not the platform currency ${currency}`,
-      );
-    }
-    if (!Number.isSafeInteger(quote.amountMinor) || quote.amountMinor < 0) {
-      throw new Error(
-        `The refund for ${what} must be whole minor units, got ${quote.amountMinor}`,
-      );
-    }
+    if (request.quote.amountMinor === 0) return null;
+    assertRefundAmount(request, this.platformCurrency());
     const payment = Types.ObjectId.isValid(request.paymentId)
       ? await this.payments
           .findById(request.paymentId, null, { session })
           .exec()
       : null;
-    // FLT-27: the fare refund of a flight change sits in the change's slot but is paid back to the parent
-    // booking's payment; any other refund must name its own booking's payment.
-    const owner = request.parentBookingId
-      ? { type: BookingType.Flight, id: request.parentBookingId }
-      : { type: request.bookingType, id: request.bookingId };
+    assertPaymentCovers(request, payment);
+    await this.assertWithinPaid(request, payment, session);
+    const { refund, inserted } = await this.recordRefund(
+      request,
+      payment,
+      session,
+    );
+    if (inserted) {
+      await this.notifications.notify(issuedNotice(refund), session);
+      this.kickDispatcher();
+    }
+    return {
+      refundId: refund.id,
+      status: refund.status,
+      amountMinor: refund.amountMinor,
+    };
+  }
+
+  /**
+   * Several refunds can share one PaymentIntent (FLT-27: a fare refund, then a cancellation), but together,
+   * unless one failed, they never exceed what was paid.
+   */
+  private async assertWithinPaid(
+    request: RefundRequest,
+    payment: PaymentDocument,
+    session?: ClientSession,
+  ): Promise<void> {
+    // Sum what the payment has already been refunded in OTHER slots (a FAILED refund returned nothing,
+    // so it does not count). This request's own slot is excluded: a repeat of the same request finds its
+    // existing refund through the upsert and must not count against itself.
+    const [others] = await this.refunds
+      .aggregate<{ total: number }>([
+        {
+          $match: {
+            paymentId: payment._id,
+            status: { $ne: RefundStatus.Failed },
+            $nor: [
+              {
+                bookingType: request.bookingType,
+                bookingId: new Types.ObjectId(request.bookingId),
+              },
+            ],
+          },
+        },
+        { $group: { _id: null, total: { $sum: '$amountMinor' } } },
+      ])
+      .session(session ?? null)
+      .exec();
+    // Read in the caller's transaction, so the total and the write share one snapshot. Each cancellation
+    // takes its slot on its own booking, which is the only one that can refund it.
     if (
-      !payment ||
-      payment.bookingType !== owner.type ||
-      payment.bookingId.toHexString() !== owner.id ||
-      payment.status !== PaymentStatus.Succeeded
+      (others?.total ?? 0) + request.quote.amountMinor >
+      payment.amountMinor
     ) {
       throw new Error(
-        `The refund for ${what} names payment ${request.paymentId}, which is not this booking's succeeded payment`,
+        `The refund for ${refundSubject(request)} would take the refunds of payment ${payment.id} above the ${payment.amountMinor} paid`,
       );
     }
-    if (quote.amountMinor > payment.amountMinor) {
-      throw new Error(
-        `The refund for ${what} (${quote.amountMinor}) exceeds the ${payment.amountMinor} paid`,
-      );
-    }
-    // Several refunds can share one PaymentIntent (FLT-27: a fare refund, then a cancellation), but
-    // together, unless one failed, they never exceed what was paid.
-    {
-      // Sum what the payment has already been refunded in OTHER slots (a FAILED refund returned nothing,
-      // so it does not count). This request's own slot is excluded: a repeat of the same request finds its
-      // existing refund through the upsert below and must not count against itself.
-      const [others] = await this.refunds
-        .aggregate<{ total: number }>([
-          {
-            $match: {
-              paymentId: payment._id,
-              status: { $ne: RefundStatus.Failed },
-              $nor: [
-                {
-                  bookingType: request.bookingType,
-                  bookingId: new Types.ObjectId(request.bookingId),
-                },
-              ],
-            },
-          },
-          { $group: { _id: null, total: { $sum: '$amountMinor' } } },
-        ])
-        .session(session ?? null)
-        .exec();
-      // Read in the caller's transaction, so the total and the write below share one snapshot. Each
-      // cancellation takes its slot on its own booking, which is the only one that can refund it.
-      if ((others?.total ?? 0) + quote.amountMinor > payment.amountMinor) {
-        throw new Error(
-          `The refund for ${what} would take the refunds of payment ${payment.id} above the ${payment.amountMinor} paid`,
-        );
-      }
-    }
+  }
 
+  /** Upserts the PENDING refund of the booking's slot; `inserted` is true only for the call that created it. */
+  private async recordRefund(
+    request: RefundRequest,
+    payment: PaymentDocument,
+    session?: ClientSession,
+  ): Promise<{ refund: RefundDocument; inserted: boolean }> {
+    const { quote } = request;
     const forBooking = {
       bookingType: request.bookingType,
       bookingId: new Types.ObjectId(request.bookingId),
@@ -228,19 +235,14 @@ export class RefundsServiceImpl
       .findOne(forBooking, null, { session })
       .exec();
     if (!refund) {
-      throw new Error(`The refund for ${what} was written but cannot be read`);
+      throw new Error(
+        `The refund for ${refundSubject(request)} was written but cannot be read`,
+      );
     }
-    if (inserted) {
-      await this.notifications.notify(issuedNotice(refund), session);
-      this.kickDispatcher();
-    }
-    return {
-      refundId: refund.id,
-      status: refund.status,
-      amountMinor: refund.amountMinor,
-    };
+    return { refund, inserted };
   }
 
+  /** The refund of a booking slot, or null (PAY-03: shown on the booking). */
   async summaryFor(
     bookingType: BookingType,
     bookingId: string,
@@ -270,7 +272,7 @@ export class RefundsServiceImpl
       notFound: true,
       notFoundMessage: NOT_FOUND_MESSAGE,
     });
-    return toDto(refund);
+    return toRefundDto(refund);
   }
 
   /* ------------------------------------- late refunds ------------------------------------- */
@@ -346,7 +348,7 @@ export class RefundsServiceImpl
       } catch (e) {
         this.logger.error(
           `Refund ${refund.id} could not be dispatched; the next run tries again`,
-          e instanceof Error ? e.stack : String(e),
+          errorStack(e),
         );
       }
     }
@@ -362,73 +364,69 @@ export class RefundsServiceImpl
     refund: RefundDocument,
     now: Date = new Date(),
   ): Promise<boolean> {
-    const refundId = refund.id;
     const payment = await this.payments.findById(refund.paymentId).exec();
     if (!payment) {
-      this.logger.error(`Refund ${refundId}: its payment is missing`);
+      this.logger.error(`Refund ${refund.id}: its payment is missing`);
       return false;
     }
-    const paymentId = payment.id;
-    const late = refund.reason === RefundReason.HoldExpired;
     let info: RefundInfo;
     try {
-      info = await this.stripe.createRefund({
-        paymentIntentId: payment.stripePaymentIntentId,
-        // A late refund is the whole payment (Stripe's default), as it was first requested.
-        ...(late ? {} : { amountMinor: refund.amountMinor }),
-        // A late refund keeps PAY-01's exact request (key and metadata), so a refund already in flight
-        // at Stripe under `late-refund:<paymentId>` is never answered with idempotency_error.
-        metadata: late
-          ? { paymentId, reason: refund.reason }
-          : { refundId, paymentId, reason: refund.reason },
-        idempotencyKey: late
-          ? `late-refund:${paymentId}`
-          : `refund:${refundId}`,
-      });
+      info = await this.stripe.createRefund(
+        stripeRefundRequest(refund, payment),
+      );
     } catch (e) {
-      if (e instanceof StripeApiError && isRefundTerminal(e)) {
-        // This charge can never be refunded this way (e.g. already refunded): close it as FAILED, once.
-        await this.settle(refund._id, RefundStatus.Failed, {
-          // Stripe's code only: its text is never repeated (ADR-0003).
-          failureReason: `stripe:${e.code ?? 'unknown'}`,
-        });
-        this.logger.error(
-          `Refund ${refundId} for payment ${paymentId} was refused by Stripe (${e.httpStatus} ${e.code ?? ''}); marked FAILED`,
-        );
-        return false;
-      }
-      const delay = Math.min(
-        60_000 * 2 ** (refund.sendAttempts ?? 0),
-        MAX_BACKOFF_MS,
-      );
-      await this.refunds
-        .updateOne(
-          { _id: refund._id, status: RefundStatus.Pending },
-          {
-            $set: { nextAttemptAt: new Date(now.getTime() + delay) },
-            $inc: { sendAttempts: 1 },
-          },
-        )
-        .exec();
-      this.logger.error(
-        `Refund ${refundId} for payment ${paymentId} could not be requested; sent again in ${delay / 60_000} min`,
-        e instanceof Error ? e.stack : String(e),
-      );
+      await this.onSendFailure(refund, payment, e, now);
       return false;
     }
     const status = fromStripe(info.status);
     await this.settle(refund._id, status, {
       stripeRefundId: info.id,
       ...(status === RefundStatus.Failed && {
-        failureReason: `stripe:${info.failureReason ?? 'unknown'}`,
+        failureReason: stripeFailureReason(info.failureReason),
       }),
     });
-    if (late) {
+    if (refund.reason === RefundReason.HoldExpired) {
       this.logger.warn(
-        `Payment ${paymentId} of ${payment.bookingType} booking ${payment.bookingId.toHexString()} could not confirm the booking; refunded in full (${info.id})`,
+        `Payment ${payment.id} of ${payment.bookingType} booking ${payment.bookingId.toHexString()} could not confirm the booking; refunded in full (${info.id})`,
       );
     }
     return true;
+  }
+
+  /**
+   * Stripe did not take the refund. A refusal about the charge closes it as FAILED, once; anything else
+   * (an outage, a revoked key) leaves it PENDING and backs the next send off.
+   */
+  private async onSendFailure(
+    refund: RefundDocument,
+    payment: PaymentDocument,
+    e: unknown,
+    now: Date,
+  ): Promise<void> {
+    if (e instanceof StripeApiError && isRefundTerminal(e)) {
+      await this.settle(refund._id, RefundStatus.Failed, {
+        // Stripe's code only: its text is never repeated (ADR-0003).
+        failureReason: stripeFailureReason(e.code),
+      });
+      this.logger.error(
+        `Refund ${refund.id} for payment ${payment.id} was refused by Stripe (${e.httpStatus} ${e.code ?? ''}); marked FAILED`,
+      );
+      return;
+    }
+    const delay = refundBackoffMs(refund.sendAttempts);
+    await this.refunds
+      .updateOne(
+        { _id: refund._id, status: RefundStatus.Pending },
+        {
+          $set: { nextAttemptAt: new Date(now.getTime() + delay) },
+          $inc: { sendAttempts: 1 },
+        },
+      )
+      .exec();
+    this.logger.error(
+      `Refund ${refund.id} for payment ${payment.id} could not be requested; sent again in ${delay / 60_000} min`,
+      errorStack(e),
+    );
   }
 
   /* ---------------------------------------- webhook ---------------------------------------- */
@@ -444,37 +442,7 @@ export class RefundsServiceImpl
   ): Promise<void> {
     const o = event.data.object;
     const stripeRefundId = o.id!;
-    let refund = await this.refunds
-      .findOne({ stripeRefundId }, null, { session })
-      .exec();
-    const metaId = o.metadata?.refundId;
-    if (!refund && metaId && Types.ObjectId.isValid(metaId)) {
-      const byMeta = await this.refunds
-        .findById(metaId, null, { session })
-        .exec();
-      // Another Stripe refund already belongs to it: this event is not about our refund.
-      if (byMeta && !byMeta.stripeRefundId) refund = byMeta;
-    }
-    const metaPayment = o.metadata?.paymentId;
-    if (
-      !refund &&
-      !metaId &&
-      metaPayment &&
-      Types.ObjectId.isValid(metaPayment)
-    ) {
-      // A late refund (PAY-01 metadata: paymentId and reason only) whose Stripe id is not saved yet.
-      refund = await this.refunds
-        .findOne(
-          {
-            paymentId: new Types.ObjectId(metaPayment),
-            reason: RefundReason.HoldExpired,
-            stripeRefundId: { $exists: false },
-          },
-          null,
-          { session },
-        )
-        .exec();
-    }
+    const refund = await this.findRefundOfEvent(o, stripeRefundId, session);
     if (!refund) {
       this.logger.warn(
         `Stripe event ${event.id}: refund ${stripeRefundId} is not one of ours; ignored`,
@@ -495,19 +463,13 @@ export class RefundsServiceImpl
         .exec();
     }
     if (status === RefundStatus.Pending) return;
-    // The one extra transition (PAY-03): Stripe can fail a refund it reported as succeeded (e.g. the
-    // card was closed), and then the money did not reach the customer. Only a verified refund.failed,
-    // or a refund.updated that says `failed`, may move REFUNDED -> FAILED.
-    const lateFailure =
-      status === RefundStatus.Failed &&
-      refund.status === RefundStatus.Refunded &&
-      (event.type === 'refund.failed' ||
-        (event.type === 'refund.updated' && o.status === 'failed'));
-    if (
-      refund.status !== RefundStatus.Pending &&
-      refund.status !== status &&
-      !lateFailure
-    ) {
+    const lateFailure = isLateFailure(
+      refund.status,
+      status,
+      event.type,
+      o.status,
+    );
+    if (!mayApply(refund.status, status, lateFailure)) {
       // FAILED is final and nothing returns to PENDING: a stale or reordered event (e.g. `succeeded`
       // delivered after `failed`) changes nothing. Stripe's code only, never its message.
       this.logger.warn(
@@ -520,15 +482,58 @@ export class RefundsServiceImpl
       refund._id,
       status,
       status === RefundStatus.Failed
-        ? `stripe:${o.failure_reason ?? 'unknown'}`
+        ? stripeFailureReason(o.failure_reason)
         : undefined,
       lateFailure ? stripeRefundId : undefined,
     );
     if (lateFailure) {
       this.logger.error(
-        `Refund ${refund.id} (Stripe ${stripeRefundId}) was REFUNDED but Stripe event ${event.id} reports it FAILED (stripe:${o.failure_reason ?? 'unknown'}); now FAILED, the customer was told`,
+        `Refund ${refund.id} (Stripe ${stripeRefundId}) was REFUNDED but Stripe event ${event.id} reports it FAILED (${stripeFailureReason(o.failure_reason)}); now FAILED, the customer was told`,
       );
     }
+  }
+
+  /**
+   * The refund an event is about: by Stripe's id, else (the webhook beat the dispatcher saving that id)
+   * by metadata.refundId, else a late refund by metadata.paymentId.
+   */
+  private async findRefundOfEvent(
+    o: EventObject,
+    stripeRefundId: string,
+    session: ClientSession,
+  ): Promise<RefundDocument | null> {
+    const known = await this.refunds
+      .findOne({ stripeRefundId }, null, { session })
+      .exec();
+    if (known) return known;
+    const metaId = o.metadata?.refundId;
+    if (metaId) return this.findByMetaRefund(metaId, session);
+    const metaPayment = o.metadata?.paymentId;
+    if (!metaPayment || !Types.ObjectId.isValid(metaPayment)) return null;
+    // A late refund (PAY-01 metadata: paymentId and reason only) whose Stripe id is not saved yet.
+    return this.refunds
+      .findOne(
+        {
+          paymentId: new Types.ObjectId(metaPayment),
+          reason: RefundReason.HoldExpired,
+          stripeRefundId: { $exists: false },
+        },
+        null,
+        { session },
+      )
+      .exec();
+  }
+
+  private async findByMetaRefund(
+    metaId: string,
+    session: ClientSession,
+  ): Promise<RefundDocument | null> {
+    if (!Types.ObjectId.isValid(metaId)) return null;
+    const byMeta = await this.refunds
+      .findById(metaId, null, { session })
+      .exec();
+    // Another Stripe refund already belongs to it: this event is not about our refund.
+    return byMeta && !byMeta.stripeRefundId ? byMeta : null;
   }
 
   /* ---------------------------------------- helpers ---------------------------------------- */
@@ -603,7 +608,7 @@ export class RefundsServiceImpl
       this.dispatchPendingRefunds().catch((e: unknown) =>
         this.logger.error(
           'Dispatching pending refunds failed; the payments job retries them',
-          e instanceof Error ? e.stack : String(e),
+          errorStack(e),
         ),
       );
     }, KICK_DELAY_MS);
@@ -615,92 +620,10 @@ export class RefundsServiceImpl
   }
 }
 
-function isRefundTerminal(e: StripeApiError): boolean {
-  return e.code !== null && TERMINAL_REFUND_CODES.has(e.code);
-}
-
-/** Stripe refund status -> ours; pending and requires_action (and anything new) stay PENDING. */
-function fromStripe(status: string | undefined): RefundStatus {
-  if (status === 'succeeded') return RefundStatus.Refunded;
-  if (status === 'failed' || status === 'canceled') return RefundStatus.Failed;
-  return RefundStatus.Pending;
-}
-
-function what(refund: RefundDocument): string {
-  return refund.bookingType === BookingType.Hotel
-    ? 'hotel reservation'
-    : 'flight booking';
-}
-
-/**
- * Where the notice points. A flight change (FLT-27) has no page of its own (its id is not a booking id), so
- * its refunds link to the user's bookings list instead of a 404.
- */
-function link(refund: RefundDocument): string {
-  const id = refund.bookingId.toHexString();
-  switch (refund.bookingType) {
-    case BookingType.Flight:
-      return `/bookings/flights/${id}`;
-    case BookingType.FlightChange:
-      return '/bookings';
-    default:
-      return `/bookings/hotels/${id}`;
-  }
-}
-
-function money(refund: RefundDocument): string {
-  return `${formatMinor(refund.amountMinor, refund.currency)} ${refund.currency}`;
-}
-
-function issuedNotice(refund: RefundDocument): NotificationInput {
-  return {
-    userId: refund.userId.toHexString(),
-    type: NotificationType.RefundIssued,
-    title: 'Refund issued',
-    body: `A refund of ${money(refund)} (${refund.refundPercent}%) for your ${what(refund)} has been issued. Its status is Pending until the payment provider completes it.`,
-    link: link(refund),
-  };
-}
-
-function updatedNotice(refund: RefundDocument): NotificationInput {
-  const done = refund.status === RefundStatus.Refunded;
-  return {
-    userId: refund.userId.toHexString(),
-    type: NotificationType.RefundUpdated,
-    title: done ? 'Refund completed' : 'Refund failed',
-    body: done
-      ? `Your refund of ${money(refund)} for your ${what(refund)} has been completed.`
-      : `Your refund of ${money(refund)} for your ${what(refund)} could not be completed. Please contact support.`,
-    link: link(refund),
-  };
-}
-
 function notFound(): AppException {
   return new AppException(
     HttpStatus.NOT_FOUND,
     ErrorCode.NOT_FOUND,
     NOT_FOUND_MESSAGE,
   );
-}
-
-function toDto(r: RefundDocument): RefundDto {
-  return {
-    id: r.id,
-    bookingType: r.bookingType,
-    bookingId: r.bookingId.toHexString(),
-    amountMinor: r.amountMinor,
-    currency: r.currency,
-    refundPercent: r.refundPercent,
-    tierApplied: r.tierApplied
-      ? {
-          daysBefore: r.tierApplied.daysBefore,
-          refundPercent: r.tierApplied.percent,
-        }
-      : null,
-    reason: r.reason,
-    status: r.status,
-    ...(r.failureReason && { failureReason: r.failureReason }),
-    createdAt: r.createdAt,
-    updatedAt: r.updatedAt,
-  };
 }
