@@ -192,7 +192,7 @@ describe('DeactivateAccount (ACC-12, GEN-03)', () => {
         status: 409,
         code: 'UPCOMING_BOOKINGS_EXIST',
         message:
-          'You have 1 upcoming confirmed booking. Cancel them or wait until your trips are over before deactivating your account.',
+          'You have 1 upcoming or pending booking. Cancel or pay for them, or wait until your trips are over, before deactivating your account.',
       }),
     );
     const u = userEvent.setup();
@@ -201,7 +201,7 @@ describe('DeactivateAccount (ACC-12, GEN-03)', () => {
     await u.type(within(dialog).getByLabelText(/^Password/), 'Travel2026');
     await u.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
     expect(
-      await within(dialog).findByText(/upcoming confirmed booking/),
+      await within(dialog).findByText(/upcoming or pending booking/),
     ).toBeVisible();
     await u.keyboard('{Escape}');
     expect(
