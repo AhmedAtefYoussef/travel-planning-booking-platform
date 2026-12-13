@@ -38,9 +38,10 @@ import { UsersService } from '../users';
 import {
   emptyByCategory,
   groupBudgetItems,
-  INTERCITY_TRANSPORT,
   SUMMARY_CATEGORIES,
-  type BudgetItem,
+  entryUpdateSet,
+  summaryItems,
+  transportUpdateSet,
 } from './budget-rules';
 import type {
   BudgetEntryDto,
@@ -128,17 +129,7 @@ export class BudgetsService {
     const entry = await this.loadEntry(user, id);
     assertEditableAmount(entry.bookingId, dto);
     if (dto.currency !== undefined) await this.assertCurrency(dto.currency);
-    // Built field by field from validated values (never the raw body), so no operator can reach the query.
-    const set: Partial<BudgetEntry> = {};
-    if (dto.category !== undefined) {
-      set.category = Object.values(BudgetCategory).find(
-        (c) => c === dto.category,
-      );
-    }
-    if (dto.amountMinor !== undefined)
-      set.amountMinor = Number(dto.amountMinor);
-    if (dto.currency !== undefined) set.currency = String(dto.currency);
-    if (dto.note !== undefined) set.note = String(dto.note);
+    const set = entryUpdateSet(dto);
     const updated = await this.entries
       .findOneAndUpdate(
         { _id: entry._id },
@@ -193,25 +184,8 @@ export class BudgetsService {
       'Transport cost not found',
     );
     assertEditableAmount(cost.bookingId, dto);
-    if (dto.dayId !== undefined) this.assertDay(itinerary, dto.dayId, 'dayId');
-    if (dto.fromCityId !== undefined || dto.toCityId !== undefined) {
-      await this.assertRoute(
-        dto.fromCityId ?? cost.fromCityId,
-        dto.toCityId ?? cost.toCityId,
-      );
-    }
-    if (dto.currency !== undefined) await this.assertCurrency(dto.currency);
-    // Built field by field from validated values (never the raw body), so no operator can reach the query.
-    const set: Partial<TransportCost> = {};
-    if (dto.dayId !== undefined) set.dayId = new Types.ObjectId(dto.dayId);
-    if (dto.mode !== undefined) {
-      set.mode = Object.values(TransportMode).find((m) => m === dto.mode);
-    }
-    if (dto.fromCityId !== undefined) set.fromCityId = String(dto.fromCityId);
-    if (dto.toCityId !== undefined) set.toCityId = String(dto.toCityId);
-    if (dto.amountMinor !== undefined)
-      set.amountMinor = Number(dto.amountMinor);
-    if (dto.currency !== undefined) set.currency = String(dto.currency);
+    await this.validateTransportUpdate(itinerary, cost, dto);
+    const set = transportUpdateSet(dto);
     const updated = await this.transports
       .findOneAndUpdate(
         { _id: cost._id },
@@ -222,6 +196,22 @@ export class BudgetsService {
       .exec();
     if (!updated) throw notFound('Transport cost not found');
     return toTransportDto(updated);
+  }
+
+  /** ITN-16: checks only the fields an edit changes (day of this itinerary, known route, supported currency). */
+  private async validateTransportUpdate(
+    itinerary: ItineraryLike,
+    cost: TransportLike,
+    dto: UpdateTransportCostDto,
+  ): Promise<void> {
+    if (dto.dayId !== undefined) this.assertDay(itinerary, dto.dayId, 'dayId');
+    if (dto.fromCityId !== undefined || dto.toCityId !== undefined) {
+      await this.assertRoute(
+        dto.fromCityId ?? cost.fromCityId,
+        dto.toCityId ?? cost.toCityId,
+      );
+    }
+    if (dto.currency !== undefined) await this.assertCurrency(dto.currency);
   }
 
   async removeTransport(user: AuthUser, id: string): Promise<void> {
@@ -380,27 +370,12 @@ export class BudgetsService {
         .exec(),
     ]);
 
-    const platform = this.config.get('PLATFORM_CURRENCY', { infer: true });
-    const items: BudgetItem[] = [
-      ...entries.map((e) => ({
-        dayId: e.dayId.toHexString(),
-        category: e.category,
-        amountMinor: e.amountMinor,
-        currency: e.currency,
-      })),
-      ...activities.map((a) => ({
-        dayId: a.dayId.toHexString(),
-        category: BudgetCategory.Activities,
-        amountMinor: a.costMinor ?? 0,
-        currency: a.currency ?? platform,
-      })),
-      ...transports.map((t) => ({
-        dayId: t.dayId.toHexString(),
-        category: INTERCITY_TRANSPORT,
-        amountMinor: t.amountMinor,
-        currency: t.currency,
-      })),
-    ];
+    const items = summaryItems(
+      entries,
+      transports,
+      activities,
+      this.config.get('PLATFORM_CURRENCY', { infer: true }),
+    );
 
     const days = [...itinerary.days].sort((a, b) => a.order - b.order);
     const byDay = new Map<string, DayTotalDto>(
