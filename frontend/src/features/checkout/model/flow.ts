@@ -15,7 +15,11 @@ export type CheckoutStep =
   /** Stripe took the card but the backend has not confirmed yet: never offer the card form again. */
   | { name: 'pending' }
   | { name: 'confirmed'; reference: string }
-  | { name: 'expired' }
+  /**
+   * The hold ended without a booking. `paid`: Stripe took the card anyway (it reached the API after the
+   * hold ended), so the backend refunds it in full (ADR-0003) and the page must not say nothing was charged.
+   */
+  | { name: 'expired'; paid?: boolean }
   | { name: 'unavailable'; status: BookingStatus };
 
 export type CheckoutEvent =
@@ -37,6 +41,8 @@ export function initialStep(booking: {
   reference?: string | null;
   policiesAccepted: boolean;
   holdExpired: boolean;
+  /** The booking has a refund: on an expired hold, that is a late payment being refunded in full. */
+  refunded?: boolean;
 }): CheckoutStep {
   switch (booking.status) {
     case 'CONFIRMED':
@@ -45,7 +51,9 @@ export function initialStep(booking: {
         ? { name: 'confirmed', reference: booking.reference }
         : { name: 'confirming' };
     case 'EXPIRED':
-      return { name: 'expired' };
+      return booking.refunded
+        ? { name: 'expired', paid: true }
+        : { name: 'expired' };
     case 'CANCELLED':
       return { name: 'unavailable', status: booking.status };
     case 'PENDING_PAYMENT':
@@ -54,6 +62,15 @@ export function initialStep(booking: {
         ? { name: 'payment' }
         : { name: 'policies' };
   }
+}
+
+/** Stripe already has the card: from here on only the API decides how the booking ends. */
+function cardSubmitted(step: CheckoutStep): boolean {
+  return (
+    step.name === 'confirming' ||
+    step.name === 'pending' ||
+    (step.name === 'payment' && !!step.paying)
+  );
 }
 
 export function checkoutReducer(
@@ -65,18 +82,19 @@ export function checkoutReducer(
   if (event.type === 'BOOKING_CONFIRMED')
     return { name: 'confirmed', reference: event.reference };
   if (event.type === 'BOOKING_ENDED') {
-    return event.status === 'EXPIRED'
-      ? { name: 'expired' }
-      : { name: 'unavailable', status: event.status };
+    // The hold ended after Stripe took the card: the backend refunds that late payment in full.
+    if (event.status === 'EXPIRED')
+      return cardSubmitted(step)
+        ? { name: 'expired', paid: true }
+        : { name: 'expired' };
+    return { name: 'unavailable', status: event.status };
   }
   if (event.type === 'HOLD_EXPIRED') {
     // Once the card is with Stripe, the API decides: it confirms the booking or refunds a late
     // payment itself. Only an untouched hold expires on the client timer.
-    const cardSubmitted =
-      step.name === 'confirming' ||
-      step.name === 'pending' ||
-      (step.name === 'payment' && step.paying);
-    return cardSubmitted ? step : { name: 'expired' };
+    // An expiry that already happened keeps its own message (paid or not).
+    if (step.name === 'expired' || cardSubmitted(step)) return step;
+    return { name: 'expired' };
   }
   switch (step.name) {
     case 'policies':
