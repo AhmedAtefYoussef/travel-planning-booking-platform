@@ -48,8 +48,13 @@ Function). MongoDB stays on Atlas and payments on Stripe test mode.
   generates its API types from it), so no environment file such as `backend/.env` is sent to Vercel.
 - `NODE_ENV=production` makes the API refuse `COOKIE_SECURE=false`, `AUTH_STUB=true` or a `JWT_SECRET` under 32
   characters. Swagger is off unless `SWAGGER_ENABLED=true`.
-- Email: with `SMTP_HOST` unset no mail is sent (links are only logged). Set the `SMTP_*` values and `MAIL_FROM`
-  to enable it.
+- Email: with `SMTP_HOST` unset no mail is sent (links are only logged). The live API sends through an
+  [Ethereal](https://ethereal.email) test inbox, which catches every email and delivers none (the Seed List's
+  BON-MAIL row). Its `SMTP_*` values and `MAIL_FROM` are set on the API project only. The credentials, including
+  the web-inbox login, are kept in `backend/.env.ethereal`, which git ignores. Do not copy them into `backend/.env`:
+  with SMTP on, new registrations must verify their email before booking (ACC-02), and `seed:eval` does not.
+  Emails sent after the response (verification, password reset, moderator invitation) use `runInBackground`, so
+  Vercel keeps the function alive until they are sent.
 - The database is the shared Atlas cluster the team uses; a public site writes to it. Use a separate database
   for a real deployment.
 - A new, empty database needs `npm run seed` once (reference data and the admin account).
