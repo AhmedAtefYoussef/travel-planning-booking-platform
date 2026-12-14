@@ -14,6 +14,7 @@ import { ErrorCode } from '../../common/errors/error-codes';
 import { PasswordService } from '../../common/security/password.service';
 import { AccountStatus, SessionsService, UsersService } from '../users';
 import { PasswordReset } from './schemas/password-reset.schema';
+import { runInBackground } from '../../common/utils/background';
 
 /** ACC-07: how long a reset link works. */
 export const RESET_TTL_MINUTES = 30;
@@ -64,9 +65,11 @@ export class PasswordResetService {
 
   /** Starts the reset in the background and answers at once with the generic message. */
   requestReset(email: string, now = new Date()): { message: string } {
-    void this.issue(email, now).catch((e: unknown) =>
-      this.logger.warn(
-        `Password reset email failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`,
+    runInBackground(
+      this.issue(email, now).catch((e: unknown) =>
+        this.logger.warn(
+          `Password reset email failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`,
+        ),
       ),
     );
     return { message: FORGOT_PASSWORD_MESSAGE };
