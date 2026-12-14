@@ -18,7 +18,8 @@ GIU Software Project I (Winter 2026). One web platform for flight and hotel book
 
 - **Version:** `main` at release #376 (CodeQL fixes on top of the final evaluation release #371).
 - **Deployed:** 2026-12-13. This was a clean redeploy: both Vercel projects were rebuilt without the build cache, and every earlier deployment was deleted.
-- **Hosting:** Vercel free plan, with two projects deployed from the CLI. Neither is connected to Git. Both use the shared Atlas database, the platform currency EGP, and Stripe in test mode.
+- **Hosting:** Vercel free plan, with two projects deployed from the CLI. Neither is connected to Git. Both use the shared Atlas database, the platform currency EGP, and Stripe in test mode. Stripe sends its webhooks to the live API. Email goes to an
+  Ethereal test inbox (see [`docs/deployment/README.md`](docs/deployment/README.md)).
 - **Checked live after the deploy:** every page loads, prices show in EGP, the API health check reports the database up, signed-out requests get 401, hotel search and the blog return data, uploaded images are served, and neither project logged runtime errors.
 
 To redeploy, see [`docs/deployment/README.md`](docs/deployment/README.md). Run `vercel deploy --prod` from `backend/` for the API, and from the repository root for the frontend.

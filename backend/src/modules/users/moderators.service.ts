@@ -27,6 +27,7 @@ import type { CreateModeratorDto } from './dto/create-moderator.dto';
 import { toUserProfile, type UserProfileDto } from './dto/user-profile.dto';
 import { ProviderDirectoryService } from './provider-directory.service';
 import { AccountStatus, User } from './schemas/user.schema';
+import { runInBackground } from '../../common/utils/background';
 
 const DUPLICATE_KEY = 11000;
 
@@ -137,7 +138,7 @@ export class ModeratorsService {
       throw error;
     }
     // After the commit and without waiting: a slow or failing inbox never fails the creation.
-    void this.invite(created, type, providerName);
+    runInBackground(this.invite(created, type, providerName));
     return created;
   }
 
