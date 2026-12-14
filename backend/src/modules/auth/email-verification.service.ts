@@ -13,6 +13,7 @@ import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { UsersService } from '../users';
 import { EmailVerification } from './schemas/email-verification.schema';
+import { runInBackground } from '../../common/utils/background';
 
 /** ACC-02: how long a verification link works. */
 export const VERIFY_TTL_HOURS = 24;
@@ -57,9 +58,11 @@ export class EmailVerificationService {
 
   /** Starts verification for a new account in the background; never delays or fails registration. */
   start(user: { id: string; name: string; email: string }): void {
-    void this.issue(user).catch((e: unknown) =>
-      this.logger.warn(
-        `Verification email failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`,
+    runInBackground(
+      this.issue(user).catch((e: unknown) =>
+        this.logger.warn(
+          `Verification email failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`,
+        ),
       ),
     );
   }
