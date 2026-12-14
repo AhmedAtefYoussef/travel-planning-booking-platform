@@ -93,6 +93,7 @@ export function CheckoutFlow({
             // The policies step itself skips ahead when the API says they were already accepted.
             policiesAccepted: false,
             holdExpired: Date.parse(loaded.data.holdExpiresAt) <= Date.now(),
+            refunded: !!loaded.data.refund,
           }),
         });
       },
@@ -330,7 +331,11 @@ export function CheckoutFlow({
             <EmptyState
               icon={TimerOff}
               title="Your hold has expired"
-              description="The seats or rooms were released because payment was not completed within 10 minutes. Nothing was charged; start a new search to book again."
+              description={
+                step.paid
+                  ? 'Your payment reached us after the 10-minute hold ended, so the seats or rooms were released and no booking was made. The full amount is refunded to your card automatically, and you will get a notification once the refund is issued. Start a new search to book again.'
+                  : 'The seats or rooms were released because payment was not completed within 10 minutes. Nothing was charged; start a new search to book again.'
+              }
               action={
                 <Button asChild>
                   <Link

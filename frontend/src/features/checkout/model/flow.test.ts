@@ -33,6 +33,12 @@ describe('initialStep', () => {
     },
   );
 
+  it('EXPIRED with a refund is a late payment being refunded', () => {
+    expect(initialStep({ ...base, status: 'EXPIRED', refunded: true })).toEqual(
+      { name: 'expired', paid: true },
+    );
+  });
+
   it('EXPIRED is expired', () => {
     expect(initialStep({ ...base, status: 'EXPIRED' })).toEqual({
       name: 'expired',
@@ -166,9 +172,22 @@ describe('checkoutReducer', () => {
   });
 
   it('BOOKING_ENDED -> expired or unavailable, but never undoes a confirmation', () => {
+    // The card was with Stripe: an EXPIRED outcome means a late payment, refunded by the backend.
     expect(
       checkoutReducer(
         { name: 'confirming' },
+        { type: 'BOOKING_ENDED', status: 'EXPIRED' },
+      ),
+    ).toEqual({ name: 'expired', paid: true });
+    expect(
+      checkoutReducer(
+        { name: 'pending' },
+        { type: 'BOOKING_ENDED', status: 'EXPIRED' },
+      ),
+    ).toEqual({ name: 'expired', paid: true });
+    expect(
+      checkoutReducer(
+        { name: 'policies' },
         { type: 'BOOKING_ENDED', status: 'EXPIRED' },
       ),
     ).toEqual({ name: 'expired' });
@@ -257,6 +276,11 @@ describe('checkoutReducer (terminal and in-flight steps)', () => {
     expect(checkoutReducer(step, { type: 'HOLD_EXPIRED' })).toEqual({
       name: 'expired',
     });
+  });
+
+  it('HOLD_EXPIRED keeps the message of a late payment being refunded', () => {
+    const step: CheckoutStep = { name: 'expired', paid: true };
+    expect(checkoutReducer(step, { type: 'HOLD_EXPIRED' })).toBe(step);
   });
 
   it('HOLD_EXPIRED does not interrupt confirming', () => {
